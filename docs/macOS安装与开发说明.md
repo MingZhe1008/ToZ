@@ -4,7 +4,9 @@
 
 点击苹果菜单中的「关于本机」。芯片为 Apple M 系列时选 `ToZ-1.2.0-mac-arm64.dmg`，处理器为 Intel 时选 `ToZ-1.2.0-mac-x64.dmg`。打开镜像，将 ToZ 拖入 Applications 文件夹，推出镜像后从「应用程序」启动。
 
-测试构建使用 ad hoc 本地签名，没有 Apple Developer ID 签名或公证。macOS 可能拦截下载的应用，登录项也可能无法生效。请核对来源及[验证记录](验证记录.md)中的 SHA-256，不要关闭系统安全保护。安装与受信任发行的区别见 [Electron 签名说明](https://www.electronjs.org/docs/latest/tutorial/code-signing)。
+测试构建使用 ad hoc 本地签名，没有 Apple Developer ID 签名或公证。macOS 可能拦截下载的应用，登录项也可能无法生效。请核对来源及[验证记录](验证记录.md)中的 SHA-256，不要关闭系统安全保护。遇到未知开发者提示时，先阅读 [Apple 关于打开 Mac App 的说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac)。安装与受信任发行的区别见 [Electron 签名说明](https://www.electronjs.org/docs/latest/tutorial/code-signing)。
+
+核对镜像可在「终端」中运行 `shasum -a 256`，在命令后留一个空格，将下载的 DMG 拖入终端窗口后按回车，与对应架构的摘要逐位比较。
 
 ## 使用
 

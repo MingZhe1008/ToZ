@@ -4,7 +4,7 @@
 
 ## 1. 决策摘要
 
-**当前决策是保留 Electron、WebView 和网页共享的 JS 逻辑。** Windows、Android 和网页共用数据校验、兼容迁移与导出规则。
+**当前决策是保留 Electron、WebView 和网页共享的 JS 逻辑。** Windows、[macOS](macOS安装与开发说明.md)、Android 和网页共用数据校验、兼容迁移与导出规则。
 
 | 问题 | 推荐选择 | 改变选择的证据 |
 | --- | --- | --- |
@@ -17,10 +17,11 @@
 
 ```text
 Windows   Electron 主窗 / 浮窗 / 独立新增 / 设置 ─ preload + IPC ─ node:sqlite
+macOS     Electron 主窗 / 菜单栏 / 跨桌面浮窗 ─ preload + IPC ─ node:sqlite
 Android   Activity + 本地 WebView ───────────── JS 桥 ───────── 安卓 SQLite
 正式网页   同源单编辑页 ─────────────────────── JS 适配 ─────── sql.js + localStorage
-                       ↑ 三端复用 prototype 业务界面、Store、Cloud 与同步模型
-                       └ 账号副本 ⇄ HTTPS /sync ⇄ Node 服务 ⇄ sync.sqlite
+                       ↑ 四端复用 prototype 业务界面、Store、Cloud 与同步模型
+                       └ 账号副本 ⇄ HTTPS /sync 或 /sync/v2 ⇄ Node 服务 ⇄ sync.sqlite
 
 浏览器原型单独使用固定演示日期与 localStorage，不进入账号同步链路。
 ```
