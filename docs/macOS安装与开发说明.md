@@ -1,0 +1,28 @@
+# ToZ for Mac 1.2.0
+
+## 选择安装包
+
+点击苹果菜单中的「关于本机」。芯片为 Apple M 系列时选 `ToZ-1.2.0-mac-arm64.dmg`，处理器为 Intel 时选 `ToZ-1.2.0-mac-x64.dmg`。打开镜像，将 ToZ 拖入 Applications 文件夹，推出镜像后从「应用程序」启动。
+
+测试构建使用 ad hoc 本地签名，没有 Apple Developer ID 签名或公证。macOS 可能拦截下载的应用，登录项也可能无法生效。请核对来源及[验证记录](验证记录.md)中的 SHA-256，不要关闭系统安全保护。安装与受信任发行的区别见 [Electron 签名说明](https://www.electronjs.org/docs/latest/tutorial/code-signing)。
+
+## 使用
+
+- 选择离线使用或邮箱登录。主窗口使用系统窗口按钮和顶部菜单。用 ⌘ N 独立添加待办、⌘ K 搜索、⌘ , 打开设置，⌘ 1 / 2 / 3 分别切换今天、日历和甘特图。关闭主窗口可保留菜单栏，点击程序坞图标重新打开，⌘ Q 退出。正在编辑笔记时先处理草稿。
+- 点击菜单栏的勾形图标查看今日未完成数和前五条标题，选择标题打开对应任务。浮窗可跨普通桌面显示、置顶、隐藏或开启鼠标穿透。使用 ⌥ ⌘ T 或菜单栏恢复交互。Mac 没有 Windows 专用的桌面底层辅助进程。
+- 设置中的登录启动仅针对当前用户。若需批准，检查系统设置中的登录项。未登录时仍先显示欢迎窗口。
+- 本机数据通常在 `~/Library/Application Support/ToZ/`，以设置页为准。离线库为 `v2/toz.sqlite`，账号库为 `accounts/<账号哈希>/v2/toz.sqlite`。会话使用 Electron safeStorage。设备间通过账号或完整 JSON 备份迁移，勿复制正在使用的数据库。首次上传笔记后其他设备也要使用支持新版协议的客户端。详见[任务记事本](任务记事本.md)和[云同步部署说明](云同步部署说明.md)。
+
+## 构建和验证
+
+在目标架构的 macOS 上安装 Node.js 24 和 Xcode 命令行工具，使用对应架构的 Node 进程运行。两种架构分别构建。
+
+```bash
+npm ci --ignore-scripts --replace-registry-host=always
+npm run test:mac
+npm run build:mac
+```
+
+`scripts/build-mac.sh` 生成图标，使用独立的 `electron-builder.mac.json`，检查 Mach-O 架构和版本、本地签名及镜像完整性。产物和摘要在 `dist/`。已构建过其他架构时，先在独立检出目录按目标架构安装依赖。
+
+[构建工作流](../.github/workflows/mac.yml)在 develop 推送涉及 Mac 专属模块、打包配置、脚本或工作流时触发，分别使用 Apple Silicon 和 Intel 运行器。构建产物保留 14 天。两台机器分别用打包后的应用在隔离目录执行 `--mac-ui-test` 与 `--notebook-test`。镜像上传与交互检查分开，实际通过范围按[验证记录](验证记录.md)核对。

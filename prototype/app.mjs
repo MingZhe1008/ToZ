@@ -119,7 +119,7 @@ const notebook=mountNotebook({
     selected=task.id;historyOnly=false;
     if(view==='calendar'||view==='gantt')calendarDetailOpen=true;
     if(mode==='widget')setMode('both');
-    if(native?.platform)document.documentElement.classList.add('mobile-detail');
+    if(['android','web'].includes(native?.platform))document.documentElement.classList.add('mobile-detail');
     render();
   },
   commit(command){
@@ -663,6 +663,18 @@ if(native){
   });
   native.onState(snapshot=>{if(snapshot.version>dataVersion)applySnapshot(snapshot);if(native.surface==='settings')refreshDesktopSettings().catch(error=>toast(error.message));});
   native.onCommand(async command=>{if(!command)return;if(command.action==='review-draft'){notebook.leave();return;}if(notebook.editing()){toast('请先保存正在编辑的笔记');return;}
+    if(command.action==='mac-menu'&&native.platform==='darwin'){
+      if($('dialog[open]')){toast('请先完成当前操作');return;}
+      if(command.key==='select'){
+        const task=tasks.find(t=>t.id===command.id&&!t.deletedAt&&!t.cancelled);
+        if(!task)return;
+        query='';$('#global-search').value='';$('#task-search').value='';
+        view='all';selected=task.id;historyOnly=false;notebook.page('summary');render();
+      }else if(['search','today','calendar','gantt','light','dark','guide','trash'].includes(command.key)){
+        contextCommand('app-'+command.key,{kind:'menubar'});
+      }
+      return;
+    }
     if(command.action==='open-notes'){view='all';notebook.open(tasks.find(t=>t.id===command.id));return;}
     if(['gantt','calendar','today'].includes(command.action)){$('dialog[open]')?.close();view=command.action;calendarDetailOpen=false;render();reportRenderer();}if(command.action==='new')openNew(command.date);if(command.action==='project')openProject(command.name);if(command.action==='edit'){selected=command.id;view='all';render();openEdit(tasks.find(t=>t.id===command.id));}if(command.action==='edit-subtask')openSubtaskEdit(command.id,command.subId);if(command.action==='trash')openTrash();if(command.action==='add-subtask'){selected=command.id;view='all';notebook.page('summary');$('#subtask-form input')?.focus();}if(command.action==='settings')await openSettings(command.tab);if(command.action==='select'||command.action==='reschedule'){selected=command.id;view='all';render();if(command.action==='reschedule')openReschedule(command.id);}});
   setInterval(()=>{if(refreshToday()){calendarMonth=TODAY.slice(0,7);ensureRecurrences();render();}},30000);
@@ -706,7 +718,7 @@ function contextItems(entity){
   if(entity.kind==='menubar'){
     const task=tasks.find(t=>t.id===selected&&!t.deletedAt);
     const menus={
-      toz:[{key:'app-about',label:'关于 ToZ',icon:'info'},{separator:true},{key:'app-settings',label:'设置…',icon:'settings',shortcut:'Ctrl ,'},{separator:true},{key:'app-export',label:'导出完整备份…',icon:'shield'},...(native?[{key:'app-import',label:'从备份恢复…',icon:'history'},{separator:true},{key:'app-quit',label:'退出 ToZ',icon:'external'}]:[])],
+      toz:[{key:'app-about',label:'关于 ToZ',icon:'info'},{separator:true},{key:'app-settings',label:'设置…',icon:'settings',shortcut:native?.platform==='darwin'?'⌘ ,':'Ctrl ,'},{separator:true},{key:'app-export',label:'导出完整备份…',icon:'shield'},...(native?[{key:'app-import',label:'从备份恢复…',icon:'history'},{separator:true},{key:'app-quit',label:'退出 ToZ',icon:'external'}]:[])],
       task:[{key:'app-new',label:'添加待办',icon:'plus',shortcut:'N'},{separator:true},{key:'app-trash',label:'打开回收站',icon:'trash'}],
       view:[{key:'app-light',label:'浅色外观',icon:'sun',checked:!dark},{key:'app-dark',label:'深色外观',icon:'moon',checked:dark},{separator:true},{key:'app-widget',label:'桌面浮窗',icon:'layers',checked:widgetVisible},{key:'app-recover',label:'恢复浮窗交互',icon:'cursor'}],
       help:[{key:'app-guide',label:'使用说明与快捷键',icon:'info'},{key:'app-data',label:'数据与备份…',icon:'shield'},{separator:true},{key:'app-about',label:'关于 ToZ',icon:'info'}]
@@ -714,9 +726,9 @@ function contextItems(entity){
   }
   if(entity.kind==='app')return [
     {key:'app-new',label:'添加待办',icon:'plus',shortcut:'N'},
-    {key:'app-search',label:'搜索任务',icon:'search',shortcut:'Ctrl K'},
+    {key:'app-search',label:'搜索任务',icon:'search',shortcut:native?.platform==='darwin'?'⌘ K':'Ctrl K'},
     {separator:true},...(native?.platform==='android'?[{key:'app-trash',label:'打开回收站',icon:'trash'}]:[{key:'app-widget',label:widgetVisible?'隐藏桌面浮窗':'显示桌面浮窗',icon:'layers'}]),
-    {key:'app-settings',label:'设置…',icon:'settings',shortcut:'Ctrl ,'},
+    {key:'app-settings',label:'设置…',icon:'settings',shortcut:native?.platform==='darwin'?'⌘ ,':'Ctrl ,'},
     {separator:true},{key:'app-export',label:'导出完整备份…',icon:'shield'},
     ...(native?.platform==='android'?[{key:'app-import',label:'从备份恢复…',icon:'history'}]:[]),
     {key:'app-about',label:'关于 ToZ',icon:'info'},

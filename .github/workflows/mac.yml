@@ -1,0 +1,61 @@
+name: ToZ macOS
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths:
+      - '.github/workflows/mac.yml'
+      - 'scripts/build-mac.sh'
+      - 'electron-builder.mac.json'
+      - 'desktop/mac*.cjs'
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-15
+            dir: mac-arm64
+          - arch: x64
+            runner: macos-15-intel
+            dir: mac
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: |
+          test "$(node -p process.arch)" = "${{ matrix.arch }}"
+          npm ci --ignore-scripts --no-audit --no-fund --replace-registry-host=always
+          npm run test:mac
+      - name: Build and verify disk image
+        run: npm run build:mac
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ToZ-mac-${{ matrix.arch }}
+          path: dist/ToZ-*-mac-${{ matrix.arch }}.dmg*
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+      - name: Check packaged menu, quick add, settings and notebook in isolated profiles
+        timeout-minutes: 4
+        run: |
+          app="dist/${{ matrix.dir }}/ToZ.app/Contents/MacOS/ToZ"
+          for target in mac-ui notebook; do
+            dir=".runtime/check-$target"
+            mkdir -p "$dir"
+            "$app" "--$target-test" "--toz-data=$dir/data" "--smoke-result=$dir/result.json" || { cat "$dir/result.json"; exit 1; }
+            cat "$dir/result.json"
+            node -e 'if (!require("./"+process.argv[1]).ok) process.exit(1)' "$dir/result.json"
+          done

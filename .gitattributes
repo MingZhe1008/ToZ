@@ -1,3 +1,4 @@
 # Linux deployment scripts must survive Windows checkouts without CRLF conversion.
 scripts/activate-web.sh text eol=lf
 scripts/activate-sync.sh text eol=lf
+scripts/build-mac.sh text eol=lf

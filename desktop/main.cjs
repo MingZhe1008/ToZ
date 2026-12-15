@@ -10,18 +10,20 @@ const {resizeWidgetHeight}=require('./widget-size.cjs');
 const {widgetMenuTemplate}=require('./widget-menu.cjs');
 const {createDesktopLayer}=require('./desktop-layer.cjs');
 const {cloudPresentation}=require('../prototype/cloud-status.mjs');
+const mac=process.platform==='darwin'?require('./mac.cjs'):null;
 const APP_ID='com.toz.desktop';
 const entryReview=process.argv.includes('--entry-ui-test');
 const cloudReview=process.argv.includes('--cloud-ui-test')||entryReview;
 const systemReview=process.argv.includes('--ui-system-test');
 const pinSettingsReview=process.argv.includes('--pin-settings-test');
+const macReview=process.argv.includes('--mac-ui-test');
 const notesReview=process.argv.includes('--notebook-test');
-const uiReview=notesReview||process.argv.includes('--ui-v1-test')||systemReview||cloudReview||pinSettingsReview;
+const uiReview=macReview||notesReview||process.argv.includes('--ui-v1-test')||systemReview||cloudReview||pinSettingsReview;
 const smoke=process.argv.includes('--smoke-test')||uiReview;
 const dataArg=process.argv.find(a=>a.startsWith('--toz-data='));
 if(uiReview&&(!dataArg||!path.resolve(dataArg.slice(11)).startsWith(path.resolve('.runtime')+path.sep)))throw new Error('界面定向验收必须使用工作目录 .runtime 下的独立数据目录');
 if(dataArg)app.setPath('userData',path.resolve(dataArg.slice(11)));
-app.setName('ToZ');app.setAppUserModelId(APP_ID);
+app.setName('ToZ');if(process.platform==='win32')app.setAppUserModelId(APP_ID);
 let noteEditor=false;
 let mainWindow,widgetWindow,quickAddWindow,settingsWindow,entryWindow,tray,store,startup,cloud,quitting=false,widgetIgnore=false,workspaceReady=false;
 let desktopLayer;
@@ -37,15 +39,26 @@ if(!lock){app.quit();}else{
 }
 function startupState(){return startup.state();}
 function showMain(command){if(!workspaceReady){openEntryWindow().catch(error=>dialog.showErrorBox('ToZ',error.message));return;}if(!mainWindow)return;if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();if(command)mainWindow.webContents.send('toz:ui-command',command);}
+function windowChrome(dark,main=false){
+  if(mac)return {titleBarStyle:'hidden',trafficLightPosition:{x:15,y:12},...(main?{vibrancy:'sidebar',visualEffectState:'active'}:{})};
+  return {titleBarStyle:'hidden',titleBarOverlay:main?{color:'#f2f2f7',symbolColor:'#1d1d1f',height:34}:titleBarTheme(dark)};
+}
 function titleBarTheme(dark){return {color:dark?'#191a1c':'#f3f4f5',symbolColor:dark?'#f3f3f4':'#191a1c',height:38};}
-function applyTheme(){const dark=store.snapshot().dark;for(const window of [mainWindow,quickAddWindow,settingsWindow,entryWindow])if(window&&!window.isDestroyed()){window.setBackgroundColor(dark?'#202123':'#ffffff');window.setTitleBarOverlay(titleBarTheme(dark));}}
+function applyTheme(){
+  const dark=store.snapshot().dark;
+  for(const window of [mainWindow,quickAddWindow,settingsWindow,entryWindow]){
+    if(!window||window.isDestroyed())continue;
+    window.setBackgroundColor(mac&&window===mainWindow?'#00000000':dark?'#202123':'#ffffff');
+    if(!mac)window.setTitleBarOverlay(titleBarTheme(dark));
+  }
+}
 function updateTrayStatus(state=cloud?.status()){if(tray&&!tray.isDestroyed())tray.setToolTip('ToZ · '+(state?.user?cloudPresentation(state).save:'离线使用'));}
 function broadcast(){applyTheme();const snapshot=store.snapshot(),cloudState=cloud?.status()||{user:null,busy:false,pending:false,error:'',lastSync:null,conflicts:[]};updateTrayStatus(cloudState);for(const w of [mainWindow,widgetWindow,quickAddWindow,settingsWindow])if(w&&!w.isDestroyed()){w.webContents.send('toz:state',snapshot);w.webContents.send('toz:cloud-state',cloudState);}}
 function secure(window){window.webContents.setWindowOpenHandler(()=>({action:'deny'}));window.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith('file:'))event.preventDefault();});}
 async function openEntryWindow(){
   if(entryWindow&&!entryWindow.isDestroyed()){entryWindow.show();entryWindow.focus();return;}
   const dark=store.snapshot().dark,area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const window=new BrowserWindow({width:Math.min(940,area.width),height:Math.min(680,area.height),minWidth:640,minHeight:540,title:'欢迎使用 ToZ',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),backgroundColor:dark?'#202123':'#ffffff',show:false,autoHideMenuBar:true,icon:iconPath,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:['--toz-entry',...(smoke?['--toz-smoke']:[])]}});
+  const window=new BrowserWindow({width:Math.min(940,area.width),height:Math.min(680,area.height),minWidth:640,minHeight:540,title:'欢迎使用 ToZ',...windowChrome(dark),backgroundColor:dark?'#202123':'#ffffff',show:false,autoHideMenuBar:true,icon:iconPath,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:['--toz-entry',...(smoke?['--toz-smoke']:[])]}});
   entryWindow=window;secure(window);
   window.on('closed',()=>{if(entryWindow===window)entryWindow=null;if(!workspaceReady&&!quitting)app.quit();});
   try{await window.loadFile(path.join(__dirname,'..','prototype','entry.html'));if(!window.isDestroyed()){window.show();window.focus();}}catch(error){window.destroy();throw error;}
@@ -56,7 +69,15 @@ function enterWorkspace(show=true){
   if(!mainWindow){createWindows();if(show)mainWindow.once('ready-to-show',()=>showMain());}
   else if(show){showMain();applyWidget();}
   if(entryWindow){entryWindow.destroy();entryWindow=null;}
-  if(!smoke&&!tray){tray=new Tray(nativeImage.createFromPath(iconPath).resize({width:20,height:20}));updateTrayStatus();tray.on('double-click',()=>showMain());rebuildTray();globalShortcut.register('CommandOrControl+Alt+T',()=>{if(!workspaceReady){showMain();return;}setIgnore(false);store.updateSettings({widgetVisible:true});applyWidget();});}
+  if(!smoke&&!tray){
+    tray=new Tray(mac?mac.trayIcon(nativeImage):nativeImage.createFromPath(iconPath).resize({width:20,height:20}));
+    updateTrayStatus();
+    if(mac){
+      const popup=()=>{if(!workspaceReady)return showMain();tray.popUpContextMenu(trayMenu());};
+      tray.on('click',popup);tray.on('right-click',popup);
+    }else{tray.on('double-click',()=>showMain());rebuildTray();}
+    globalShortcut.register('CommandOrControl+Alt+T',()=>{if(!workspaceReady){showMain();return;}setIgnore(false);store.updateSettings({widgetVisible:true});applyWidget();});
+  }
 }
 async function returnToEntry(){
   workspaceReady=false;desktopLayer?.apply({...store.settings(),widgetVisible:false});for(const window of [mainWindow,widgetWindow,settingsWindow,quickAddWindow])if(window&&!window.isDestroyed())window.hide();
@@ -74,7 +95,7 @@ function fitBounds(bounds,fallback){
 function createWindows(){
   const primary=screen.getPrimaryDisplay().workArea;
   const common={preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:!smoke,additionalArguments:smoke?['--toz-smoke']:[]};
-  mainWindow=new BrowserWindow({...fitBounds(store.meta('mainBounds',null),{width:Math.min(1200,primary.width-24),height:Math.min(820,primary.height-24)}),minWidth:960,minHeight:600,title:'ToZ',titleBarStyle:'hidden',titleBarOverlay:{color:'#f2f2f7',symbolColor:'#1d1d1f',height:34},icon:iconPath,backgroundColor:'#ffffff',show:false,autoHideMenuBar:true,webPreferences:common});
+  mainWindow=new BrowserWindow({...fitBounds(store.meta('mainBounds',null),{width:Math.min(1200,primary.width-24),height:Math.min(820,primary.height-24)}),minWidth:960,minHeight:600,title:'ToZ',...windowChrome(false,true),icon:iconPath,backgroundColor:'#ffffff',show:false,autoHideMenuBar:true,webPreferences:common});
   widgetWindow=new BrowserWindow({...fitBounds(store.meta('widgetBounds',null),{x:primary.x+primary.width-356,y:primary.y+80,width:336,height:550}),minWidth:280,maxWidth:480,minHeight:64,maxHeight:900,frame:false,maximizable:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,show:false,skipTaskbar:true,resizable:true,alwaysOnTop:store.settings().widgetPinned,icon:iconPath,webPreferences:{...common,additionalArguments:[...(common.additionalArguments||[]),'--toz-widget']}});
   secure(mainWindow);secure(widgetWindow);
   if(process.platform==='win32'&&!smoke){
@@ -83,7 +104,8 @@ function createWindows(){
     widgetWindow.on('focus',()=>{if(!store.settings().widgetPinned)desktopLayer?.apply({...store.settings(),widgetVisible:workspaceReady&&store.settings().widgetVisible});});
   }
   // Drag regions receive non-client mouse messages instead of DOM dblclick.
-  widgetWindow.hookWindowMessage(0x00A3,wParam=>{if(wParam.readUInt32LE(0)===2)setImmediate(()=>setWidgetCollapsed(!store.settings().widgetCollapsed));});
+  if(mac)widgetWindow.setVisibleOnAllWorkspaces(true,{visibleOnFullScreen:false,skipTransformProcessType:true});
+  if(process.platform==='win32')widgetWindow.hookWindowMessage(0x00A3,wParam=>{if(wParam.readUInt32LE(0)===2)setImmediate(()=>setWidgetCollapsed(!store.settings().widgetCollapsed));});
   applyTheme();
   mainWindow.loadFile(path.join(__dirname,'..','prototype','index.html'));
   widgetWindow.loadFile(path.join(__dirname,'..','prototype','index.html'));
@@ -93,7 +115,7 @@ function createWindows(){
   let timer;
   const remember=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!quitting){if(!mainWindow.isMinimized()&&!mainWindow.isMaximized())store.setMeta('mainBounds',mainWindow.getBounds());store.setMeta('widgetBounds',widgetWindow.getBounds());}},350);};
   for(const w of [mainWindow,widgetWindow]){w.on('move',remember);w.on('resize',remember);}
-  mainWindow.once('ready-to-show',()=>{if(!smoke&&!(process.argv.includes('--autostart')&&store.settings().startMinimized))showMain();});
+  mainWindow.once('ready-to-show',()=>{if(!smoke&&!((mac?app.getLoginItemSettings().wasOpenedAtLogin:process.argv.includes('--autostart'))&&store.settings().startMinimized))showMain();});
   widgetWindow.once('ready-to-show',()=>{applyWidget();});
   screen.on('display-removed',()=>{for(const w of [mainWindow,widgetWindow]){const bounds=w.getBounds(),fit=fitBounds(bounds,{...bounds,x:screen.getPrimaryDisplay().workArea.x+40,y:screen.getPrimaryDisplay().workArea.y+40});w.setBounds(fit);}});
 }
@@ -108,7 +130,7 @@ async function openQuickAdd(date){
   const x=Math.max(area.x,Math.min(anchor.x-width-12,area.x+area.width-width));
   const y=Math.max(area.y,Math.min(anchor.y,area.y+area.height-height));
   const dark=store.snapshot().dark;
-  const window=new BrowserWindow({x,y,width,height,minWidth:360,minHeight:420,title:'新建待办 · ToZ',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),icon:iconPath,show:false,autoHideMenuBar:true,backgroundColor:dark?'#202123':'#ffffff',alwaysOnTop:store.settings().widgetPinned,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-quick-add']}});
+  const window=new BrowserWindow({x,y,width,height,minWidth:360,minHeight:420,title:'新建待办 · ToZ',...windowChrome(dark),icon:iconPath,show:false,autoHideMenuBar:true,backgroundColor:dark?'#202123':'#ffffff',alwaysOnTop:store.settings().widgetPinned,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-quick-add']}});
   quickAddWindow=window;secure(window);
   window.on('closed',()=>{if(quickAddWindow===window)quickAddWindow=null;rendererReports.delete('quick-add');});
   try{await window.loadFile(path.join(__dirname,'..','prototype','index.html'),{query:{date:date||''}});}
@@ -128,21 +150,34 @@ async function openSettingsWindow(tab='appearance'){
   }
   const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const dark=store.snapshot().dark;
-  const window=new BrowserWindow({width:Math.min(980,area.width),height:Math.min(700,area.height),minWidth:680,minHeight:480,title:'ToZ 设置',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),backgroundColor:dark?'#202123':'#ffffff',icon:iconPath,show:false,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-settings']}});
+  const window=new BrowserWindow({width:Math.min(980,area.width),height:Math.min(700,area.height),minWidth:680,minHeight:480,title:'ToZ 设置',...windowChrome(dark),backgroundColor:dark?'#202123':'#ffffff',icon:iconPath,show:false,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-settings']}});
   settingsWindow=window;secure(window);
   window.on('closed',()=>{if(settingsWindow===window)settingsWindow=null;rendererReports.delete('settings');});
   try{await window.loadFile(path.join(__dirname,'..','prototype','index.html'),{query:{tab:selected}});}catch(error){if(!window.isDestroyed())window.destroy();throw error;}
   if(!window.isDestroyed()){window.setTitle('ToZ 设置');window.show();window.focus();}return true;
 }
 function applyWidget(){if(!widgetWindow)return;const settings={...store.settings(),widgetVisible:workspaceReady&&store.settings().widgetVisible};if(!settings.widgetVisible)desktopLayer?.apply(settings);if(!workspaceReady){widgetWindow.hide();return;}widgetWindow.setAlwaysOnTop(settings.widgetPinned);if(!smoke){if(settings.widgetVisible)widgetWindow.showInactive();else widgetWindow.hide();}desktopLayer?.apply(settings);if(settings.widgetCollapsed)resizeWidgetHeight(widgetWindow,68);}
-function rebuildTray(){if(!tray)return;const settings=store.settings();tray.setContextMenu(Menu.buildFromTemplate([
+const macActions={
+  main:()=>showMain(),widget:toggleWidget,
+  command:key=>showMain({action:'mac-menu',key}),
+  add:()=>openQuickAdd().catch(error=>dialog.showErrorBox('ToZ',error.message)),
+  settings:tab=>openSettingsWindow(tab).catch(error=>dialog.showErrorBox('ToZ',error.message))
+};
+function rebuildTray(){if(tray&&!mac)tray.setContextMenu(trayMenu());}
+function trayMenu(){
+  const settings=store.settings(),source=store;
+  const select=id=>{
+    if(workspaceReady&&source===store)showMain({action:'mac-menu',key:'select',id});
+  };
+  return Menu.buildFromTemplate([
+  ...(mac?mac.todayMenu(store.snapshot().tasks,{...macActions,select}):[]),
   {label:'打开 ToZ',click:()=>showMain()},
   {label:settings.widgetVisible?'隐藏桌面浮窗':'显示桌面浮窗',click:()=>{store.updateSettings({widgetVisible:!settings.widgetVisible});applyWidget();rebuildTray();broadcast();}},
   {label:'窗口始终置顶',type:'checkbox',checked:settings.widgetPinned,click:item=>{store.updateSettings({widgetPinned:item.checked});applyWidget();broadcast();}},
   {label:'解除鼠标穿透',enabled:widgetIgnore,click:()=>setIgnore(false)},
   {type:'separator'},{label:'设置…',click:()=>openSettingsWindow()},{label:'打开数据目录',click:()=>shell.openPath(store.directory)},
   {type:'separator'},{label:'退出 ToZ',click:()=>app.quit()}
-]));}
+]);}
 function setIgnore(value){widgetIgnore=value;widgetWindow.setIgnoreMouseEvents(value,{forward:true});rebuildTray();}
 function toggleWidget(){if(!workspaceReady){showMain();return false;}const visible=!store.settings().widgetVisible;store.updateSettings({widgetVisible:visible});if(visible)setIgnore(false);applyWidget();if(visible&&store.settings().widgetPinned)widgetWindow.moveTop();rebuildTray();broadcast();return visible;}
 function setWidgetCollapsed(value){
@@ -280,7 +315,7 @@ function handlers(){
       case 'collapse-widget':setWidgetCollapsed(!!arg);return true;
       case 'quit':app.quit();return true;
       case 'open-data':return shell.openPath(store.directory);
-      case 'desktop-shortcut':if(!app.isPackaged)throw new Error('请使用安装版创建快捷方式');return shell.writeShortcutLink(path.join(app.getPath('desktop'),'ToZ.lnk'),{target:process.execPath,cwd:path.dirname(process.execPath),description:'ToZ 待办与云同步',icon:process.execPath,iconIndex:0,appUserModelId:APP_ID});
+      case 'desktop-shortcut':if(process.platform!=='win32')throw Error('仅 Windows 支持此操作');if(!app.isPackaged)throw new Error('请使用安装版创建快捷方式');return shell.writeShortcutLink(path.join(app.getPath('desktop'),'ToZ.lnk'),{target:process.execPath,cwd:path.dirname(process.execPath),description:'ToZ 待办与云同步',icon:process.execPath,iconIndex:0,appUserModelId:APP_ID});
       case 'export-notes':{
         if(!mainWindow||arg.profileEpoch!==store.profileEpoch)throw Error('请从当前工作台重新导出');
         const file=exportNotes(store.snapshot(),arg);
@@ -338,14 +373,16 @@ async function start(){
   }
   restoringCloudSession=true;
   try{
-    if(!smoke||cloudReview)cloud=new (require('./cloud.cjs').Cloud)({directory:app.getPath('userData'),getStore:()=>store,switchProfile,url:cloudTestEnv?.url,seal:token=>{if(!safeStorage.isEncryptionAvailable())throw new Error('Windows 凭据加密不可用');return safeStorage.encryptString(token).toString('base64');},unseal:token=>safeStorage.decryptString(Buffer.from(token,'base64')),notify:()=>{if(mainWindow)broadcast();}});
+    if(!smoke||cloudReview)cloud=new (require('./cloud.cjs').Cloud)({directory:app.getPath('userData'),getStore:()=>store,switchProfile,url:cloudTestEnv?.url,seal:token=>{if(!safeStorage.isEncryptionAvailable())throw new Error('系统凭据加密不可用');return safeStorage.encryptString(token).toString('base64');},unseal:token=>safeStorage.decryptString(Buffer.from(token,'base64')),notify:()=>{if(mainWindow)broadcast();}});
   }finally{restoringCloudSession=false;}
   const recurrenceTimer=setInterval(()=>{try{if(!cloud?.busyWrite&&store.ensureRecurring())broadcast();}catch(error){console.error('周期排期：'+error.message);}},30000);
   const cloudTimer=setInterval(()=>{if(!quitting)cloud?.sync();},15000);
   app.on('will-quit',()=>clearInterval(cloudTimer));
   app.on('will-quit',()=>clearInterval(recurrenceTimer));
-  startup=createStartup(app);
-  Menu.setApplicationMenu(null);handlers();
+  startup=mac?mac.createMacStartup(app):createStartup(app);
+  Menu.setApplicationMenu(mac?Menu.buildFromTemplate(mac.applicationMenu(macActions)):null);
+  if(mac)app.on('activate',()=>{if(!quitting)showMain();});
+  handlers();
   if((!smoke||entryReview)&&!cloud?.user)await openEntryWindow();else enterWorkspace(false);
   if(cloud?.user)cloud.sync();
   app.on('before-quit',event=>{if(requestDraftReview()){event.preventDefault();return;}quitting=true;desktopLayer?.dispose();});
@@ -361,7 +398,7 @@ async function start(){
     const resultPath=path.resolve(smokeResult||'artifacts/ui-v1/result.json');fs.mkdirSync(path.dirname(resultPath),{recursive:true});
     try{
       await Promise.all([mainWindow,widgetWindow].map(w=>w.webContents.isLoading()?new Promise(resolve=>w.webContents.once('did-finish-load',resolve)):null));
-      const result=await require(notesReview?'./notebook-smoke.cjs':pinSettingsReview?'./pin-settings-smoke.cjs':systemReview?'./ui-system-smoke.cjs':'./ui-v1-smoke.cjs')({store,mainWindow,widgetWindow,getQuickAdd:()=>quickAddWindow,getSettings:()=>settingsWindow,openSettingsWindow,broadcast,outputDirectory:path.dirname(resultPath)});
+      const result=await require(macReview?'./mac-smoke.cjs':notesReview?'./notebook-smoke.cjs':pinSettingsReview?'./pin-settings-smoke.cjs':systemReview?'./ui-system-smoke.cjs':'./ui-v1-smoke.cjs')({store,mainWindow,widgetWindow,trayMenu,getQuickAdd:()=>quickAddWindow,getSettings:()=>settingsWindow,openSettingsWindow,broadcast,outputDirectory:path.dirname(resultPath)});
       fs.writeFileSync(resultPath,JSON.stringify({version:app.getVersion(),ok:true,...result},null,2));app.quit();
     }catch(error){fs.writeFileSync(resultPath,JSON.stringify({version:app.getVersion(),ok:false,error:error.stack},null,2));app.exit(1);}
     return;

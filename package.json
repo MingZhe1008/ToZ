@@ -13,6 +13,8 @@
     "desktop": "electron .",
     "install:runtime": "node node_modules/electron/install.js",
     "build:win": "node scripts/build-win.cjs",
+    "build:mac": "bash scripts/build-mac.sh",
+    "test:mac": "node --test desktop/mac.test.cjs desktop/startup.test.cjs",
     "build:web": "node scripts/build-web.mjs",
     "prepare:android": "node scripts/prepare-android.mjs",
     "build:android": "node scripts/build-android.mjs",

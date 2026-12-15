@@ -167,3 +167,26 @@
 #note-conflicts pre{user-select:text;font:var(--reading)/1.6 var(--ui-font);white-space:pre-wrap;max-height:160px;overflow:auto;background:var(--surface);padding:8px}
 @keyframes page-in{from{opacity:.35}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){#detail-content{animation:none}}
+
+/* Keep the native traffic lights clear on each framed macOS window. */
+.mac .entry-titlebar,.mac.desktop-main .desktop-titlebar,
+.mac.desktop-settings .desktop-titlebar,.mac.desktop-quick-add .quick-add-titlebar{
+  height:38px;padding-inline:88px 14px
+}
+.mac.desktop-main .application-menubar{display:none}
+.mac.desktop-main .desktop-titlebar{justify-content:flex-end;border-bottom:0;background:var(--paper)}
+.mac.desktop-main .desktop-titlebar::before{
+  content:"ToZ";position:absolute;left:50%;transform:translateX(-50%);
+  font-size:13px;font-weight:600;letter-spacing:.02em;color:var(--muted)
+}
+html.mac.desktop-main,html.mac.desktop-main body,.mac.desktop-main .app-window{background:transparent}
+.mac.desktop-main .task-column,.mac.desktop-main .calendar-column{background:var(--paper)}
+.mac.desktop-main:not(.reduce-transparency) .sidebar{
+  background:color-mix(in srgb,var(--sidebar-surface) 74%,transparent);backdrop-filter:none
+}
+.mac.desktop-main .search-launch kbd{font:12px -apple-system,sans-serif;white-space:nowrap}
+.mac.desktop-main .sidebar .nav-item{border-radius:9px}
+.mac.desktop-widget .widget{border-radius:20px;border-color:color-mix(in srgb,var(--ink) 13%,transparent)}
+@media(prefers-reduced-transparency:reduce){
+  .mac.desktop-main:not(.reduce-transparency) .sidebar,.mac.desktop-widget .widget{background:var(--paper)}
+}

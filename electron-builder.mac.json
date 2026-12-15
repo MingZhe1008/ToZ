@@ -1,0 +1,16 @@
+{
+  "appId":"com.toz.desktop",
+  "productName":"ToZ",
+  "directories":{"output":"dist","buildResources":"build"},
+  "files":["desktop/**","prototype/**","build/icon.png","package.json","!prototype/*.test.mjs","!desktop/*.test.cjs","!desktop/*.cs"],
+  "asar":true,
+  "electronDist":"node_modules/electron/dist",
+  "npmRebuild":false,
+  "mac":{
+    "category":"public.app-category.productivity",
+    "icon":".runtime/mac/icon.icns",
+    "identity":null,
+    "target":"dir",
+    "extendInfo":{"CFBundleDevelopmentRegion":"zh_CN","CFBundleDisplayName":"ToZ"}
+  }
+}

@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('toz', {
+  platform: process.platform,
   surface: process.argv.includes('--toz-entry') ? 'entry' : process.argv.includes('--toz-settings') ? 'settings' : process.argv.includes('--toz-quick-add') ? 'quick-add' : process.argv.includes('--toz-widget') ? 'widget' : 'main',
   smoke: process.argv.includes('--toz-smoke'),
   read: () => ipcRenderer.sendSync('toz:read'),
