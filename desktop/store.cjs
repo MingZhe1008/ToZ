@@ -66,12 +66,21 @@ function validateSnapshot(snapshot) {
 }
 
 class Store {
-  constructor(directory) {
+  constructor(directory,{expectedGeneration}={}) {
     fs.mkdirSync(directory, { recursive: true });
     this.profileEpoch=crypto.randomUUID();
     this.directory = directory;
     this.filename = path.join(directory, 'toz.sqlite');
     this.db = new DatabaseSync(this.filename);
+    try{
+      if(expectedGeneration&&(!isDeepStrictEqual(this.meta('clientGeneration'),expectedGeneration)||
+          this.meta('schema')!==1||!Number.isSafeInteger(this.meta('version')))){
+        throw Error('新版副本与切换标记不匹配');
+      }
+      this.initialize();
+    }catch(error){this.db.close();throw error;}
+  }
+  initialize(){
     this.db.exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, started TEXT, initial_plan TEXT, data TEXT NOT NULL);

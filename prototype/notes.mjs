@@ -36,6 +36,17 @@ export function backupJSON(snapshot){
   if(size(json)>50*1024*1024)throw Error('备份超过 50 MB');
   return json;
 }
+// Explicit downgrade only. Do not use for snapshots, safety copies or sync.
+export function legacyBackup(snapshot,{version,profileEpoch},epoch){
+  if(!epoch||profileEpoch!==epoch||snapshot.version!==version)throw Error('数据已变化，请重新确认旧版导出');
+  const tasks=snapshot.tasks.map(({notes,...task})=>task);
+  return backupJSON({...snapshot,tasks});
+}
+export function restoreSummary(current,incoming){
+  const warning=current.some(t=>t.notes?.length)&&!incoming.some(t=>t.notes?.length)
+    ?'这份备份没有笔记，恢复后当前记事本将被清空。':'';
+  return warning+'备份含 '+incoming.length+' 项任务，'+noteCounts(incoming)+'。当前有 '+current.length+' 项任务，'+noteCounts(current)+'。';
+}
 export function readBackup(text){
   const data=JSON.parse(text);
   if(![1,2].includes(data?.schema))throw Error('不支持此备份版本');

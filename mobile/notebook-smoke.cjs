@@ -70,6 +70,14 @@ app.whenReady().then(async()=>{
     assert.ok(await js('q(".notebook-dialog").open'));
     await click('.notebook-dialog .danger');
     assert.ok(await js('window.toz.read().snapshot.tasks.find(t=>t.notes).notes.length===2'));
+    await click('#mobile-settings');await click('[data-settings-tab=data]');
+    await click('[data-action=legacy-backup]');
+    assert.ok(await js("q('.notebook-dialog p').textContent.includes('不含 2 条笔记')"));
+    await click('.notebook-dialog .primary');
+    const [name,body,mime,revision]=await js('files.at(-1)');
+    assert.match(name,/旧版兼容/);assert.equal(mime,'application/json');
+    assert.equal(JSON.parse(body).tasks.some(t=>t.notes),false);
+    assert.ok(await js('tozCanExport('+JSON.stringify(revision)+')'));
     assert.deepEqual(errors,[]);
     console.log('Notebook UI passed',dir);
     win.destroy();app.exit(0);

@@ -9,7 +9,9 @@ function createBridge(root){
       const [name,value,params]=JSON.parse(json);
       try{
         let result;
-        if(operation==='mkdir')result=fs.mkdirSync(filename(name),{recursive:true});
+        if(operation==='exists')result=!!fs.statSync(filename(name),{throwIfNoEntry:false});
+        else if(operation==='db-readonly')dbs.set(name,new DatabaseSync(filename(name),{readOnly:true}));
+        else if(operation==='mkdir')result=fs.mkdirSync(filename(name),{recursive:true});
         else if(operation==='read')result=fs.readFileSync(filename(name),'utf8');
         else if(operation==='write')result=fs.writeFileSync(filename(name),value);
         else if(operation==='rename')result=fs.renameSync(filename(name),filename(value));

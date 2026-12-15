@@ -45,6 +45,11 @@ module.exports=async function review({store,mainWindow,widgetWindow,broadcast,ou
     await click('.notebook-dialog .primary');await pause(180);
     const both=fs.readFileSync(filenames[1],'utf8');
     check('whole markdown file',filenames[1].endsWith('.md')&&both.includes('留出空间')&&both.includes('自然光'));
+    await click('[data-action=legacy-backup]');
+    check('legacy warning shows omitted count',await js("q('.notebook-dialog p').textContent.includes('不含 2 条笔记')"));
+    await click('.notebook-dialog .primary');await pause(180);
+    const compat=JSON.parse(fs.readFileSync(filenames[2],'utf8'));
+    check('legacy file omits notes only',compat.schema===1&&compat.tasks.length===4&&compat.tasks.every(t=>!t.notes)&&store.snapshot().tasks.some(t=>t.notes?.length===2));
     await click('[data-book=export]');
     dialog.showSaveDialog=async()=>({canceled:true});
     await click('.notebook-dialog .primary');await pause(100);

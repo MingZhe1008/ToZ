@@ -67,7 +67,7 @@ const note=document.querySelector('[data-cloud-footnote]');if(note)note.textCont
 const restore=document.createElement('dialog');restore.className='mobile-restore-dialog';
 restore.innerHTML='<form method="dialog"><h2>从备份恢复？</h2><p id="mobile-restore-description"></p><p>将替换当前副本；恢复前自动另存安全副本。已登录时，恢复结果会参与后续同步。</p><div class="dialog-actions"><button value="cancel" class="button secondary" autofocus>取消</button><button id="mobile-confirm-restore" type="button" class="button primary">确认恢复</button></div><p class="form-error" role="alert"></p></form>';
 document.body.append(restore);
-document.addEventListener('toz:import-confirm',event=>{restore.querySelector('#mobile-restore-description').textContent=`备份包含 ${event.detail}。`;restore.querySelector('.form-error').textContent='';restore.showModal();restore.querySelector('[autofocus]').focus();});
+document.addEventListener('toz:import-confirm',event=>{restore.querySelector('#mobile-restore-description').textContent=event.detail;restore.querySelector('.form-error').textContent='';restore.showModal();restore.querySelector('[autofocus]').focus();});
 restore.addEventListener('close',()=>{window.tozPendingImport=null;});
 $('#mobile-confirm-restore').onclick=()=>{try{window.tozConfirmImport();restore.close();closeTask();}catch(error){restore.querySelector('.form-error').textContent=error.message;}};
 window.toz.onProfile(()=>{setDrawer(false);closeTask();});

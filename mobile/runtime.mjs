@@ -1,6 +1,7 @@
-import {backupJSON,readBackup,noteCounts} from '../prototype/notes.mjs';
+import {backupJSON,legacyBackup,readBackup,restoreSummary} from '../prototype/notes.mjs';
 import {exportNotes} from '../prototype/note-export.mjs';
-import {Store,validateSnapshot} from '../desktop/store.cjs';
+import {validateSnapshot} from '../desktop/store.cjs';
+import {openClientStore} from '../desktop/client-store.cjs';
 import {Cloud} from '../desktop/cloud.cjs';
 import {call,mkdirSync} from './node-adapters.mjs';
 import {chooseAvatar} from './avatar.mjs';
@@ -21,8 +22,11 @@ function switchProfile(id,copy){
   if(id!==null&&!/^[a-zA-Z0-9_-]{1,100}$/.test(id))throw new Error('无效的账号标识');
   const directory=id?'profiles/'+id:'offline';
   const previous=store;
-  const next=new Store(directory);
-  try{if(copy&&next.snapshot().version===0&&previous)next.restore(previous.snapshot());}catch(error){next.close();throw error;}
+  const next=openClientStore(directory);
+  try{
+    const existing=next.snapshot();
+    if(copy&&previous&&existing.version===0&&!existing.tasks.length)next.restore(previous.snapshot());
+  }catch(error){next.close();throw error;}
   window.tozPendingImport=null;
   store=next;
   if(previous)previous.close();
@@ -33,7 +37,7 @@ function switchProfile(id,copy){
 function guarded(fn){try{return {ok:true,...fn()};}catch(error){return {ok:false,error:error.message,...(store?{snapshot:store.snapshot()}:{})};}}
 function initialize(){
   mkdirSync('session');
-  store=new Store('offline');
+  store=openClientStore('offline');
   cloud=new Cloud({directory:'session',getStore:()=>store,switchProfile,seal:token=>call('seal',token),unseal:token=>call('unseal',token),request,notify:()=>{if(!stopped)broadcast();}});
   stopped=false;
   initializing=false;
@@ -43,7 +47,7 @@ try{initialize();}catch(error){startupError=error;}
 const ready=()=>{if(startupError)throw startupError;if(stopped)throw new Error('正在切换账号，请稍候');};
 window.toz={
   platform:'android',surface:'main',
-  read:()=>guarded(()=>{ready();return {snapshot:store.snapshot(),profileEpoch:store.profileEpoch};}),
+  read:()=>guarded(()=>{ready();return {snapshot:store.snapshot(),profileEpoch:store.profileEpoch,migrated:store.migrated};}),
   note:command=>guarded(()=>{
     ready();
     if(cloud.busyWrite)throw Error('正在应用同步，请稍后保存');
@@ -93,6 +97,11 @@ window.toz={
       const file=exportNotes(store.snapshot(),args);
       return call('export',file.filename,file.text,file.mime,args.profileEpoch+':'+args.version);
     }
+    if(name==='export-legacy'){
+      const filename=`ToZ-旧版兼容-不含笔记-${new Date().toLocaleDateString('sv-SE')}.json`;
+      const json=legacyBackup(store.snapshot(),args,store.profileEpoch);
+      return call('export',filename,json,'application/json',args.profileEpoch+':'+args.version);
+    }
     if(name==='export'){
       const snapshot=store.snapshot();
       if(args?.taskId){snapshot.tasks=snapshot.tasks.filter(t=>t.id===args.taskId);snapshot.recurrences=snapshot.recurrences.filter(s=>snapshot.tasks.some(t=>t.repeatId===s.id)).map(s=>({...s,active:false}));}
@@ -118,7 +127,7 @@ window.tozNativeEvent=(type,value)=>{
       const snapshot=readBackup(value);validateSnapshot(snapshot);
       window.tozPendingImport=snapshot;
       window.tozImportVersion=store.snapshot().version;
-      document.dispatchEvent(new CustomEvent('toz:import-confirm',{detail:snapshot.tasks.length+' 项任务，'+noteCounts(snapshot.tasks)+'。即将替换当前 '+noteCounts(store.snapshot().tasks)}));
+      document.dispatchEvent(new CustomEvent('toz:import-confirm',{detail:restoreSummary(store.snapshot().tasks,snapshot.tasks)}));
     }catch(error){feedback(error.message);}
   }
 };

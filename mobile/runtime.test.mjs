@@ -24,6 +24,31 @@ async function context(options={}){
   return {api:sandbox.toz,bridge,dir,sandbox,close(){bridge.close();fs.rmSync(dir,{recursive:true,force:true});}};
 }
 const task=()=>({id:'mobile-task',title:'手机任务',note:'',project:'个人',planStart:null,plan:null,initialPlan:null,started:null,completedDate:null,done:false,subtasks:[],events:[{id:'create-event',type:'create',date:'2026-10-25',at:'2026-10-25T10:00:00Z'}]});
+test('Android 只读迁移旧数据与云基线，升级后旧版仍能独立保存',async()=>{
+  const {Store}=require('../desktop/store.cjs');
+  const {documentOf}=require('../desktop/sync-model.cjs');
+  fs.mkdirSync(path.join(root,'.runtime'),{recursive:true});
+  const dir=fs.mkdtempSync(path.join(root,'.runtime/android-upgrade-'));
+  const old=new Store(path.join(dir,'offline'));
+  const seed=old.snapshot();seed.tasks=[task()];const before=old.commit(seed,0);
+  old.setMeta('cloudBase',documentOf(before));
+  const c=await context({dir});
+  try{
+    const loaded=c.api.read();assert.ok(loaded.ok,loaded.error);assert.ok(loaded.migrated);
+    assert.deepEqual(structuredClone(loaded.snapshot),before);
+    const result=c.api.note({kind:'add',body:'安卓笔记',id:crypto.randomUUID(),taskId:'mobile-task',profileEpoch:loaded.profileEpoch,version:before.version});
+    assert.equal(result.ok,true,result.error);
+    const next=old.snapshot();next.tasks[0].title='旧版副本';old.commit(next,next.version);
+    assert.equal(old.snapshot().tasks[0].notes,undefined);
+    c.bridge.close();
+    const check=new Store(path.join(dir,'offline','v2'));
+    try{
+      assert.deepEqual(check.meta('cloudBase'),documentOf(before));
+      assert.equal(check.snapshot().tasks[0].notes[0].body,'安卓笔记');
+      assert.equal(check.snapshot().tasks[0].title,'手机任务');
+    }finally{check.close();}
+  }finally{old.close();c.close();}
+});
 test('Android bridge persists real SQLite snapshots, rejects stale writes and protects first start / history',async()=>{
   const c=await context();try{
     const initial=c.api.read();assert.equal(initial.ok,true,initial.error);assert.equal(initial.snapshot.tasks.length,0);
@@ -34,8 +59,8 @@ test('Android bridge persists real SQLite snapshots, rejects stale writes and pr
     const corrupt=structuredClone(saved.snapshot);corrupt.tasks[0].started='2026-10-24';assert.equal(c.api.commit(corrupt,saved.snapshot.version).ok,false);
     const erase=structuredClone(saved.snapshot);erase.tasks[0].events=[];assert.equal(c.api.commit(erase,saved.snapshot.version).ok,false);
     assert.equal(c.api.read().snapshot.tasks[0].events.length,2);
-    assert.ok(fs.existsSync(path.join(c.dir,'offline/toz.sqlite')));
-    assert.ok(fs.readdirSync(path.join(c.dir,'offline/backups')).length);
+    assert.ok(fs.existsSync(path.join(c.dir,'offline/v2/toz.sqlite')));
+    assert.ok(fs.readdirSync(path.join(c.dir,'offline/v2/backups')).length);
   }finally{c.close();}
 });
 test('Android purge uses separate checked transaction; restore makes safety backup',async()=>{
@@ -48,7 +73,7 @@ test('Android purge uses separate checked transaction; restore makes safety back
     const purged=c.api.purge({kind:'task',id:'mobile-task'},saved.snapshot.version);assert.equal(purged.ok,true,purged.error);assert.equal(purged.snapshot.tasks.length,0);
     c.sandbox.tozPendingImport={...state,tasks:[task()]};c.sandbox.tozConfirmImport();
     assert.equal(c.api.read().snapshot.tasks.length,1);
-    assert.ok(fs.readdirSync(path.join(c.dir,'offline')).some(name=>name.startsWith('before-restore-')));
+    assert.ok(fs.readdirSync(path.join(c.dir,'offline/v2')).some(name=>name.startsWith('before-restore-')));
   }finally{c.close();}
 });
 test('Android login prompts before consuming code, independent of network',async()=>{
@@ -81,7 +106,7 @@ test('Android account session resumes without profile reload loop and syncs thro
     const status=await second.api.cloud('sync');assert.equal(status.error,'');assert.equal(status.pending,false);assert.equal(document.tasks[0].title,'手机任务');
     const edited=second.api.read().snapshot;edited.tasks[0].title='安卓离线编辑';assert.equal(second.api.commit(edited,edited.version).ok,true);
     await second.api.cloud('sync');assert.equal(document.tasks[0].title,'安卓离线编辑');
-    assert.equal(JSON.parse(fs.readFileSync(path.join(first.dir,'offline/backups',fs.readdirSync(path.join(first.dir,'offline/backups'))[0]),'utf8')).tasks[0].title,'手机任务');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(first.dir,'offline/v2/backups',fs.readdirSync(path.join(first.dir,'offline/v2/backups'))[0]),'utf8')).tasks[0].title,'手机任务');
   }finally{if(second)second.bridge.close();first.close();}
 });
 test('Android login completes without page reload, auto-syncs, and logout unlocks the offline profile',async()=>{

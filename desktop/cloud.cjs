@@ -7,7 +7,11 @@ class Cloud {
   constructor({directory,getStore,switchProfile,seal,unseal,notify=()=>{},url=DEFAULT_URL,request=fetch}){
     Object.assign(this,{directory,getStore,switchProfile,seal,unseal,notify,url,request});
     this.filename=path.join(directory,'cloud-session.json');this.lastError='';this.busyWrite=false;this.lastSync=null;
-    try{const saved=JSON.parse(fs.readFileSync(this.filename,'utf8'));this.user=saved.user;this.token=unseal(saved.token);this.switchProfile(this.user.id,false);}catch{this.user=null;this.token=null;}
+    try{const saved=JSON.parse(fs.readFileSync(this.filename,'utf8'));this.user=saved.user;this.token=unseal(saved.token);this.switchProfile(this.user.id,false);}
+    catch(error){
+      if(error.code==='TOZ_PROFILE')throw error;
+      this.user=null;this.token=null;
+    }
   }
   saveSession(){
     const token=this.seal(this.token),temporary=this.filename+'.tmp';

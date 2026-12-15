@@ -19,7 +19,7 @@
 
 ## 本地数据与备份
 
-数据仅保存在本应用私有目录，普通离线副本为 `offline/toz.sqlite`，账号副本为 `profiles/<账号 ID>/toz.sqlite`。这与 Windows 的数据库目录布局不同，**不能直接互换 sqlite 文件**；跨端使用现有 JSON 备份或账号同步。
+数据仅保存在本应用私有目录，旧版离线副本为 `offline/toz.sqlite`，旧版账号副本为 `profiles/<账号 ID>/toz.sqlite`。开发版只读迁入各自的 `v2/toz.sqlite`，并保留旧库与 `before-upgrade.json`。回退前分别导出完整备份和旧版兼容副本，后者不含笔记。卸载或清除应用数据会同时移除新旧本机副本。这与 Windows 的数据库目录布局不同，**不能直接互换 sqlite 文件**；跨端使用现有 JSON 备份或账号同步。
 
 安卓通过受限桥接实现共享 `desktop/store.cjs` 所需的 SQLite 与文件操作；普通保存仍执行版本检查、首次开始 / 最初计划保护和历史只追加校验，永久删除走原有独立事务。每日最新 JSON 快照保留十四份；恢复与云端替换前生成 `before-restore-*.json` 安全副本。安全副本不自动清理。
 

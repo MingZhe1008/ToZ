@@ -10,7 +10,8 @@ test('restored login keeps the saved account pin/reading/theme instead of stale 
   let active=offline;
   const cloud=new Cloud({directory:c.directory,getStore:()=>active,seal:x=>x,unseal:x=>x,switchProfile:()=>{active=openProfileStore(active,accountDirectory,{restoreSession:true});c.stores.push(active);}});
   assert.equal(cloud.user.id,'profile-test');assert.equal(active.settings().widgetPinned,false);assert.equal(active.settings().largeText,true);assert.equal(active.snapshot().dark,false);assert.equal(active.settings().opacity,75);
-  const reopened=c.open(accountDirectory);assert.equal(reopened.settings().widgetPinned,false);
+  const reopened=c.open(path.join(accountDirectory,'v2'));assert.equal(reopened.settings().widgetPinned,false);
+  assert.equal(account.snapshot().version<reopened.snapshot().version,true);
 });
 test('restoring a legacy profile without settings inherits local preferences',t=>{
   const c=setup(t),offline=c.open(c.directory);offline.updateSettings({widgetPinned:true,largeText:true,opacity:70});offline.setMeta('dark',false);

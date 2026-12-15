@@ -71,7 +71,7 @@ module.exports=async({openSettingsWindow,getSettings,getMain,getWidget,getStore,
   const snapshot=getStore().snapshot();snapshot.tasks.push(createTask('账号隔离检查','2026-10-25','ToZ','','2026-10-25'));getStore().commit(snapshot,snapshot.version);await cloud.sync();
   await wait("!document.querySelector('#cloud-logout').disabled");
   await fs.promises.writeFile(path.join(outputDirectory,'signed-in.png'),(await window.webContents.capturePage()).toPNG());
-  const encrypted=fs.readFileSync(path.join(path.dirname(path.dirname(getStore().directory)),'cloud-session.json'),'utf8');assert(!encrypted.includes(cloud.token));
+  const encrypted=fs.readFileSync(path.join(cloud.directory,'cloud-session.json'),'utf8');assert(!encrypted.includes(cloud.token));
   await js("document.querySelector('#cloud-logout').click()");await wait("!document.querySelector('#cloud-login-form').hidden");assert.equal(getStore().snapshot().tasks.length,1);assert.equal(getStore().snapshot().tasks[0].title,'原离线任务');
   await js("document.documentElement.dataset.theme='light'");
   await fs.promises.writeFile(path.join(outputDirectory,'login-light.png'),(await window.webContents.capturePage()).toPNG());

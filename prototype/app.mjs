@@ -80,12 +80,17 @@ const seriesExpansionKey=id=>JSON.stringify([view,id]);
 let recurrences=[];
 let beforeGlobalSearch = null,lastProjectClick=null;
 let contextMenu=null,subtaskEdit=null,deleteProjectName=null,trashQuery='',pendingPurge=null;
+const prototypeKey='toz-prototype-v3';
+function migrationNotice(migrated){$('#migration-note').hidden=!migrated;}
 try {
   const nativeRead = native ? native.read() : null;
   profileEpoch=nativeRead?.profileEpoch;
   if(nativeRead && !nativeRead.ok)throw new Error(nativeRead.error);
-  const raw = native ? JSON.stringify(nativeRead.snapshot) : localStorage.getItem('toz-prototype-v2')??localStorage.getItem('toz-prototype-v1');
-  if (raw) {
+  const current=native?JSON.stringify(nativeRead.snapshot):localStorage.getItem(prototypeKey);
+  if(!native&&current===null&&localStorage.getItem(prototypeKey+'-active'))throw Error('新版原型数据缺失');
+  const raw=current??localStorage.getItem('toz-prototype-v2')??localStorage.getItem('toz-prototype-v1');
+  migrationNotice(native?nativeRead.migrated:current===null&&raw!==null);
+  if (raw!==null) {
     const saved = JSON.parse(raw);
     if (saved.schema !== 1 || !Array.isArray(saved.tasks) || !saved.tasks.every(t => typeof t.id === 'string' && typeof t.title === 'string' && Array.isArray(t.events) && Array.isArray(t.subtasks))) throw new Error('invalid data');
     saved.tasks.forEach(task=>validateNotes(task.notes));
@@ -95,10 +100,18 @@ try {
     const source=native?saved.settings:saved.reading;reading={reduceTransparency:source?.reduceTransparency===true,largeText:source?.largeText===true};
     dark = saved.dark !== false;
     if(native){dataVersion=saved.version;widgetVisible=saved.settings.widgetVisible!==false;pinned=!!saved.settings.widgetPinned;collapsed=!!saved.settings.widgetCollapsed;}
-  } else tasks = native ? [] : seedTasks();
-} catch {
-  tasks = native ? [] : seedTasks();
-  saveError = '本地数据无法读取，当前只展示临时样例；请先导出检查，原存储尚未覆盖。';
+    if(!native){
+      if(current===null)localStorage.setItem(prototypeKey,raw);
+      localStorage.setItem(prototypeKey+'-active','1');
+    }
+  } else tasks = seedTasks();
+} catch(error) {
+  const notice=document.createElement('main'),retry=document.createElement('button');
+  notice.className='empty-state';
+  notice.textContent='无法安全读取数据，原副本已保留。请检查存储空间后重试。'+error.message;
+  retry.className='button secondary';retry.textContent='重新加载';retry.onclick=()=>location.reload();
+  notice.append(retry);document.body.replaceChildren(notice);
+  throw error;
 }
 const notebook=mountNotebook({
   matches:task=>noteHits(task),snapshot:()=>({tasks,profileEpoch,version:dataVersion}),escape:esc,icon:svg,toast,refresh:render,
@@ -157,7 +170,9 @@ function save() {
       tasks=result.snapshot.tasks;recurrences=result.snapshot.recurrences||[];
       if(result.backupError)toast('任务已保存，但自动备份失败：'+result.backupError);
     }else{
-    localStorage.setItem('toz-prototype-v2', JSON.stringify({ schema: 1, referenceDate: TODAY, tasks, projects, opacity, dark, reading, recurrences, preferences:prefs }));dataVersion++;
+      localStorage.setItem(prototypeKey,JSON.stringify({schema:1,referenceDate:TODAY,tasks,projects,opacity,dark,reading,recurrences,preferences:prefs}));
+      dataVersion++;
+      try{localStorage.setItem(prototypeKey+'-active','1');}catch{toast('已保存原型数据，请导出备份后释放空间');}
     }
     projectRenames={};saveError = '';
     $('#save-status').classList.remove('error');
@@ -525,6 +540,17 @@ document.addEventListener('click',async event=>{
     case 'pin':if(native){try{await native.configure({widgetPinned:!pinned});toast('浮窗置顶设置已更新');}catch(error){toast(error.message);}break;}pinned=!pinned;renderWidget();toast(pinned?'置顶状态已开启（原型演示，尚未调用系统置顶）':'置顶状态已关闭');break;
     case 'collapse':if(native){nativeCommand('collapse-widget',!collapsed);break;}collapsed=!collapsed;renderWidget();break;
     case 'open-client':if(native){nativeCommand('open-main');break;}setMode('both');$('.client-stage').scrollIntoView({behavior:'smooth',block:'start'});break;
+    case 'legacy-backup':{
+      const version=dataVersion,epoch=profileEpoch,count=tasks.reduce((sum,t)=>sum+(t.notes?.length||0),0);
+      notebook.confirm('导出旧版兼容副本？',`将导出 ${tasks.length} 项任务，不含 ${count} 条笔记（含回收记录）。本机数据不变。请另外保留一份完整备份。`,'导出旧版副本',async()=>{
+        if(epoch!==profileEpoch||version!==dataVersion){toast('数据已变化，请重新确认旧版导出');return;}
+        if(native){
+          const ok=await nativeCommand('export-legacy',{version,profileEpoch:epoch});
+          if(ok&&native.platform!=='android')toast(native.platform==='web'?'已发起旧版副本下载':'已导出旧版副本');
+        }else exportJson({tasks:tasks.map(({notes,...task})=>task),projects,opacity,dark,recurrences,preferences:prefs},`ToZ-旧版兼容-不含笔记-${TODAY}.json`);
+      });
+      break;
+    }
     case 'export':if(native){nativeCommand('export');break;}exportJson({tasks,projects,opacity,dark,recurrences,preferences:prefs},`ToZ-原型数据-${TODAY}.json`);break;
     case 'export-task':exportTaskBackup(task);break;
     case 'reset':$('#settings-dialog').close();openDialog('#reset-dialog');break;
@@ -626,7 +652,7 @@ if(native){
   if(native.surface==='quick-add')openNew(new URLSearchParams(location.search).get('date')||undefined);
   reportRenderer();
   native.onProfile(snapshot=>{
-    notebook.reset();profileEpoch=native.read().profileEpoch;
+    notebook.reset();const profile=native.read();profileEpoch=profile.profileEpoch;migrationNotice(profile.migrated);
     document.querySelectorAll('dialog[open]:not(#settings-dialog)').forEach(dialog=>dialog.close());selected=null;view='today';
     snapshot??=native.read().snapshot;
     if(snapshot){
@@ -642,7 +668,7 @@ if(native){
   setInterval(()=>{if(refreshToday()){calendarMonth=TODAY.slice(0,7);ensureRecurrences();render();}},30000);
   window.addEventListener('focus',()=>{if(refreshToday()){ensureRecurrences();render();}});
 }
-if(saveError){$('#save-status').classList.add('error');$('#save-status').textContent='读取异常 · 临时样例';toast(saveError);}
+if(saveError){$('#save-status').classList.add('error');$('#save-status').textContent='保存异常 · 请导出';toast(saveError);}
 
 
 function resolveContext(element){

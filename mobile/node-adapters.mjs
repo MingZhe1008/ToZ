@@ -13,6 +13,7 @@ export const isDeepStrictEqual=(a,b)=>{
   return keys.length===Object.keys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&isDeepStrictEqual(a[key],b[key]));
 };
 export const Buffer={byteLength:value=>new TextEncoder().encode(value).length};
+export const statSync=path=>call('exists',path);
 export const mkdirSync=path=>call('mkdir',path);
 export const readFileSync=path=>call('read',path);
 export const writeFileSync=(path,value)=>call('write',path,String(value));
@@ -21,7 +22,7 @@ export const readdirSync=path=>call('list',path);
 export const unlinkSync=path=>call('remove',path,false);
 export const rmSync=(path,options)=>call('remove',path,!!options?.force);
 export class DatabaseSync {
-  constructor(path){this.path=path;this.isTransaction=false;call('db-open',path);}
+  constructor(path,{readOnly=false}={}){this.path=path;this.isTransaction=false;call(readOnly?'db-readonly':'db-open',path);}
   exec(sql){
     // sqlite execSQL accepts a single statement, including complete trigger bodies.
     let rest=sql.trim();

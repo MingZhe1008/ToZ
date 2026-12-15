@@ -6,14 +6,48 @@ import {build} from 'esbuild';
 import path from 'node:path';
 const SQL=await initSqlJs(),adapter=path.resolve('web/node-adapters.mjs');
 const bundle=await build({entryPoints:['web/runtime.mjs'],write:false,bundle:true,format:'iife',platform:'browser',inject:[adapter],plugins:[{name:'web-test',setup(b){b.onResolve({filter:/^node:(fs|path|sqlite|util)$/},()=>({path:adapter}));}}]});
-function context({storage=new Map(),request}={}){
+function context({storage=new Map(),request,rejectKey}={}){
   let failWrites=false;
-  const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>{if(failWrites)throw new Error('quota');storage.set(key,value);},removeItem:key=>storage.delete(key)};
+  const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>{if(failWrites||rejectKey?.(key))throw new Error('quota');storage.set(key,value);},removeItem:key=>storage.delete(key)};
   const sandbox={localStorage,tozSQL:SQL,btoa,atob,TextEncoder,structuredClone,Intl,console,URL,AbortSignal,crypto,location:{origin:'https://toz.test'},fetch:request,setTimeout:()=>0,setInterval:()=>0,CustomEvent:class{},document:{hidden:true,documentElement:{classList:{add(){}},dataset:{}},dispatchEvent(){},addEventListener(){}}};sandbox.window=sandbox;
   sandbox.toz={platform:'web',surface:'main'};
   vm.runInNewContext(bundle.outputFiles[0].text,sandbox);
   return {api:sandbox.toz,storage,sandbox,failWrites(value){failWrites=value;}};
 }
+function legacyBrowser(){
+  const c=context(),state=c.api.read().snapshot;
+  state.tasks=[task()];const before=c.api.commit(state,state.version).snapshot;
+  const db=new SQL.Database(Buffer.from(c.storage.get('toz-web-v2:offline/toz.sqlite'),'base64'));
+  db.run("DELETE FROM meta WHERE key='clientGeneration'");
+  const bytes=Buffer.from(db.export()).toString('base64');db.close();
+  const old='toz-web-v1:offline/toz.sqlite';
+  return {old,bytes,before,storage:new Map([[old,bytes]])};
+}
+test('网页从旧前缀迁入一次，旧值原样保留，兼容下载不含笔记',async()=>{
+  const {old,bytes,before,storage}=legacyBrowser();
+  const {api,sandbox}=context({storage});
+  const state=api.read();assert.equal(state.ok,true,state.error);assert.ok(state.migrated);
+  assert.deepEqual(structuredClone(state.snapshot),structuredClone(before));assert.equal(storage.get(old),bytes);
+  const saved=api.note({kind:'add',taskId:'web-task',body:'私有笔记',version:before.version,id:crypto.randomUUID(),profileEpoch:state.profileEpoch});
+  assert.ok(saved.ok,saved.error);
+  let link;sandbox.Blob=Blob;sandbox.document.createElement=()=>({click(){link=this;}});
+  await api.command('export-legacy',{version:saved.snapshot.version,profileEpoch:state.profileEpoch});
+  const json=await (await fetch(link.href)).json();URL.revokeObjectURL(link.href);
+  assert.equal(json.schema,1);assert.equal(json.tasks[0].notes,undefined);assert.match(link.download,/旧版兼容/);
+  storage.set(old,'old program has changed its own data');
+  assert.equal(context({storage}).api.read().snapshot.tasks[0].notes[0].body,'私有笔记');
+});
+test('网页额度不足时不激活，重试成功后缺库不会静默重导',()=>{
+  const {old,bytes,storage}=legacyBrowser();
+  const failed=context({storage,rejectKey:key=>key.endsWith('offline.active')}).api.read();
+  assert.equal(failed.ok,false);assert.equal(storage.get(old),bytes);
+  assert.equal(storage.has('toz-web-v2:offline.active'),false);
+  const ok=context({storage}).api.read();assert.ok(ok.ok,ok.error);
+  assert.equal(ok.snapshot.tasks[0].title,'网页任务');
+  storage.delete('toz-web-v2:offline/toz.sqlite');
+  assert.match(context({storage}).api.read().error,/缺失/);
+  assert.equal(storage.get(old),bytes);
+});
 test('网页记事本仅下载所选正文，旧预览与其他账号均不能导出',async()=>{
   const {api,sandbox}=context(),files=[];
   sandbox.Blob=Blob;

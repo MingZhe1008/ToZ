@@ -2,8 +2,8 @@ const {app,BrowserWindow,ipcMain,Tray,Menu,nativeImage,screen,dialog,shell,globa
 const fs=require('node:fs');
 const path=require('node:path');
 const {exportNotes}=require('../prototype/note-export.mjs');
-const {backupJSON,readBackup,noteCounts}=require('../prototype/notes.mjs');
-const {Store}=require('./store.cjs');
+const {backupJSON,legacyBackup,readBackup,restoreSummary}=require('../prototype/notes.mjs');
+const {openClientStore}=require('./client-store.cjs');
 const {openProfileStore}=require('./profile-store.cjs');
 const {createStartup}=require('./startup.cjs');
 const {resizeWidgetHeight}=require('./widget-size.cjs');
@@ -172,7 +172,7 @@ function handlers(){
     noteEditor=!!active;event.returnValue=true;
   });
   ipcMain.on('toz:cloud-status',event=>{event.returnValue=trusted(event)?cloud?.status()||{user:null,busy:false,pending:false,error:'',lastSync:null,conflicts:[]}:null;});
-  ipcMain.on('toz:read',event=>{event.returnValue=trusted(event)?{ok:true,profileEpoch:store.profileEpoch,snapshot:store.snapshot()}:{ok:false,error:'无效窗口'};});
+  ipcMain.on('toz:read',event=>{event.returnValue=trusted(event)?{ok:true,profileEpoch:store.profileEpoch,snapshot:store.snapshot(),migrated:store.migrated}:{ok:false,error:'无效窗口'};});
   ipcMain.on('toz:note',(event,command)=>{
     if(![mainWindow,settingsWindow].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender)){
       event.returnValue={ok:false,error:'请在工作台操作笔记'};return;
@@ -294,6 +294,18 @@ function handlers(){
         finally{fs.rmSync(tmp,{force:true});}
         return true;
       }
+      case 'export-legacy':{
+        const source=store;
+        const data=legacyBackup(source.snapshot(),arg,source.profileEpoch);
+        const choice=await dialog.showSaveDialog(owner,{title:'导出旧版兼容副本（不含笔记）',
+          defaultPath:`ToZ-旧版兼容-不含笔记-${new Date().toLocaleDateString('sv-SE')}.json`,filters:[{name:'ToZ JSON',extensions:['json']}]});
+        if(choice.canceled)return false;
+        if(source!==store||source.snapshot().version!==arg.version)throw Error('数据已变化，请重新确认旧版导出');
+        const tmp=choice.filePath+'.'+crypto.randomUUID()+'.tmp';
+        try{fs.writeFileSync(tmp,data,{flag:'wx'});fs.renameSync(tmp,choice.filePath);}
+        finally{fs.rmSync(tmp,{force:true});}
+        return true;
+      }
       case 'export':{
         const source=store,version=source.snapshot().version;
         const choice=await dialog.showSaveDialog(owner,{title:arg?.taskId?'导出任务备份（含已删除笔记）':'导出完整备份',defaultPath:`ToZ-备份-${new Date().toLocaleDateString('sv-SE')}.json`,filters:[{name:'ToZ 备份',extensions:['json']}]});
@@ -309,7 +321,7 @@ function handlers(){
         const filename=choice.filePaths[0];if(fs.statSync(filename).size>50*1024*1024)throw new Error('备份超过 50 MB');
         const snapshot=readBackup(fs.readFileSync(filename,'utf8')),current=store.snapshot();
         const {validateSnapshot}=require('./store.cjs');if(snapshot.schema!==1)throw new Error('不支持此备份版本');validateSnapshot(snapshot);
-        const confirm=await dialog.showMessageBox(owner,{type:'question',buttons:['取消','恢复数据'],defaultId:0,cancelId:0,title:'恢复数据',message:`恢复 ${snapshot.tasks.length} 项任务及其全部历史？`,detail:'当前有 '+noteCounts(current.tasks)+'。备份含 '+noteCounts(snapshot.tasks)+'。将替换当前任务及全部笔记。恢复前会自动保存一份当前数据的安全副本。系统自启动等本机设置保持不变。'});
+        const confirm=await dialog.showMessageBox(owner,{type:'question',buttons:['取消','恢复数据'],defaultId:0,cancelId:0,title:'恢复数据',message:`恢复 ${snapshot.tasks.length} 项任务及其全部历史？`,detail:restoreSummary(current.tasks,snapshot.tasks)+'将替换当前任务及全部笔记。恢复前会自动保存一份当前数据的安全副本。系统自启动等本机设置保持不变。'});
         if(confirm.response!==1)return false;if(store.snapshot().version!==current.version)throw Error('数据已变化，请重新确认');if(store!==importStore)throw new Error('账号已切换，请重新选择要恢复的副本');editable();store.restore(snapshot);broadcast();return true;
       }
       default:throw new Error('未知操作');
@@ -317,7 +329,7 @@ function handlers(){
   });
 }
 async function start(){
-  store=new Store(app.getPath('userData'));store.ensureRecurring();
+  store=openClientStore(app.getPath('userData'));store.ensureRecurring();
   let cloudTestEnv;
   if(cloudReview){
     const mail=new Map(),service=require('../sync-server/server.cjs').createService({directory:path.join(app.getPath('userData'),'test-server'),pepper:'isolated-cloud-ui-test-secret-000000',sendMail:async(email,code)=>mail.set(email,code)});

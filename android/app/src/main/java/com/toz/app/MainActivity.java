@@ -176,6 +176,8 @@ public class MainActivity extends Activity {
             case "remove": { File target = file(name); if (!target.delete() && (!args.optBoolean(1) || target.exists())) throw new IOException("无法删除文件"); return true; }
             case "seal": return crypt(name, true);
             case "unseal": return crypt(name, false);
+            case "exists": return file(name).exists();
+            case "db-readonly": databases.put(name, SQLiteDatabase.openDatabase(file(name).getPath(), null, SQLiteDatabase.OPEN_READONLY)); return true;
             case "db-open": databases.put(name, SQLiteDatabase.openOrCreateDatabase(file(name), null)); return true;
             case "db-close": { SQLiteDatabase db = databases.remove(name); if (db != null) db.close(); return true; }
             case "db-exec": case "db-query": {
