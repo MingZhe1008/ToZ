@@ -44,6 +44,30 @@ if(api?.cloud){
   $('cloud-offline-note').hidden=true;
   let working=false;
   const cooldowns=new Map();
+  const conflicts=$('note-conflicts');
+  function renderConflicts(state){
+    const notes=state.noteConflicts||[];
+    if(conflicts.dataset.id===(state.conflictId||''))return;
+    conflicts.dataset.id=state.conflictId||'';
+    conflicts.replaceChildren();
+    for(const note of notes){
+      const box=document.createElement('fieldset'),title=document.createElement('legend');
+      title.textContent=note.title;box.append(title);
+      const select=document.createElement('select');
+      select.ariaLabel='选择保留的笔记版本';
+      select.dataset.ref=note.ref;select.add(new Option('跟随下方统一选择',''));
+      for(const [key,label] of [['local','本机'],['cloud','云端']]){
+        const item=note[key],version=document.createElement('strong'),body=document.createElement('pre');
+        version.textContent=label+(item?.deletedAt?' · 已回收':'')+(item?' · '+new Date(item.deletedAt||item.updatedAt).toLocaleString():'');
+        body.textContent=item?.body??'已彻底删除';
+        box.append(version,body);select.add(new Option('这条保留'+label,key));
+      }
+      box.append(select);conflicts.append(box);
+    }
+    for(const b of document.querySelectorAll('[data-cloud-resolve]')){
+      b.textContent=(notes.length?'其余冲突保留':'冲突项保留')+(b.dataset.cloudResolve==='local'?'本机':'云端')+'版本';
+    }
+  }
   function render(state){
     const presentation=cloudPresentation(state);refreshCloudChrome(state);
     const signed=!!state.user;
@@ -53,6 +77,7 @@ if(api?.cloud){
     $('cloud-status-dot').textContent=state.busy?'◌':signed&&!state.error?'●':'○';
     $('cloud-error').textContent=state.error||'';
     $('cloud-identities').textContent='已绑定：'+(state.user?.identities||[]).map(i=>i.address).join('、');
+    renderConflicts(state);
     $('cloud-conflict').hidden=!state.conflicts?.length;
     $('cloud-conflict-list').textContent=state.conflicts?.length?`${state.conflicts.length} 处冲突。双方内容已保留，请选择冲突项使用的版本。`:'';
     $('cloud-sync-now').disabled=working||state.busy;
@@ -85,7 +110,11 @@ if(api?.cloud){
   setInterval(updateCooldowns,1000);
   $('cloud-sync-now').addEventListener('click',()=>run(()=>api.cloud('sync')));
   $('cloud-logout').addEventListener('click',()=>run(()=>api.cloud('logout')));
-  document.querySelectorAll('[data-cloud-resolve]').forEach(b=>b.addEventListener('click',()=>run(()=>api.cloud('resolve',{choice:b.dataset.cloudResolve}))));
+  document.querySelectorAll('[data-cloud-resolve]').forEach(b=>b.addEventListener('click',()=>{
+    const decisions=Object.fromEntries([...conflicts.querySelectorAll('select')].filter(s=>s.value).map(s=>[s.dataset.ref,s.value]));
+    const resolution={id:conflicts.dataset.id,decisions};
+    run(()=>api.cloud('resolve',{choice:b.dataset.cloudResolve,resolution}));
+  }));
   function refresh(){if(working)return;render(api.cloudStatus());}
   document.addEventListener('toz:settings-tab',event=>{if(event.detail==='account')refresh();});
   api.onProfile(()=>{for(const form of [$('cloud-login-form'),$('cloud-bind-form')])form.reset();});

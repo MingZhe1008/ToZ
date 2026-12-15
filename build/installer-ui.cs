@@ -17,7 +17,7 @@ namespace ToZ.Setup {
   static class Palette {
     public static Rectangle R(Graphics g,int x,int y,int w,int h){float k=g.DpiX/96f;return new Rectangle((int)(x*k),(int)(y*k),(int)(w*k),(int)(h*k));}
     public static Point P(Graphics g,int x,int y){float k=g.DpiX/96f;return new Point((int)(x*k),(int)(y*k));}
-    public static readonly Color Paper=Color.FromArgb(41,41,44),Side=Color.FromArgb(35,35,37),Chrome=Color.FromArgb(37,37,39),Line=Color.FromArgb(61,61,65),Ink=Color.FromArgb(240,240,242),Muted=Color.FromArgb(176,176,183);
+    public static readonly Color Paper=Color.FromArgb(32,33,35),Side=Color.FromArgb(25,26,28),Chrome=Color.FromArgb(41,43,46),Line=Color.FromArgb(53,55,59),Ink=Color.FromArgb(243,243,244),Muted=Color.FromArgb(170,173,180);
     // Paint the whole control before its rounded surface; native themed backgrounds
     // otherwise leave black/white pixels in corners and on checkbox cards.
     public static void ClearSurface(Graphics graphics,Control control){graphics.Clear(control.Parent==null?Paper:control.Parent.BackColor);}

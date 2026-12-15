@@ -1,3 +1,5 @@
+import {backupJSON,readBackup,noteCounts} from '../prototype/notes.mjs';
+import {exportNotes} from '../prototype/note-export.mjs';
 import {Store,validateSnapshot} from '../desktop/store.cjs';
 import {Cloud} from '../desktop/cloud.cjs';
 import {call,mkdirSync} from './node-adapters.mjs';
@@ -21,6 +23,7 @@ function switchProfile(id,copy){
   const previous=store;
   const next=new Store(directory);
   try{if(copy&&next.snapshot().version===0&&previous)next.restore(previous.snapshot());}catch(error){next.close();throw error;}
+  window.tozPendingImport=null;
   store=next;
   if(previous)previous.close();
   // Release this lock and replace the renderer snapshot once the auth operation settles.
@@ -40,7 +43,13 @@ try{initialize();}catch(error){startupError=error;}
 const ready=()=>{if(startupError)throw startupError;if(stopped)throw new Error('正在切换账号，请稍候');};
 window.toz={
   platform:'android',surface:'main',
-  read:()=>guarded(()=>{ready();return {snapshot:store.snapshot()};}),
+  read:()=>guarded(()=>{ready();return {snapshot:store.snapshot(),profileEpoch:store.profileEpoch};}),
+  note:command=>guarded(()=>{
+    ready();
+    if(cloud.busyWrite)throw Error('正在应用同步，请稍后保存');
+    const snapshot=store.note(command);emit('cloud',cloud.status());
+    return {snapshot,backupError:store.backupError};
+  }),
   commit:(input,version)=>guarded(()=>{ready();if(cloud.busyWrite)throw new Error('正在应用同步，请稍后保存');const snapshot=store.commit(input,version);emit('cloud',cloud.status());return {snapshot,backupError:store.backupError};}),
   purge:(input,version)=>guarded(()=>{ready();if(cloud.busyWrite)throw new Error('正在同步，请稍后删除');return store.purge(input,version);}),
   settings:async()=>{ready();return {...store.settings(),version:'1.1.5-android.3',dataPath:'应用私有 SQLite（按账号隔离）'};},
@@ -52,7 +61,7 @@ window.toz={
     if(action==='status')return cloud.status();
     if(action==='code')return cloud.code(args.email,args.purpose);
     if(action==='sync')return cloud.sync();
-    if(action==='resolve'){if(!['local','cloud'].includes(args.choice))throw new Error('请选择冲突版本');if(!await confirmConflict(args.choice))return cloud.status();return cloud.sync(args.choice);}
+    if(action==='resolve'){if(!['local','cloud'].includes(args.choice))throw new Error('请选择冲突版本');if(!await confirmConflict(args.choice))return cloud.status();return cloud.sync(args.choice,args.resolution);}
     if(action==='login'){
       if(cloud.user)throw new Error('请先退出当前账号');
       const snapshot=store.snapshot();
@@ -79,10 +88,15 @@ window.toz={
   command:async(name,args)=>{
     ready();
     if(name==='open-settings'){emit('command',{action:'settings',tab:args?.tab});return true;}
+    if(name==='export-notes'){
+      if(store.profileEpoch!==args.profileEpoch)throw Error('账号已切换');
+      const file=exportNotes(store.snapshot(),args);
+      return call('export',file.filename,file.text,file.mime,args.profileEpoch+':'+args.version);
+    }
     if(name==='export'){
       const snapshot=store.snapshot();
       if(args?.taskId){snapshot.tasks=snapshot.tasks.filter(t=>t.id===args.taskId);snapshot.recurrences=snapshot.recurrences.filter(s=>snapshot.tasks.some(t=>t.repeatId===s.id)).map(s=>({...s,active:false}));}
-      return call('export',`ToZ-${new Date().toLocaleDateString('sv-SE')}.json`,JSON.stringify(snapshot,null,2));
+      return call('export',`ToZ-${new Date().toLocaleDateString('sv-SE')}.json`,backupJSON(snapshot));
     }
     if(name==='import')return call('import');
     if(name==='quit')return call('quit');
@@ -90,6 +104,7 @@ window.toz={
   },
   onState:fn=>listeners.state.push(fn),onCloud:fn=>listeners.cloud.push(fn),onProfile:fn=>listeners.profile.push(fn),onCommand:fn=>listeners.command.push(fn)
 };
+window.tozCanExport=revision=>!stopped&&revision===store.profileEpoch+':'+store.snapshot().version;
 window.tozNativeEvent=(type,value)=>{
   if(type==='http'){
     const job=pending.get(value.id);if(!job)return;clearTimeout(job.timer);pending.delete(value.id);
@@ -100,10 +115,10 @@ window.tozNativeEvent=(type,value)=>{
   if(type==='import'){
     try{
       ready();if(cloud.running||cloud.authBusy)throw new Error('正在处理账号或同步，请完成后重试');
-      const snapshot=JSON.parse(value);if(snapshot.schema!==1)throw new Error('不支持此备份版本');validateSnapshot(snapshot);
+      const snapshot=readBackup(value);validateSnapshot(snapshot);
       window.tozPendingImport=snapshot;
       window.tozImportVersion=store.snapshot().version;
-      document.dispatchEvent(new CustomEvent('toz:import-confirm',{detail:snapshot.tasks.length}));
+      document.dispatchEvent(new CustomEvent('toz:import-confirm',{detail:snapshot.tasks.length+' 项任务，'+noteCounts(snapshot.tasks)+'。即将替换当前 '+noteCounts(store.snapshot().tasks)}));
     }catch(error){feedback(error.message);}
   }
 };

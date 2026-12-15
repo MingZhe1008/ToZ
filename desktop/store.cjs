@@ -2,6 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 const { isDeepStrictEqual } = require('node:util');
+const {validateNotes,changeNotes,backupJSON}=require('../prototype/notes.mjs');
 const {validateLifecycleTransition}=require('../prototype/lifecycle.mjs');
 const {purgeTrash}=require('../prototype/trash.mjs');
 const {preferences}=require('../prototype/preferences.mjs');
@@ -27,6 +28,7 @@ function validateSnapshot(snapshot) {
   for (const task of snapshot.tasks) {
     if (typeof task.id !== 'string' || !task.id || ids.has(task.id)) throw new Error('任务 ID 重复或缺失');
     ids.add(task.id);
+    validateNotes(task.notes);
     if(task.deletedAt!=null&&(typeof task.deletedAt!=='string'||!Number.isFinite(Date.parse(task.deletedAt))))throw new Error('任务删除日期无效');
     if(task.deletedByProject!=null&&typeof task.deletedByProject!=='string')throw new Error('删除来源无效');
     if(task.top!==undefined&&typeof task.top!=='boolean')throw new Error('任务置顶状态无效');
@@ -66,6 +68,7 @@ function validateSnapshot(snapshot) {
 class Store {
   constructor(directory) {
     fs.mkdirSync(directory, { recursive: true });
+    this.profileEpoch=crypto.randomUUID();
     this.directory = directory;
     this.filename = path.join(directory, 'toz.sqlite');
     this.db = new DatabaseSync(this.filename);
@@ -96,7 +99,13 @@ class Store {
     try { this.setMeta('settings',current);this.setMeta('opacity',current.opacity);this.setMeta('version',this.meta('version',0)+1);this.db.exec('COMMIT'); } catch(e){this.db.exec('ROLLBACK');throw e;}
     return current;
   }
-  commit(input, expectedVersion) {
+  note(command){
+    if(command.profileEpoch!==this.profileEpoch)throw Error('账号已切换，请重新打开笔记');
+    const snapshot=this.snapshot(),task=snapshot.tasks.find(t=>t.id===command.taskId);
+    task.notes=changeNotes(task,command);
+    return this.commit(snapshot,command.version,command.taskId);
+  }
+  commit(input, expectedVersion, changedNotebook=null) {
     const previousProjects=this.snapshot().projects,requestedProjects=projectList(input.projects,input.tasks);
     input={...input,projects:projectList([...requestedProjects,...previousProjects.filter(name=>!requestedProjects.includes(name)&&!Object.hasOwn(input.projectRenames||{},name))],input.tasks)};
     input={...input,preferences:input.preferences??this.meta('preferences',{}),recurrences:input.recurrences??this.meta('recurrences',[])};
@@ -125,6 +134,7 @@ class Store {
       for(const old of current.tasks) {
         const next=incoming.get(old.id);
         if(!next) throw new Error('不能直接删除任务与历史，请使用归档');
+        if(old.id!==changedNotebook&&!isDeepStrictEqual(old.notes||[],next.notes||[]))throw Error('请通过记事本修改笔记');
         if(old.repeatId!==next.repeatId||old.repeatDate!==next.repeatDate)throw new Error('周期实例归属与原始日期不可修改');
         if(old.cancelled&&!next.cancelled)throw new Error('已取消的周期排期不可恢复');
         if(!old.cancelled&&next.cancelled&&!next.events.slice(old.events.length).some(e=>e.type==='cancel_repeat'))throw new Error('取消周期排期必须保留历史');
@@ -176,7 +186,7 @@ class Store {
       const folder=path.join(this.directory,'backups');fs.mkdirSync(folder,{recursive:true});
       const today=new Date().toLocaleDateString('sv-SE');
       const name=path.join(folder,`ToZ-${today}.json`);
-      const temporary=name+'.tmp';fs.writeFileSync(temporary,JSON.stringify({...this.snapshot(),settings:this.settings()},null,2));fs.renameSync(temporary,name);
+      const temporary=name+'.tmp';fs.writeFileSync(temporary,backupJSON({...this.snapshot(),settings:this.settings()}));fs.renameSync(temporary,name);
       const files=fs.readdirSync(folder).filter(n=>/^ToZ-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse();
       for(const file of files.slice(14))fs.unlinkSync(path.join(folder,file));
       this.backupError=null;
@@ -186,7 +196,7 @@ class Store {
     if(snapshot.schema!==1)throw new Error('不支持此备份版本');
     validateSnapshot(snapshot);
     const safety=path.join(this.directory,`before-restore-${Date.now()}.json`);
-    fs.writeFileSync(safety,JSON.stringify({...this.snapshot(),settings:this.settings()},null,2));
+    fs.writeFileSync(safety,backupJSON({...this.snapshot(),settings:this.settings()}));
     this.db.exec('BEGIN IMMEDIATE');
     try { this.db.exec('DELETE FROM events; DELETE FROM tasks;');this.writeTasks(snapshot.tasks);this.setMeta('recurrences',snapshot.recurrences||[]);this.setMeta('preferences',preferences(snapshot.preferences,projectList(snapshot.projects,snapshot.tasks),snapshot.tasks));this.setMeta('projects',projectList(snapshot.projects,snapshot.tasks));this.setMeta('dark',snapshot.dark!==false);this.setMeta('opacity',Math.max(35,Math.min(95,Number(snapshot.opacity)||82)));this.setMeta('version',this.meta('version',0)+1);this.db.exec('COMMIT'); }catch(e){this.db.exec('ROLLBACK');throw e;}
     return this.snapshot();

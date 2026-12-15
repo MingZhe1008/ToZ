@@ -54,6 +54,24 @@ test('云端应用建立安全副本、同步硬删除、保留本机设置并�
   assert.equal(s.db.prepare('SELECT COUNT(*) AS n FROM events').get().n,remote.tasks[0].events.length);
   assert(fs.readdirSync(s.directory).some(n=>n.startsWith('before-restore-')));
 });
+test('记事本同步协议阻止旧客户端读写，清空后不降级',async t=>{
+  const {api,login,url,makeStore,root}=await service(t),account=await login('notes@example.com');
+  const store=makeStore('notes-profile'),snapshot=store.snapshot();
+  const parent=task();snapshot.tasks=[parent];snapshot.projects=['ToZ'];store.commit(snapshot,0);
+  const id=crypto.randomUUID();
+  const note=kind=>store.note({profileEpoch:store.profileEpoch,version:store.snapshot().version,taskId:parent.id,kind,id,body:'测试'});
+  note('add');
+  const cloud=new Cloud({directory:root,getStore:()=>store,url});
+  Object.assign(cloud,{user:account.user,token:account.token});
+  assert.equal((await cloud.sync()).error,'');
+  const remote=await api('/sync/v2',null,account.token);
+  assert.equal(remote.data.document.tasks[0].notes[0].body,'测试');
+  assert.equal((await api('/sync',null,account.token)).status,426);
+  assert.equal((await api('/sync',{version:1,document:doc()},account.token,'PUT')).status,426);
+  note('trash');store.purge({kind:'all'},store.snapshot().version);
+  assert.equal((await cloud.sync()).error,'');
+  assert.equal((await api('/sync',null,account.token)).status,426);
+});
 async function service(t){
   const {root,makeStore,cleanups}=fixture(t),mail=new Map();let time=Date.now();
   const service=createService({directory:path.join(root,'server'),pepper:'test-'.repeat(10),now:()=>time,sendMail:async(email,code)=>mail.set(email,code)});
@@ -107,6 +125,31 @@ test('服务端账号隔离、版本 CAS 与非法数据拒绝',async t=>{
   assert.equal((await api('/account/avatar',{avatar:null},null,'PUT')).status,401);
   assert.equal((await api('/account/avatar',{avatar:'data:image/svg+xml,<svg/>'},a.token,'PUT')).status,400);
   assert.equal((await api('/account/avatar',{avatar:null},a.token,'PUT')).data.user.avatar,null);
+});
+test('记事本跨端同步逐条选择与过期确认保护',async t=>{
+  const {makeStore,url,login}=await service(t),account=await login('book@example.com');
+  const client=name=>{
+    const store=makeStore(name),c=new Cloud({directory:store.directory,getStore:()=>store,switchProfile:()=>{},seal:v=>v,unseal:v=>v,url});
+    c.user=account.user;c.token=account.token;
+    return {store,c,write:(taskId,id,body,kind='edit')=>store.note({taskId,id,body,kind,profileEpoch:store.profileEpoch,version:store.snapshot().version})};
+  };
+  const a=client('a'),b=client('b'),seed=doc(),parent=seed.tasks[0].id;
+  a.store.restore({...a.store.snapshot(),...seed});
+  const ids=[crypto.randomUUID(),crypto.randomUUID()];
+  for(const id of ids)a.write(parent,id,'原文','add');
+  assert.equal((await a.c.sync()).error,'');assert.equal((await b.c.sync()).error,'');
+  for(const id of ids){a.write(parent,id,'海');b.write(parent,id,'山');}
+  await a.c.sync();
+  const result=await b.c.sync();assert.equal(result.noteConflicts.length,2);
+  const [first]=result.noteConflicts;
+  assert.equal(first.cloud.body,'海');assert.equal(first.local.body,'山');
+  const decisions={[first.ref]:'cloud'};
+  assert.match((await b.c.sync('local',{id:'invalid',decisions})).error,/重新选择/);
+  assert.equal((await b.c.sync('local',{id:result.conflictId,decisions})).error,'');
+  await a.c.sync();
+  const notes=a.store.snapshot().tasks.find(t=>t.id===parent).notes;
+  assert.equal(notes.find(n=>n.id===first.local.id).body,'海');
+  assert.equal(notes.find(n=>n.id!==first.local.id).body,'山');
 });
 test('两台电脑同步、离线编辑、冲突选择、过期确认拒绝及网络错误保留数据',async t=>{
   const {root,makeStore,url,login}=await service(t),account=await login('sync@example.com');

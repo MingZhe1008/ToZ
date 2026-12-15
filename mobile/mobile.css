@@ -22,6 +22,7 @@ html.mobile,html.mobile body{height:100%;width:100%;overflow:hidden;background:v
 .mobile .icon-button,.mobile .task-pin,.mobile .task-more,.mobile .check-button,.mobile .task-check{min-width:44px;min-height:44px}
 .mobile .check-button,.mobile .task-check{position:relative;min-width:22px;min-height:22px;width:22px;height:22px;margin:11px}
 .mobile .check-button::after,.mobile .task-check::after{content:"";position:absolute;inset:-11px}
+.mobile .sidebar .project-item>.nav-item{padding-right:52px;min-height:44px}
 .mobile .project-edit{opacity:1}.mobile kbd{display:none}
 .mobile .task-row{padding:12px 8px;gap:8px}.mobile .task-title{font-size:15px;line-height:1.6}.mobile .task-meta{font-size:11px;line-height:1.7}
 .mobile .nav-item{min-height:44px;font-size:13px}.mobile .project-item{min-height:44px}
@@ -68,5 +69,28 @@ html.mobile,html.mobile body{height:100%;width:100%;overflow:hidden;background:v
   .mobile .calendar-column{padding:14px 8px}.mobile .calendar-day{min-width:0}.mobile .calendar-weekdays{font-size:10px}.mobile .calendar-task{font-size:9px;white-space:nowrap;overflow:hidden}.mobile .calendar-cell{min-height:80px;min-width:0}
   .mobile .calendar-board{min-width:0;width:100%}.mobile .month-weekdays>span{padding:10px 3px;font-size:9px;text-align:center}.mobile .calendar-day-heading{padding:6px 3px;gap:2px;flex-wrap:wrap}.mobile .calendar-lunar{font-size:8px}.mobile .calendar-span{padding:3px;margin-inline:1px;gap:0}.mobile .calendar-span .calendar-check,.mobile .calendar-span .task-pin{display:none}.mobile .calendar-span .calendar-task-title{font-size:10px;min-width:0;overflow:hidden}.mobile .calendar-subbar{flex-wrap:wrap;gap:8px}.mobile .calendar-search{width:140px}.mobile .calendar-bottom{font-size:9px;gap:8px;flex-wrap:wrap}
   .mobile .trash-row{flex-wrap:wrap}.mobile .trash-actions{margin-top:8px}.mobile .detail-column{padding:56px 20px 20px}
+}
+.mobile .detail-tabs button,.mobile .notes-count,.mobile .book-export,.mobile .note-add,.mobile .note-editor button,.mobile .notebook-dialog button{min-height:44px;min-width:44px}
+.mobile .detail-head .detail-toolbar{height:auto}
+.mobile .note-editor textarea{font-size:16px}
+.mobile .note-editor .between{gap:4px}
+.mobile .task-column .task-row{padding-inline:2px;gap:4px;margin-inline:0}
+.mobile .mobile-detail-back{border:none;color:var(--muted);font-size:14px}
+.mobile .mobile-tabs button{border-radius:9px;font-size:13px}
+@media(max-width:699px){
+  .mobile .task-column .toolbar-add{display:none}
+  .mobile .task-column .column-toolbar:not(:has(#cancelled-link:not([hidden]))){display:none}
+  .mobile.mobile-detail:has(.note-editor) .mobile-tabs{display:none}
+  .mobile.mobile-detail:has(.note-editor) .showcase{height:calc(100dvh - 56px)!important}
+  .mobile #task-detail:has(.note-editor) .detail-head{position:static}
+}
+@media(min-width:700px){
+  .mobile #mobile-menu,.mobile .sidebar .brand-mark{display:none}
+  .mobile .task-row .notes-count{min-height:26px}
+  .mobile .task-column .day-heading{padding-top:0}
+  .mobile .task-column .task-row{padding-inline:10px}
+}
+@media(min-width:1100px){
+  .mobile.mobile-detail .calendar-column:not([hidden]),.mobile.mobile-detail #gantt-view:not([hidden]){display:flex}
 }
 @media(prefers-reduced-motion:reduce){.mobile .sidebar{transition:none}}

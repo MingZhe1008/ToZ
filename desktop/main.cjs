@@ -1,6 +1,8 @@
 const {app,BrowserWindow,ipcMain,Tray,Menu,nativeImage,screen,dialog,shell,globalShortcut,safeStorage} = require('electron');
 const fs=require('node:fs');
 const path=require('node:path');
+const {exportNotes}=require('../prototype/note-export.mjs');
+const {backupJSON,readBackup,noteCounts}=require('../prototype/notes.mjs');
 const {Store}=require('./store.cjs');
 const {openProfileStore}=require('./profile-store.cjs');
 const {createStartup}=require('./startup.cjs');
@@ -13,12 +15,14 @@ const entryReview=process.argv.includes('--entry-ui-test');
 const cloudReview=process.argv.includes('--cloud-ui-test')||entryReview;
 const systemReview=process.argv.includes('--ui-system-test');
 const pinSettingsReview=process.argv.includes('--pin-settings-test');
-const uiReview=process.argv.includes('--ui-v1-test')||systemReview||cloudReview||pinSettingsReview;
+const notesReview=process.argv.includes('--notebook-test');
+const uiReview=notesReview||process.argv.includes('--ui-v1-test')||systemReview||cloudReview||pinSettingsReview;
 const smoke=process.argv.includes('--smoke-test')||uiReview;
 const dataArg=process.argv.find(a=>a.startsWith('--toz-data='));
 if(uiReview&&(!dataArg||!path.resolve(dataArg.slice(11)).startsWith(path.resolve('.runtime')+path.sep)))throw new Error('界面定向验收必须使用工作目录 .runtime 下的独立数据目录');
 if(dataArg)app.setPath('userData',path.resolve(dataArg.slice(11)));
 app.setName('ToZ');app.setAppUserModelId(APP_ID);
+let noteEditor=false;
 let mainWindow,widgetWindow,quickAddWindow,settingsWindow,entryWindow,tray,store,startup,cloud,quitting=false,widgetIgnore=false,workspaceReady=false;
 let desktopLayer;
 let restoringCloudSession=false;
@@ -33,15 +37,15 @@ if(!lock){app.quit();}else{
 }
 function startupState(){return startup.state();}
 function showMain(command){if(!workspaceReady){openEntryWindow().catch(error=>dialog.showErrorBox('ToZ',error.message));return;}if(!mainWindow)return;if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();if(command)mainWindow.webContents.send('toz:ui-command',command);}
-function titleBarTheme(dark){return {color:dark?'#252527':'#f8f8f7',symbolColor:dark?'#f0f0f2':'#252527',height:38};}
-function applyTheme(){const dark=store.snapshot().dark;for(const window of [mainWindow,quickAddWindow,settingsWindow,entryWindow])if(window&&!window.isDestroyed()){window.setBackgroundColor(dark?'#29292c':'#ffffff');window.setTitleBarOverlay(titleBarTheme(dark));}}
+function titleBarTheme(dark){return {color:dark?'#191a1c':'#f3f4f5',symbolColor:dark?'#f3f3f4':'#191a1c',height:38};}
+function applyTheme(){const dark=store.snapshot().dark;for(const window of [mainWindow,quickAddWindow,settingsWindow,entryWindow])if(window&&!window.isDestroyed()){window.setBackgroundColor(dark?'#202123':'#ffffff');window.setTitleBarOverlay(titleBarTheme(dark));}}
 function updateTrayStatus(state=cloud?.status()){if(tray&&!tray.isDestroyed())tray.setToolTip('ToZ · '+(state?.user?cloudPresentation(state).save:'离线使用'));}
 function broadcast(){applyTheme();const snapshot=store.snapshot(),cloudState=cloud?.status()||{user:null,busy:false,pending:false,error:'',lastSync:null,conflicts:[]};updateTrayStatus(cloudState);for(const w of [mainWindow,widgetWindow,quickAddWindow,settingsWindow])if(w&&!w.isDestroyed()){w.webContents.send('toz:state',snapshot);w.webContents.send('toz:cloud-state',cloudState);}}
 function secure(window){window.webContents.setWindowOpenHandler(()=>({action:'deny'}));window.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith('file:'))event.preventDefault();});}
 async function openEntryWindow(){
   if(entryWindow&&!entryWindow.isDestroyed()){entryWindow.show();entryWindow.focus();return;}
   const dark=store.snapshot().dark,area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const window=new BrowserWindow({width:Math.min(940,area.width),height:Math.min(680,area.height),minWidth:640,minHeight:540,title:'欢迎使用 ToZ',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),backgroundColor:dark?'#29292c':'#ffffff',show:false,autoHideMenuBar:true,icon:iconPath,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:['--toz-entry',...(smoke?['--toz-smoke']:[])]}});
+  const window=new BrowserWindow({width:Math.min(940,area.width),height:Math.min(680,area.height),minWidth:640,minHeight:540,title:'欢迎使用 ToZ',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),backgroundColor:dark?'#202123':'#ffffff',show:false,autoHideMenuBar:true,icon:iconPath,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:['--toz-entry',...(smoke?['--toz-smoke']:[])]}});
   entryWindow=window;secure(window);
   window.on('closed',()=>{if(entryWindow===window)entryWindow=null;if(!workspaceReady&&!quitting)app.quit();});
   try{await window.loadFile(path.join(__dirname,'..','prototype','entry.html'));if(!window.isDestroyed()){window.show();window.focus();}}catch(error){window.destroy();throw error;}
@@ -83,7 +87,8 @@ function createWindows(){
   applyTheme();
   mainWindow.loadFile(path.join(__dirname,'..','prototype','index.html'));
   widgetWindow.loadFile(path.join(__dirname,'..','prototype','index.html'));
-  mainWindow.on('close',event=>{if(!quitting){event.preventDefault();if(store.settings().closeToTray)mainWindow.hide();else app.quit();}});
+  mainWindow.webContents.on('did-start-loading',()=>{noteEditor=false;});
+  mainWindow.on('close',event=>{if(!quitting){event.preventDefault();if(requestDraftReview())return;if(store.settings().closeToTray)mainWindow.hide();else app.quit();}});
   widgetWindow.on('close',event=>{if(!quitting){event.preventDefault();store.updateSettings({widgetVisible:false});applyWidget();rebuildTray();}});
   let timer;
   const remember=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(!quitting){if(!mainWindow.isMinimized()&&!mainWindow.isMaximized())store.setMeta('mainBounds',mainWindow.getBounds());store.setMeta('widgetBounds',widgetWindow.getBounds());}},350);};
@@ -103,7 +108,7 @@ async function openQuickAdd(date){
   const x=Math.max(area.x,Math.min(anchor.x-width-12,area.x+area.width-width));
   const y=Math.max(area.y,Math.min(anchor.y,area.y+area.height-height));
   const dark=store.snapshot().dark;
-  const window=new BrowserWindow({x,y,width,height,minWidth:360,minHeight:420,title:'新建待办 · ToZ',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),icon:iconPath,show:false,autoHideMenuBar:true,backgroundColor:dark?'#29292c':'#ffffff',alwaysOnTop:store.settings().widgetPinned,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-quick-add']}});
+  const window=new BrowserWindow({x,y,width,height,minWidth:360,minHeight:420,title:'新建待办 · ToZ',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),icon:iconPath,show:false,autoHideMenuBar:true,backgroundColor:dark?'#202123':'#ffffff',alwaysOnTop:store.settings().widgetPinned,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-quick-add']}});
   quickAddWindow=window;secure(window);
   window.on('closed',()=>{if(quickAddWindow===window)quickAddWindow=null;rendererReports.delete('quick-add');});
   try{await window.loadFile(path.join(__dirname,'..','prototype','index.html'),{query:{date:date||''}});}
@@ -123,7 +128,7 @@ async function openSettingsWindow(tab='appearance'){
   }
   const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const dark=store.snapshot().dark;
-  const window=new BrowserWindow({width:Math.min(980,area.width),height:Math.min(700,area.height),minWidth:680,minHeight:480,title:'ToZ 设置',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),backgroundColor:dark?'#29292c':'#ffffff',icon:iconPath,show:false,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-settings']}});
+  const window=new BrowserWindow({width:Math.min(980,area.width),height:Math.min(700,area.height),minWidth:680,minHeight:480,title:'ToZ 设置',titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark),backgroundColor:dark?'#202123':'#ffffff',icon:iconPath,show:false,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-settings']}});
   settingsWindow=window;secure(window);
   window.on('closed',()=>{if(settingsWindow===window)settingsWindow=null;rendererReports.delete('settings');});
   try{await window.loadFile(path.join(__dirname,'..','prototype','index.html'),{query:{tab:selected}});}catch(error){if(!window.isDestroyed())window.destroy();throw error;}
@@ -155,13 +160,36 @@ function switchProfile(id,importLocal){
   for(const w of [mainWindow,widgetWindow,quickAddWindow,settingsWindow])if(w&&!w.isDestroyed())w.webContents.send('toz:profile');
   if(mainWindow)broadcast();
 }
+function requestDraftReview(){
+  if(!noteEditor||!mainWindow||mainWindow.isDestroyed())return false;
+  if(!smoke)showMain();
+  mainWindow.webContents.send('toz:ui-command',{action:'review-draft'});
+  return true;
+}
 function handlers(){
+  ipcMain.on('toz:note-editor',(event,active)=>{
+    if(!trusted(event)||event.sender!==mainWindow?.webContents||active&&cloud?.authBusy){event.returnValue=false;return;}
+    noteEditor=!!active;event.returnValue=true;
+  });
   ipcMain.on('toz:cloud-status',event=>{event.returnValue=trusted(event)?cloud?.status()||{user:null,busy:false,pending:false,error:'',lastSync:null,conflicts:[]}:null;});
-  ipcMain.on('toz:read',event=>{event.returnValue=trusted(event)?{ok:true,snapshot:store.snapshot()}:{ok:false,error:'无效窗口'};});
+  ipcMain.on('toz:read',event=>{event.returnValue=trusted(event)?{ok:true,profileEpoch:store.profileEpoch,snapshot:store.snapshot()}:{ok:false,error:'无效窗口'};});
+  ipcMain.on('toz:note',(event,command)=>{
+    if(![mainWindow,settingsWindow].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender)){
+      event.returnValue={ok:false,error:'请在工作台操作笔记'};return;
+    }
+    try{
+      editable();
+      const snapshot=store.note(command);
+      event.returnValue={ok:true,snapshot,backupError:store.backupError};broadcast();
+    }catch(error){event.returnValue={ok:false,error:error.message,snapshot:store.snapshot()};}
+  });
   ipcMain.on('toz:commit',(event,{snapshot,version})=>{
     try{if(!trusted(event))throw new Error('无效窗口');editable();const saved=store.commit(snapshot,version);event.returnValue={ok:true,snapshot:saved,backupError:store.backupError};broadcast();}catch(error){event.returnValue={ok:false,error:error.message,snapshot:store.snapshot()};}
   });
-  const handle=(channel,fn)=>ipcMain.handle(channel,async(event,...args)=>{if(!trusted(event))throw new Error('无效窗口');return fn(...args);});
+  const handle=(channel,fn)=>ipcMain.handle(channel,async(event,...args)=>{
+    if(!trusted(event))throw new Error('无效窗口');
+    if(channel==='toz:command'&&args[0]==='export-notes'&&event.sender!==mainWindow?.webContents)throw Error('请从工作台导出笔记');
+    return fn(...args);});
   handle('toz:entry',action=>{
     if(!['offline','account'].includes(action))throw new Error('未知启动操作');
     if(cloud?.authBusy)throw new Error('账号操作进行中，请稍后重试');
@@ -177,6 +205,7 @@ function handlers(){
     if(!['status','code','login','logout','sync','bind','resolve','avatar','reset-avatar','nickname'].includes(action))throw new Error('未知账号操作');
     const mutation=['login','bind','logout','avatar','reset-avatar','nickname'].includes(action);
     if(mutation&&cloud.authBusy)throw new Error('账号操作进行中，请稍后重试');
+    if(['login','logout'].includes(action)&&requestDraftReview())throw Error('请先在工作台处理未保存的笔记，再切换账号');
     if(mutation)cloud.authBusy=true;
     try{
     if(action==='status')return cloud.status();
@@ -210,9 +239,9 @@ function handlers(){
     }
     if(!['local','cloud'].includes(arg.choice))throw new Error('无效冲突选择');
     const confirmedConflict=structuredClone(cloud.conflict);
-    const result=await dialog.showMessageBox(owner,{type:'warning',buttons:['取消','确认处理冲突'],defaultId:0,cancelId:0,title:'解决同步冲突',message:arg.choice==='local'?'冲突项保留此电脑版本？':'冲突项保留云端版本？',detail:'不同任务的修改仍会自动合并。涉及分区、周期或父子关联时，可能需要采用完整版本。替换本机数据前保存安全副本，云端保留最近 30 个旧版本。'});
+    const result=await dialog.showMessageBox(owner,{type:'warning',buttons:['取消','确认处理冲突'],defaultId:0,cancelId:0,title:'解决同步冲突',message:arg.choice==='local'?'未单独指定的冲突项保留本机版本？':'未单独指定的冲突项保留云端版本？',detail:'已单独指定的笔记按各自选择处理。涉及分区、周期或父子关联时，可能需要采用完整版本。替换本机数据前保存安全副本，云端保留最近 30 个旧版本。'});
     if(result.response===1&&!require('node:util').isDeepStrictEqual(confirmedConflict,cloud.conflict))throw new Error('冲突数据已变化，请重新确认');
-    return result.response===1?cloud.sync(arg.choice):cloud.status();
+    return result.response===1?cloud.sync(arg.choice,arg.resolution):cloud.status();
     }finally{if(mutation){cloud.authBusy=false;broadcast();if(cloud.user)cloud.sync();}}
   });
   handle('toz:settings',()=>({...store.settings(),...startupState(),dataPath:store.directory,version:app.getVersion(),packaged:app.isPackaged,clickThrough:widgetIgnore}));
@@ -252,20 +281,36 @@ function handlers(){
       case 'quit':app.quit();return true;
       case 'open-data':return shell.openPath(store.directory);
       case 'desktop-shortcut':if(!app.isPackaged)throw new Error('请使用安装版创建快捷方式');return shell.writeShortcutLink(path.join(app.getPath('desktop'),'ToZ.lnk'),{target:process.execPath,cwd:path.dirname(process.execPath),description:'ToZ 待办与云同步',icon:process.execPath,iconIndex:0,appUserModelId:APP_ID});
+      case 'export-notes':{
+        if(!mainWindow||arg.profileEpoch!==store.profileEpoch)throw Error('请从当前工作台重新导出');
+        const file=exportNotes(store.snapshot(),arg);
+        const result=await dialog.showSaveDialog(mainWindow,{title:'导出笔记',defaultPath:file.filename,
+          filters:[{name:arg.format==='md'?'Markdown':'纯文本',extensions:[arg.format]}]});
+        if(result.canceled)return false;
+        if(arg.profileEpoch!==store.profileEpoch||arg.version!==store.snapshot().version)throw Error('数据已变化，请重新预览');
+        if(path.extname(result.filePath).toLowerCase()!=='.'+arg.format)throw Error('请保留所选文件扩展名');
+        const tmp=result.filePath+'.'+crypto.randomUUID()+'.tmp';
+        try{fs.writeFileSync(tmp,file.text,{flag:'wx'});fs.renameSync(tmp,result.filePath);}
+        finally{fs.rmSync(tmp,{force:true});}
+        return true;
+      }
       case 'export':{
-        const choice=await dialog.showSaveDialog(owner,{title:'导出完整备份',defaultPath:`ToZ-备份-${new Date().toLocaleDateString('sv-SE')}.json`,filters:[{name:'ToZ 备份',extensions:['json']}]});
+        const source=store,version=source.snapshot().version;
+        const choice=await dialog.showSaveDialog(owner,{title:arg?.taskId?'导出任务备份（含已删除笔记）':'导出完整备份',defaultPath:`ToZ-备份-${new Date().toLocaleDateString('sv-SE')}.json`,filters:[{name:'ToZ 备份',extensions:['json']}]});
         if(choice.canceled)return false;
-        const snapshot=store.snapshot();if(arg?.taskId){snapshot.tasks=snapshot.tasks.filter(t=>t.id===arg.taskId);snapshot.preferences.taskOrder=snapshot.tasks.map(t=>t.id);snapshot.recurrences=snapshot.recurrences.filter(s=>snapshot.tasks.some(t=>t.repeatId===s.id)).map(s=>({...s,active:false}));}fs.writeFileSync(choice.filePath,JSON.stringify({...snapshot,settings:store.settings(),exportedAt:new Date().toISOString()},null,2));return true;
+        const snapshot=store.snapshot();
+        if(store!==source||snapshot.version!==version)throw Error('数据已变化，请重新导出');
+        if(arg?.taskId){snapshot.tasks=snapshot.tasks.filter(t=>t.id===arg.taskId);snapshot.preferences.taskOrder=snapshot.tasks.map(t=>t.id);snapshot.recurrences=snapshot.recurrences.filter(s=>snapshot.tasks.some(t=>t.repeatId===s.id)).map(s=>({...s,active:false}));}fs.writeFileSync(choice.filePath,backupJSON({...snapshot,settings:store.settings(),exportedAt:new Date().toISOString()}));return true;
       }
       case 'import':{
         const importStore=store;
         const choice=await dialog.showOpenDialog(owner,{title:'恢复 ToZ / 导入原型数据',filters:[{name:'ToZ 备份',extensions:['json']}],properties:['openFile']});
         if(choice.canceled)return false;
         const filename=choice.filePaths[0];if(fs.statSync(filename).size>50*1024*1024)throw new Error('备份超过 50 MB');
-        const snapshot=JSON.parse(fs.readFileSync(filename,'utf8'));
+        const snapshot=readBackup(fs.readFileSync(filename,'utf8')),current=store.snapshot();
         const {validateSnapshot}=require('./store.cjs');if(snapshot.schema!==1)throw new Error('不支持此备份版本');validateSnapshot(snapshot);
-        const confirm=await dialog.showMessageBox(owner,{type:'question',buttons:['取消','恢复数据'],defaultId:0,cancelId:0,title:'恢复数据',message:`恢复 ${snapshot.tasks.length} 项任务及其全部历史？`,detail:'将替换当前任务。恢复前会自动保存一份当前数据的安全副本。系统自启动等本机设置保持不变。'});
-        if(confirm.response!==1)return false;if(store!==importStore)throw new Error('账号已切换，请重新选择要恢复的副本');editable();store.restore(snapshot);broadcast();return true;
+        const confirm=await dialog.showMessageBox(owner,{type:'question',buttons:['取消','恢复数据'],defaultId:0,cancelId:0,title:'恢复数据',message:`恢复 ${snapshot.tasks.length} 项任务及其全部历史？`,detail:'当前有 '+noteCounts(current.tasks)+'。备份含 '+noteCounts(snapshot.tasks)+'。将替换当前任务及全部笔记。恢复前会自动保存一份当前数据的安全副本。系统自启动等本机设置保持不变。'});
+        if(confirm.response!==1)return false;if(store.snapshot().version!==current.version)throw Error('数据已变化，请重新确认');if(store!==importStore)throw new Error('账号已切换，请重新选择要恢复的副本');editable();store.restore(snapshot);broadcast();return true;
       }
       default:throw new Error('未知操作');
     }
@@ -291,7 +336,7 @@ async function start(){
   Menu.setApplicationMenu(null);handlers();
   if((!smoke||entryReview)&&!cloud?.user)await openEntryWindow();else enterWorkspace(false);
   if(cloud?.user)cloud.sync();
-  app.on('before-quit',()=>{quitting=true;desktopLayer?.dispose();});
+  app.on('before-quit',event=>{if(requestDraftReview()){event.preventDefault();return;}quitting=true;desktopLayer?.dispose();});
   app.on('will-quit',()=>{globalShortcut.unregisterAll();store.close();});
   if(cloudReview){
     try{
@@ -304,7 +349,7 @@ async function start(){
     const resultPath=path.resolve(smokeResult||'artifacts/ui-v1/result.json');fs.mkdirSync(path.dirname(resultPath),{recursive:true});
     try{
       await Promise.all([mainWindow,widgetWindow].map(w=>w.webContents.isLoading()?new Promise(resolve=>w.webContents.once('did-finish-load',resolve)):null));
-      const result=await require(pinSettingsReview?'./pin-settings-smoke.cjs':systemReview?'./ui-system-smoke.cjs':'./ui-v1-smoke.cjs')({store,mainWindow,widgetWindow,getQuickAdd:()=>quickAddWindow,getSettings:()=>settingsWindow,openSettingsWindow,broadcast,outputDirectory:path.dirname(resultPath)});
+      const result=await require(notesReview?'./notebook-smoke.cjs':pinSettingsReview?'./pin-settings-smoke.cjs':systemReview?'./ui-system-smoke.cjs':'./ui-v1-smoke.cjs')({store,mainWindow,widgetWindow,getQuickAdd:()=>quickAddWindow,getSettings:()=>settingsWindow,openSettingsWindow,broadcast,outputDirectory:path.dirname(resultPath)});
       fs.writeFileSync(resultPath,JSON.stringify({version:app.getVersion(),ok:true,...result},null,2));app.quit();
     }catch(error){fs.writeFileSync(resultPath,JSON.stringify({version:app.getVersion(),ok:false,error:error.stack},null,2));app.exit(1);}
     return;

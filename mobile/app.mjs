@@ -16,7 +16,10 @@ $('#mobile-menu').onclick=()=>setDrawer(!document.documentElement.classList.cont
 document.addEventListener('toz:account-open',()=>setDrawer(false));
 backdrop.onclick=()=>setDrawer(false);
 $('#mobile-settings').onclick=()=>{selectSettingsTab('appearance');$('#settings-dialog').showModal();};
-const closeTask=()=>document.documentElement.classList.remove('mobile-detail');
+const closeTask=()=>{
+  if(document.documentElement.classList.contains('mobile-detail'))$('#task-detail [data-action="calendar-close-detail"]')?.click();
+  document.documentElement.classList.remove('mobile-detail');
+};
 closeDetail.onclick=closeTask;
 tabs.onclick=event=>{
   const button=event.target.closest('button');if(!button)return;
@@ -28,11 +31,12 @@ document.addEventListener('click',event=>{
   if(event.target.closest('.sidebar [data-view]')){setDrawer(false);closeTask();}
 });
 document.addEventListener('click',event=>{
-  if(event.target.closest('[data-action="select"],[data-action="calendar-select"],[data-gantt="select"]'))document.documentElement.classList.add('mobile-detail');
+  if(event.target.closest('[data-action],[data-gantt]')?.matches('[data-action="select"],[data-action="calendar-select"],[data-gantt="select"]'))document.documentElement.classList.add('mobile-detail');
 },true);
 window.tozMobileBack=()=>{
   const dialog=[...document.querySelectorAll('dialog[open]')].at(-1);
   if(dialog){dialog.close();return true;}
+  if(!document.dispatchEvent(new Event('toz:before-back',{cancelable:true})))return true;
   if(document.documentElement.classList.contains('mobile-drawer')){setDrawer(false);return true;}
   if(document.documentElement.classList.contains('mobile-detail')){closeTask();return true;}
   return false;
@@ -63,7 +67,7 @@ const note=document.querySelector('[data-cloud-footnote]');if(note)note.textCont
 const restore=document.createElement('dialog');restore.className='mobile-restore-dialog';
 restore.innerHTML='<form method="dialog"><h2>从备份恢复？</h2><p id="mobile-restore-description"></p><p>将替换当前副本；恢复前自动另存安全副本。已登录时，恢复结果会参与后续同步。</p><div class="dialog-actions"><button value="cancel" class="button secondary" autofocus>取消</button><button id="mobile-confirm-restore" type="button" class="button primary">确认恢复</button></div><p class="form-error" role="alert"></p></form>';
 document.body.append(restore);
-document.addEventListener('toz:import-confirm',event=>{restore.querySelector('#mobile-restore-description').textContent=`备份包含 ${event.detail} 项任务。`;restore.querySelector('.form-error').textContent='';restore.showModal();restore.querySelector('[autofocus]').focus();});
+document.addEventListener('toz:import-confirm',event=>{restore.querySelector('#mobile-restore-description').textContent=`备份包含 ${event.detail}。`;restore.querySelector('.form-error').textContent='';restore.showModal();restore.querySelector('[autofocus]').focus();});
 restore.addEventListener('close',()=>{window.tozPendingImport=null;});
 $('#mobile-confirm-restore').onclick=()=>{try{window.tozConfirmImport();restore.close();closeTask();}catch(error){restore.querySelector('.form-error').textContent=error.message;}};
 window.toz.onProfile(()=>{setDrawer(false);closeTask();});

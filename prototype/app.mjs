@@ -1,3 +1,5 @@
+import {mountNotebook} from './notebook.mjs';
+import {activeNotes,changeNotes,backupJSON,validateNotes} from './notes.mjs';
 import {taskListPresentation} from './task-list.mjs';
 import {createSeries,validateSeries,materializeSeries,recurrenceLabel,stopSeries} from './recurrence.mjs';
 import {lunarDate,lunarText,lunarDay} from './lunar.mjs';
@@ -20,6 +22,8 @@ document.addEventListener('toz:account-feedback',event=>toast(event.detail));
 
 const $ = selector => document.querySelector(selector);
 const icons = {
+  book:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/>',
+  pen:'<path d="M4 16v4h4L20 8l-4-4ZM13 7l4 4"/>',
   gantt: '<path d="M5 4v16h16M8 7h7v3H8zm4 6h8v3h-8z"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/>',
   more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
@@ -53,7 +57,7 @@ const displayDate = date => date ? date.replaceAll('-', '.') : '尚未安排';
 const shortDate = date => date ? `${Number(date.slice(5,7))}/${Number(date.slice(8,10))} · ${lunarText(date)}` : '未安排';
 const taskIdAttr = task => `data-task="${esc(task.id)}"`;
 const native = window.toz;
-let dataVersion = 0;
+let dataVersion = 0,profileEpoch;
 let projects = [...DEFAULT_PROJECTS];
 let editingTask = null, editingProject=null, projectRenames={};
 let prefs=preferences({},projects,[]);
@@ -78,11 +82,13 @@ let beforeGlobalSearch = null,lastProjectClick=null;
 let contextMenu=null,subtaskEdit=null,deleteProjectName=null,trashQuery='',pendingPurge=null;
 try {
   const nativeRead = native ? native.read() : null;
+  profileEpoch=nativeRead?.profileEpoch;
   if(nativeRead && !nativeRead.ok)throw new Error(nativeRead.error);
-  const raw = native ? JSON.stringify(nativeRead.snapshot) : localStorage.getItem('toz-prototype-v1');
+  const raw = native ? JSON.stringify(nativeRead.snapshot) : localStorage.getItem('toz-prototype-v2')??localStorage.getItem('toz-prototype-v1');
   if (raw) {
     const saved = JSON.parse(raw);
     if (saved.schema !== 1 || !Array.isArray(saved.tasks) || !saved.tasks.every(t => typeof t.id === 'string' && typeof t.title === 'string' && Array.isArray(t.events) && Array.isArray(t.subtasks))) throw new Error('invalid data');
+    saved.tasks.forEach(task=>validateNotes(task.notes));
     tasks = saved.tasks;recurrences=validateSeries(saved.recurrences||[]);
     projects = projectList(saved.projects,tasks);prefs=preferences(saved.preferences,projects,tasks);setProjectColors(prefs.projectColors);
     opacity = Math.min(95, Math.max(35, Number(saved.opacity) || 88));
@@ -93,6 +99,45 @@ try {
 } catch {
   tasks = native ? [] : seedTasks();
   saveError = '本地数据无法读取，当前只展示临时样例；请先导出检查，原存储尚未覆盖。';
+}
+const notebook=mountNotebook({
+  matches:task=>noteHits(task),snapshot:()=>({tasks,profileEpoch,version:dataVersion}),escape:esc,icon:svg,toast,refresh:render,
+  selectTask(task){
+    selected=task.id;historyOnly=false;
+    if(view==='calendar'||view==='gantt')calendarDetailOpen=true;
+    if(mode==='widget')setMode('both');
+    if(native?.platform)document.documentElement.classList.add('mobile-detail');
+    render();
+  },
+  commit(command){
+    if(native){
+      const result=native.note({...command,profileEpoch,version:dataVersion});
+      if(result.snapshot)applySnapshot(result.snapshot);
+      if(!result.ok)throw Error(result.error);
+      if(result.backupError)toast('笔记已保存，但自动备份失败：'+result.backupError);
+    }else{
+      const task=tasks.find(t=>t.id===command.taskId),previous=task.notes;
+      task.notes=changeNotes(task,command);
+      if(!save()){task.notes=previous;throw Error('未保存，请复制草稿并检查存储空间');}
+    }
+  }
+});
+function stopWithPreview(task){
+  const series=recurrences.find(s=>s.id===task.repeatId);
+  if(!series?.active)return;
+  const version=dataVersion;
+  const future=tasks.filter(t=>t.repeatId===series.id&&!t.cancelled&&!t.done&&!t.started&&t.repeatDate>TODAY);
+  const count=future.reduce((sum,t)=>sum+activeNotes(t).length,0);
+  const stop=()=>{
+    if(version!==dataVersion){toast('任务已变化，请重新确认');return;}
+    mutate(()=>{
+      stopSeries(series,tasks);
+      if(task.cancelled)selected=tasks.find(t=>!t.cancelled&&!t.deletedAt)?.id||null;
+      task.events.push({id:uid(),type:'repeat_stop',date:TODAY,at:new Date().toISOString(),reason:'停止后续重复，保留已产生的任务和足迹'});
+    },'已停止后续重复');
+  };
+  if(count)notebook.confirm('停止重复？',`将取消 ${future.length} 期，其中有 ${count} 条笔记。可从「全部任务 → 已取消期次」查看与导出。`,'停止重复',stop);
+  else stop();
 }
 const gantt=mountGantt({root:$('#gantt-view'),getTasks:()=>tasks,onRange:through=>ensureRecurrences(through),getProjects:()=>shownProjects(),getSelected:()=>selected,icon:svg,escape:esc,
   getOrder:()=>prefs.taskOrder,getSeries:()=>recurrences,onPin(task){mutate(()=>toggleTaskPin(task),task.top?'已取消置顶':'任务已置顶');},
@@ -112,7 +157,7 @@ function save() {
       tasks=result.snapshot.tasks;recurrences=result.snapshot.recurrences||[];
       if(result.backupError)toast('任务已保存，但自动备份失败：'+result.backupError);
     }else{
-    localStorage.setItem('toz-prototype-v1', JSON.stringify({ schema: 1, referenceDate: TODAY, tasks, projects, opacity, dark, reading, recurrences, preferences:prefs }));
+    localStorage.setItem('toz-prototype-v2', JSON.stringify({ schema: 1, referenceDate: TODAY, tasks, projects, opacity, dark, reading, recurrences, preferences:prefs }));dataVersion++;
     }
     projectRenames={};saveError = '';
     $('#save-status').classList.remove('error');
@@ -161,6 +206,7 @@ function toast(message) {
 }
 function hydrateIcons(root = document) { root.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = svg(el.dataset.icon)); }
 const names = { gantt:['甘特图','甘特图','从开始到完成，看清每一步。'], today: ['今天','今天，慢慢做好。','留一点专注，给真正重要的事。'], calendar: ['日历','把日子，慢慢填好。','按起止区间查看每天的安排。'], upcoming: ['即将到来','给未来，留好位置。','重复任务仅显示最近一期，未来安排一眼看清。'], all: ['全部任务','每一件事，都有位置。','有日期的计划，和还没排期的想法。'], delayed: ['延期记录','计划改变，痕迹还在。','每一次调整，都值得被理解。'], done: ['已完成','做过的事，都算数。','回头看看，你已经走了这么远。'] };
+const noteHits=task=>query.trim()?activeNotes(task).filter(n=>n.body.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())):[];
 function viewTasks() {
   let result = tasks.filter(t=>!t.cancelled&&!t.deletedAt);
   if (view === 'today') result = todayTasks(tasks);
@@ -169,7 +215,7 @@ function viewTasks() {
   if (view === 'done') result = tasks.filter(t => t.done&&!t.cancelled&&!t.deletedAt);
   if (view.startsWith('project:')) result = tasks.filter(t => !t.cancelled&&!t.deletedAt&&t.project === view.slice(8));
   const term = query.trim().toLocaleLowerCase();
-  const raw=ordered(result.filter(t => !term || `${t.title} ${t.note} ${t.project} ${t.events.map(e => e.reason || '').join(' ')}`.toLocaleLowerCase().includes(term)));
+  const raw=ordered(result.filter(t => !term || `${t.title} ${t.note} ${t.project} ${t.events.map(e => e.reason || '').join(' ')}`.toLocaleLowerCase().includes(term)||noteHits(t).length));
   const expanded=new Set([...new Set(raw.map(t=>t.repeatId).filter(Boolean))].filter(id=>expandedTaskSeries.has(seriesExpansionKey(id))));
   const presentation=taskListPresentation(raw,{expanded,collapse:!term&&beforeGlobalSearch===null&&(view==='all'||view.startsWith('project:'))});
   return {...presentation,raw};
@@ -177,13 +223,22 @@ function viewTasks() {
 function taskMeta(task, widget = false) {
   const days=duration(task),count=postponements(task).length,out=[];
   if(!widget)out.push(`<span class="tag" data-project="${esc(task.project)}" style="--project-color:${projectColor(task.project)}">${esc(task.project)}</span>`);
-  if(days!==null)out.push(`<span>${task.done?'历时':'持续'} ${days} 天</span>`);
+  if(days!==null&&widget)out.push(`<span>${task.done?'历时':'持续'} ${days} 天</span>`);
   if(count)out.push(`<span class="amber">延期 ${count} 次</span>`);
   if(task.plan&&(!task.started||task.plan!==TODAY))out.push(`<time datetime="${esc(task.plan)}" class="${task.plan<TODAY&&!task.done?'amber':''}" title="计划完成：${esc(dateText(task.plan))}">${task.plan<TODAY&&!task.done?'逾期 · ':''}${compactDay(task.plan)}</time>`);
   if(!widget&&task.repeatId){const series=recurrences.find(s=>s.id===task.repeatId);out.push(`<span class="repeat-tag" title="${esc(series?recurrenceLabel(series):'周期任务')} · ${esc(dateText(task.repeatDate))}">${svg('history')}重复 · ${compactDay(task.repeatDate)}</span>`);}
   const group=!widget&&!task.done?listSeriesGroups.get(task.repeatId):null;
   if(group&&group.tasks.length>1&&group.representative.id===task.id)out.push(`<button class="repeat-instances-toggle" data-action="toggle-repeat-instances" data-repeat="${esc(task.repeatId)}" aria-expanded="${group.expanded}" aria-label="${group.expanded?'收起':'展开'}${esc(task.title)}的其余${group.tasks.length-1}期">${svg(group.expanded?'collapse':'expand')}${group.expanded?'收起':'展开'}其余 ${group.tasks.length-1} 期</button>`);
   if(visibleSubtasks(task).length)out.push(`<button type="button" class="subtasks-toggle" data-action="toggle-subtasks" ${taskIdAttr(task)} aria-expanded="${(widget?expandedWidgetSubtasks:expandedSubtasks).has(task.id)}" aria-controls="${widget?'widget':'inline'}-subtasks-${esc(task.id)}" aria-label="${(widget?expandedWidgetSubtasks:expandedSubtasks).has(task.id)?'收起':'展开'}${widget?'浮窗':''}子任务：${esc(task.title)}">${svg((widget?expandedWidgetSubtasks:expandedSubtasks).has(task.id)?'collapse':'expand')}${visibleSubtasks(task).filter(s=>s.done).length}/${visibleSubtasks(task).length} 子任务</button>`);
+  const notes=widget?[]:activeNotes(task);
+  if(notes.length){
+    const matches=noteHits(task);
+    out.push(`<button class="notes-count" data-action="open-notes" ${taskIdAttr(task)} aria-label="打开记事本，${notes.length} 条笔记">${svg('book')}${matches.length?'笔记命中 '+matches.length+' 条':notes.length}</button>`);
+    if(matches.length){
+      const text=matches[0].body,offset=Math.max(0,text.toLocaleLowerCase().indexOf(query.trim().toLocaleLowerCase())-12);
+      out.push(`<button class="note-hit" data-action="open-notes" ${taskIdAttr(task)}>${esc(text.slice(offset,offset+80))}</button>`);
+    }
+  }
   return out.join('<span class="meta-sep"></span>');
 }
 function inlineSubtasks(task,widget=false){
@@ -199,6 +254,7 @@ function renderList() {
   const project = view.startsWith('project:') ? view.slice(8) : '';
   const [label,title,subtitle] = names[view] || [project,`${project}，一点点推进。`,'把大事拆小，让每一步清楚可见。'];
   $('#breadcrumb').innerHTML = `我的空间 <span class="crumb-slash">/</span> ${esc(label)}`;
+  $('#cancelled-link').hidden=view!=='all'||!tasks.some(t=>t.cancelled&&!t.deletedAt);
   $('#view-title').textContent = label; $('#view-subtitle').textContent = subtitle;
   $('#list-label').textContent = view === 'delayed' ? '有过延期的任务' : label === '今天' ? '今日清单' : label;
   const presentation=viewTasks(),list=presentation.items;listSeriesGroups=presentation.groups;
@@ -212,10 +268,10 @@ function renderList() {
   if (view === 'today') {
     const pinnedTasks=active.filter(t=>t.top),current=active.filter(t=>!t.top);
     if(pinnedTasks.length)html+=`<div class="group-label">已置顶 · ${pinnedTasks.length}<span></span></div>${pinnedTasks.map(t=>taskRow(t)).join('')}`;
-    if (current.length) html += `<div class="group-label">正在推进 · ${current.length}<span></span></div>${current.map(t=>taskRow(t)).join('')}`;
+    if (current.length) html += `<div class="group-label">待办 · ${current.length}<span></span></div>${current.map(t=>taskRow(t)).join('')}`;
   } else html += active.map(t=>taskRow(t)).join('');
   if (completed.length) html += `<div class="group-label">${view === 'today' ? '今日已完成' : '已完成'} · ${completed.length}<span></span></div>${completed.map(t=>taskRow(t)).join('')}`;
-  $('#task-list').innerHTML = html || `<div class="empty-state">${svg('leaf')}${query ? '没有找到匹配的任务<br>试试其他关键词。' : '这里暂时没有任务<br>给接下来的日子留一点空白。'}</div>`;
+  $('#task-list').innerHTML = html || `<div class="empty-state">${svg('leaf')}${query ? '<span>没有找到匹配的任务</span><button class="text-button" data-action="clear-search">清除搜索</button>' : '这里暂时没有任务<br>给接下来的日子留一点空白。'}</div>`;
   $('#today-count').textContent = todayTasks(tasks).filter(t=>!t.done).length;
   $('#upcoming-count').textContent = upcomingTasks(tasks).length;
   renderProjects();
@@ -259,19 +315,29 @@ function eventMarkup(event) {
 }
 function repeatDetail(task){const series=recurrences.find(s=>s.id===task.repeatId);return series?`<div class="repeat-detail"><div>${svg('history')}<b>${esc(recurrenceLabel(series))}</b><small>${series.active?'每期独立记录':'已停止重复'}${series.until?' · 至 '+dateText(series.until):''}</small></div>${series.active?`<button class="text-button" data-action="stop-repeat" ${taskIdAttr(task)}>停止重复</button>`:''}</div>`:'';}
 function renderDetail() {
+  if(notebook.editing())return;
   const task = tasks.find(t=>t.id===selected);
   if (!task||task.deletedAt) { $('#task-detail').removeAttribute('data-task');$('#task-detail').innerHTML = '<div class="empty-state">选择一个任务，看看它的故事。</div>'; return; }
   $('#task-detail').dataset.task=task.id;
   const days = duration(task), count = postponements(task).length, subs = visibleSubtasks(task);
   const events = task.events.filter(e=>!historyOnly || e.type==='later').slice().reverse();
-  $('#task-detail').innerHTML = `<div class="detail-toolbar"><span>${svg('folder')} ${esc(task.project)} <span>/</span> 任务详情</span><div class="detail-toolbar-tools"><button class="icon-button" data-action="more" ${taskIdAttr(task)} aria-label="任务更多操作">${svg('more')}</button>${(view === 'calendar'||view==='gantt') ? `<button class="icon-button" data-action="calendar-close-detail" aria-label="关闭任务详情">${svg('close')}</button>` : ''}</div></div>
-  <span class="status-tag"><span class="live-dot"></span>${task.done ? '已完成' : task.started ? '进行中' : '待开始'}</span><h2 class="detail-title">${esc(task.title)}</h2><p class="detail-note">${esc(task.note || '')}</p>
-  ${task.repeatId?repeatDetail(task):''}<div class="origin-card"><div class="origin-icon">${svg('lock')}</div><div><div class="small-label">首次实际开始</div><b title="${esc(dateText(task.started))}">${task.started ? displayDate(task.started) : '尚未开始'}</b></div><span class="origin-lock">${svg('lock')}${task.started ? '保持不变' : '开始时记录'}</span></div>
-  <div class="date-fields"><div class="field-row"><span>${svg('calendar')}计划开始</span><b title="${esc(dateText(task.planStart))}">${displayDate(task.planStart)}</b></div><div class="field-row"><span>${svg('calendar')}最初计划完成</span><b title="${esc(dateText(task.initialPlan))}">${displayDate(task.initialPlan)}</b></div><div class="field-row"><span>${svg('calendar')}当前计划完成</span><b class="current" title="${esc(dateText(task.plan))}">${displayDate(task.plan)}${task.plan===TODAY?' · 今天':''}</b></div></div>
-  <div class="detail-stats"><div><strong>${days===null?'—':days}</strong>${days===null?'':'<small>天</small>'}<label>${task.done?'完成历时':'已持续'}</label></div><div><strong>${count}</strong><small>次</small><label>计划延期</label></div><div><strong>${shiftedDays(task)}</strong><small>天</small><label>累计后移</label></div></div>
-  <div class="detail-actions">${task.done ? `<button class="button primary" data-action="complete" ${taskIdAttr(task)}>${svg('history')}重新打开</button>` : `<button class="button secondary" data-action="reschedule" ${taskIdAttr(task)}>${svg('calendar')}调整计划</button>${task.started ? `<button class="button primary" data-action="complete" ${taskIdAttr(task)}>${svg('check')}完成任务</button>` : `<button class="button primary" data-action="start" ${taskIdAttr(task)}>${svg('play')}开始任务</button>`}`}</div>
-  <section class="detail-section"><h3 class="section-heading">子任务 <small>${subs.filter(s=>s.done).length} / ${subs.length}</small></h3>${subs.map(s=>`<div data-subtask-row="${esc(s.id)}" ${taskIdAttr(task)} tabindex="0" class="subtask ${s.done?'is-done':''}"><button class="check-button ${s.done?'done':''}" data-action="subtask" ${taskIdAttr(task)} data-subtask="${esc(s.id)}" aria-label="${s.done?'重新打开':'完成'}子任务：${esc(s.title)}" aria-pressed="${!!s.done}">${s.done?svg('check'):''}</button><span class="subtask-name" title="双击编辑名称与日期">${esc(s.title)}${subtaskDates(s)}</span><button class="subtask-edit icon-button" data-action="edit-subtask" ${taskIdAttr(task)} data-subtask="${esc(s.id)}" aria-label="编辑子任务：${esc(s.title)}">${svg('sliders')}</button></div>`).join('')}${!task.done ? `<form class="subtask-form" id="subtask-form"><input name="title" placeholder="添加子任务…" maxlength="120" required aria-label="新子任务标题"><button type="button" data-action="new-subtask-dated" ${taskIdAttr(task)} title="设置子任务日期" aria-label="添加带日期的子任务">${svg('calendar')}</button><button type="submit" title="添加子任务" aria-label="添加子任务">${svg('plus')}</button></form><p class="subtask-add-hint">可直接添加，或点日历设置开始与截止日期。</p>` : ''}</section>
-  <section class="detail-section"><h3 class="section-heading">任务足迹 <button data-action="history-filter" aria-pressed="${historyOnly}">${historyOnly?'显示全部':'仅看延期'} ↕</button></h3><div class="timeline">${events.map(eventMarkup).join('') || '<p class="timeline-reason">还没有延期记录。</p>'}</div></section>`;
+  const state=task.cancelled?'已取消':task.done?'已完成':task.started?'进行中':'待开始';
+  const summary=task.cancelled?'<p class="note-hint">已取消期次 · 只读</p>'+esc(task.note):`${task.note?'<p class="detail-note">'+esc(task.note)+'</p>':''}
+    ${task.repeatId?repeatDetail(task):''}
+    <div class="detail-actions">${task.done ? `<button class="button primary" data-action="complete" ${taskIdAttr(task)}>${svg('history')}重新打开</button>` : `<button class="button secondary" data-action="reschedule" ${taskIdAttr(task)}>${svg('calendar')}调整计划</button>${task.started ? `<button class="button primary" data-action="complete" ${taskIdAttr(task)}>${svg('check')}完成任务</button>` : `<button class="button primary" data-action="start" ${taskIdAttr(task)}>${svg('play')}开始任务</button>`}`}</div>
+    <section class="detail-section"><h3 class="section-heading">子任务 <small>${subs.filter(s=>s.done).length} / ${subs.length}</small></h3>${subs.map(s=>`<div data-subtask-row="${esc(s.id)}" ${taskIdAttr(task)} tabindex="0" class="subtask ${s.done?'is-done':''}"><button class="check-button ${s.done?'done':''}" data-action="subtask" ${taskIdAttr(task)} data-subtask="${esc(s.id)}" aria-label="${s.done?'重新打开':'完成'}子任务：${esc(s.title)}" aria-pressed="${!!s.done}">${s.done?svg('check'):''}</button><span class="subtask-name" title="双击编辑名称与日期">${esc(s.title)}${subtaskDates(s)}</span><button class="subtask-edit icon-button" data-action="edit-subtask" ${taskIdAttr(task)} data-subtask="${esc(s.id)}" aria-label="编辑子任务：${esc(s.title)}">${svg('sliders')}</button></div>`).join('')}${!task.done ? `<form class="subtask-form" id="subtask-form"><input name="title" placeholder="添加子任务…" maxlength="120" required aria-label="新子任务标题"><button type="button" data-action="new-subtask-dated" ${taskIdAttr(task)} title="设置子任务日期" aria-label="添加带日期的子任务">${svg('calendar')}</button><button type="submit" title="添加子任务" aria-label="添加子任务">${svg('plus')}</button></form><p class="subtask-add-hint">可直接添加，或点日历设置开始与截止日期。</p>` : ''}</section>
+    <div class="date-fields"><div class="field-row"><span>${svg('calendar')}计划开始</span><b title="${esc(dateText(task.planStart))}">${displayDate(task.planStart)}</b></div><div class="field-row"><span>${svg('calendar')}最初计划完成</span><b title="${esc(dateText(task.initialPlan))}">${displayDate(task.initialPlan)}</b></div><div class="field-row"><span>${svg('calendar')}当前计划完成</span><b class="current" title="${esc(dateText(task.plan))}">${displayDate(task.plan)}${task.plan===TODAY?' · 今天':''}</b></div></div>`;
+  const history=`<div class="detail-stats"><div><strong>${days===null?'—':days}</strong>${days===null?'':'<small>天</small>'}<label>${task.done?'完成历时':'已持续'}</label></div><div><strong>${count}</strong><small>次</small><label>计划延期</label></div><div><strong>${shiftedDays(task)}</strong><small>天</small><label>累计后移</label></div></div>
+    <section class="detail-section"><h3 class="section-heading">任务足迹 <button data-action="history-filter" aria-pressed="${historyOnly}">${historyOnly?'显示全部':'仅看延期'} ↕</button></h3><div class="timeline">${events.map(eventMarkup).join('') || '<p class="timeline-reason">还没有延期记录。</p>'}</div></section>`;
+  const short=date=>date&&date.slice(0,4)===TODAY.slice(0,4)?Number(date.slice(5,7))+' 月 '+Number(date.slice(8,10))+' 日':displayDate(date);
+  const heading=`<header class="detail-head">
+    <div class="detail-toolbar"><span><i class="book-dot" style="background:${projectColor(task.project)}"></i>${esc(task.project)}　/　${state}</span>
+    <div class="detail-toolbar-tools"><button class="icon-button" data-action="more" ${taskIdAttr(task)} aria-label="任务更多操作">${svg('more')}</button>${(view==='calendar'||view==='gantt')?`<button class="icon-button" data-action="calendar-close-detail" aria-label="关闭任务详情">${svg('close')}</button>`:''}</div></div>
+    <h2 class="detail-title">${esc(task.title)}</h2>
+    <div class="task-facts"><div><small>首次开始</small><b title="${esc(dateText(task.started))}">${task.started?svg('lock')+short(task.started):'尚未开始'}</b></div>
+    <div><small>计划完成</small><b title="${esc(dateText(task.plan))}">${task.plan?short(task.plan):'未排期'}</b></div></div>`;
+  $('#task-detail').innerHTML=heading+notebook.layout(task,summary,history);
+  notebook.rendered();
 }
 function renderWidget() {
   const listScrollTop=$('#widget .widget-list')?.scrollTop||0;
@@ -384,9 +450,20 @@ function openReschedule(id) {
   const tomorrow=addDays(TODAY,1);$('#reschedule-form').reset();$('#reschedule-form').elements.startDate.value=task.planStart||''; $('#reschedule-form').elements.date.value=task.plan && task.plan>tomorrow?task.plan:tomorrow;
   updateRescheduleHint(); openDialog('#reschedule-dialog');
 }
+function exportTaskBackup(task){
+  if(!task)return;
+  const version=dataVersion,epoch=profileEpoch;
+  const write=()=>{
+    if(version!==dataVersion||epoch!==profileEpoch){toast('任务已变化，请重新导出');return;}
+    if(native)nativeCommand('export',{taskId:task.id});
+    else exportJson({tasks:[task],projects,preferences:{...prefs,taskOrder:[task.id]},recurrences:recurrences.filter(s=>s.id===task.repeatId).map(s=>({...s,active:false}))},`ToZ-任务-${task.id}.json`);
+  };
+  if(task.notes?.length)notebook.confirm('导出任务备份？','JSON 用于恢复，包含这项任务的全部笔记和回收记录。只想分享正文时，请在记事本中导出。','导出备份',write);
+  else write();
+}
 function exportJson(value, filename) {
   const data={schema:1,referenceDate:TODAY,exportedAt:new Date().toISOString(),...value};
-  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json;charset=utf-8'}));
+  const url=URL.createObjectURL(new Blob([backupJSON(data)],{type:'application/json;charset=utf-8'}));
   const a=document.createElement('a'); a.href=url; a.download=filename; a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);toast('已生成 JSON 导出文件');
 }
 function setMode(next) {
@@ -395,6 +472,8 @@ function setMode(next) {
   $('#widget').style.removeProperty('left');$('#widget').style.removeProperty('top');$('#widget').style.removeProperty('right');
 }
 document.addEventListener('click',async event=>{
+  const book=event.target.closest('[data-page],[data-book]');
+  if(book){notebook.click(book,contextMenu);return;}
   const menuButton=event.target.closest('[data-menu]');if(menuButton){openApplicationMenu(menuButton);return;}
   const close=event.target.closest('[data-close]'); if(close){close.closest('dialog').close();return;}
   const button=event.target.closest('[data-mode]'); if(button?.tagName==='BUTTON'){setMode(button.dataset.mode);return;}
@@ -406,10 +485,15 @@ document.addEventListener('click',async event=>{
     case 'subtasks-panel':break;
     case 'toggle-repeat-instances':{const key=seriesExpansionKey(target.dataset.repeat);if(expandedTaskSeries.has(key))expandedTaskSeries.delete(key);else expandedTaskSeries.add(key);renderList();[...document.querySelectorAll('[data-action="toggle-repeat-instances"]')].find(el=>el.dataset.repeat===target.dataset.repeat)?.focus({preventScroll:true});break;}
     case 'toggle-subtasks':if(task){const widget=!!target.closest('.widget'),expanded=widget?expandedWidgetSubtasks:expandedSubtasks;if(expanded.has(task.id))expanded.delete(task.id);else expanded.add(task.id);if(widget)renderWidget();else renderList();[...document.querySelectorAll(`${widget?'#widget':'#task-list'} [data-action="toggle-subtasks"]`)].find(el=>el.dataset.task===task.id)?.focus({preventScroll:true});}break;
-    case 'stop-repeat':if(task){const series=recurrences.find(s=>s.id===task.repeatId);if(series?.active)mutate(()=>{stopSeries(series,tasks);if(task.cancelled)selected=tasks.find(t=>!t.cancelled&&!t.deletedAt)?.id||null;task.events.push({id:uid(),type:'repeat_stop',date:TODAY,at:new Date().toISOString(),reason:'保留已完成和已开始的任务，取消未来未开始排期'});},'已停止重复，历史与当前任务已保留');}break;
-    case 'select':if(task){if(native?.surface==='widget'){nativeCommand('open-main',{action:'select',id:task.id});break;}const fromWidget=!!target.closest('.widget');selected=task.id;historyOnly=false;if(view==='calendar'||view==='gantt')calendarDetailOpen=true;renderDetail();renderList();if(fromWidget){if(mode==='widget')setMode('both');$('.client-stage').scrollIntoView({behavior:'smooth',block:'start'});}}break;
+    case 'stop-repeat':if(task)stopWithPreview(task);break;
+    case 'clear-search':{
+      const input=$(beforeGlobalSearch===null?'#task-search':'#global-search');input.value='';input.dispatchEvent(new Event('input'));break;
+    }
+    case 'cancelled':notebook.cancelled();break;
+    case 'open-notes':if(task)notebook.open(task,noteHits(task)[0]?.id);break;
+    case 'select':if(task){if(native?.surface==='widget'){nativeCommand('open-main',{action:'select',id:task.id});break;}const fromWidget=!!target.closest('.widget');selected=task.id;historyOnly=false;if(view==='calendar'||view==='gantt')calendarDetailOpen=true;renderDetail();renderList();if(view==='delayed')notebook.page('history');else if(query&&noteHits(task).length)notebook.page('summary');if(fromWidget){if(mode==='widget')setMode('both');$('.client-stage').scrollIntoView({behavior:'smooth',block:'start'});}}break;
     case 'calendar-select':if(task){selected=task.id;historyOnly=false;calendarDetailOpen=true;render();$('#task-detail [data-action="calendar-close-detail"]').focus({preventScroll:true});}break;
-    case 'calendar-close-detail':calendarDetailOpen=false;renderList();break;
+    case 'calendar-close-detail':document.documentElement.classList.remove('mobile-detail');calendarDetailOpen=false;renderList();break;
     case 'calendar-prev':calendarMonth=shiftMonth(calendarMonth,-1);renderCalendar();break;
     case 'calendar-next':calendarMonth=shiftMonth(calendarMonth,1);renderCalendar();break;
     case 'calendar-today':calendarMonth=TODAY.slice(0,7);renderCalendar();break;
@@ -442,13 +526,13 @@ document.addEventListener('click',async event=>{
     case 'collapse':if(native){nativeCommand('collapse-widget',!collapsed);break;}collapsed=!collapsed;renderWidget();break;
     case 'open-client':if(native){nativeCommand('open-main');break;}setMode('both');$('.client-stage').scrollIntoView({behavior:'smooth',block:'start'});break;
     case 'export':if(native){nativeCommand('export');break;}exportJson({tasks,projects,opacity,dark,recurrences,preferences:prefs},`ToZ-原型数据-${TODAY}.json`);break;
-    case 'export-task':if(native){nativeCommand('export',{taskId:task?.id});break;}if(task)exportJson({tasks:[task],projects,preferences:{...prefs,taskOrder:[task.id]},recurrences:recurrences.filter(s=>s.id===task.repeatId).map(s=>({...s,active:false}))},`ToZ-任务-${task.id}.json`);break;
+    case 'export-task':exportTaskBackup(task);break;
     case 'reset':$('#settings-dialog').close();openDialog('#reset-dialog');break;
     case 'confirm-reset':if(native){toast('安装版不提供清空历史入口');break;}tasks=seedTasks();recurrences=[];expandedSubtasks.clear();expandedWidgetSubtasks.clear();projects=[...DEFAULT_PROJECTS];prefs=preferences({},projects,tasks);projectRenames={};setProjectColors({});selected='toz';query='';view='today';historyOnly=false;$('#task-search').value='';save();render();$('#reset-dialog').close();toast('已恢复初始演示数据');break;
   }
 });
 $('#global-search').addEventListener('input',event=>{const value=event.target.value;if(value&&beforeGlobalSearch===null)beforeGlobalSearch=view;query=value;view=value?'all':(beforeGlobalSearch||'all');if(!value)beforeGlobalSearch=null;calendarDetailOpen=false;$('#task-search').value=value;render();});
-$('#task-search').addEventListener('input',event=>{query=event.target.value;if(beforeGlobalSearch!==null){$('#global-search').value=query;if(!query){view=beforeGlobalSearch;beforeGlobalSearch=null;}}renderList();});
+$('#task-search').addEventListener('input',event=>{query=event.target.value;if(beforeGlobalSearch!==null){$('#global-search').value=query;if(!query){view=beforeGlobalSearch;beforeGlobalSearch=null;}}renderList();renderDetail();});
 $('#new-form').addEventListener('change',updateRepeatForm);
 $('#new-form').addEventListener('input',event=>{if(['repeatInterval','startDate','date'].includes(event.target.name))updateRepeatForm();});
 document.addEventListener('click',event=>{const swatch=event.target.closest('[data-project-color]');if(swatch)$('#project-form').elements.color.value=swatch.dataset.projectColor;});
@@ -489,7 +573,7 @@ $('#opacity-range').addEventListener('input',event=>{opacity=Number(event.target
 $('#opacity-range').addEventListener('change',save);
 document.addEventListener('keydown',event=>{
   if($('dialog[open]'))return;const editing=/INPUT|TEXTAREA|SELECT/.test(event.target.tagName)||event.target.isContentEditable;
-  if(event.key==='Escape'&&calendarDetailOpen){calendarDetailOpen=false;renderList();}
+  if(event.key==='Escape'&&calendarDetailOpen){document.documentElement.classList.remove('mobile-detail');calendarDetailOpen=false;renderList();}
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'){event.preventDefault();if(mode==='widget')setMode('both');$('#global-search').focus();}
   if((event.ctrlKey||event.metaKey)&&event.key===','){event.preventDefault();openSettings();}
   if(!editing&&!event.ctrlKey&&!event.metaKey&&event.key.toLowerCase()==='n'){event.preventDefault();openNew();}
@@ -530,7 +614,9 @@ if(native?.surface==='quick-add'){
   $('#new-dialog').prepend(titlebar);
   $('#new-dialog').addEventListener('close',()=>nativeCommand('close-quick-add'));
 }
-mountDatePickers();hydrateIcons();mountDesktopSettings(toast,{setReading:setReadingPreference});if(!saveError)ensureRecurrences();render();
+mountDatePickers();hydrateIcons();mountDesktopSettings(toast,{setReading:setReadingPreference});if(!saveError)ensureRecurrences();
+if(native)selected=viewTasks().items[0]?.id||null;
+render();
 if(native){
   if(native.surface==='settings'){
     $('#settings-dialog').show();
@@ -540,15 +626,19 @@ if(native){
   if(native.surface==='quick-add')openNew(new URLSearchParams(location.search).get('date')||undefined);
   reportRenderer();
   native.onProfile(snapshot=>{
+    notebook.reset();profileEpoch=native.read().profileEpoch;
     document.querySelectorAll('dialog[open]:not(#settings-dialog)').forEach(dialog=>dialog.close());selected=null;view='today';
-    if(['android','web'].includes(native.platform)&&snapshot){
+    snapshot??=native.read().snapshot;
+    if(snapshot){
       query='';beforeGlobalSearch=null;calendarDetailOpen=false;projectRenames={};editingTask=null;editingProject=null;subtaskEdit=null;pendingPurge=null;
       expandedSubtasks.clear();expandedWidgetSubtasks.clear();expandedTaskSeries.clear();
       $('#global-search').value='';$('#task-search').value='';applySnapshot(snapshot);ensureRecurrences();
     }
   });
   native.onState(snapshot=>{if(snapshot.version>dataVersion)applySnapshot(snapshot);if(native.surface==='settings')refreshDesktopSettings().catch(error=>toast(error.message));});
-  native.onCommand(async command=>{if(!command)return;if(['gantt','calendar','today'].includes(command.action)){$('dialog[open]')?.close();view=command.action;calendarDetailOpen=false;render();reportRenderer();}if(command.action==='new')openNew(command.date);if(command.action==='project')openProject(command.name);if(command.action==='edit'){selected=command.id;view='all';render();openEdit(tasks.find(t=>t.id===command.id));}if(command.action==='edit-subtask')openSubtaskEdit(command.id,command.subId);if(command.action==='trash')openTrash();if(command.action==='add-subtask'){selected=command.id;view='all';render();$('#subtask-form input')?.focus();}if(command.action==='settings')await openSettings(command.tab);if(command.action==='select'||command.action==='reschedule'){selected=command.id;view='all';render();if(command.action==='reschedule')openReschedule(command.id);}});
+  native.onCommand(async command=>{if(!command)return;if(command.action==='review-draft'){notebook.leave();return;}if(notebook.editing()){toast('请先保存正在编辑的笔记');return;}
+    if(command.action==='open-notes'){view='all';notebook.open(tasks.find(t=>t.id===command.id));return;}
+    if(['gantt','calendar','today'].includes(command.action)){$('dialog[open]')?.close();view=command.action;calendarDetailOpen=false;render();reportRenderer();}if(command.action==='new')openNew(command.date);if(command.action==='project')openProject(command.name);if(command.action==='edit'){selected=command.id;view='all';render();openEdit(tasks.find(t=>t.id===command.id));}if(command.action==='edit-subtask')openSubtaskEdit(command.id,command.subId);if(command.action==='trash')openTrash();if(command.action==='add-subtask'){selected=command.id;view='all';notebook.page('summary');$('#subtask-form input')?.focus();}if(command.action==='settings')await openSettings(command.tab);if(command.action==='select'||command.action==='reschedule'){selected=command.id;view='all';render();if(command.action==='reschedule')openReschedule(command.id);}});
   setInterval(()=>{if(refreshToday()){calendarMonth=TODAY.slice(0,7);ensureRecurrences();render();}},30000);
   window.addEventListener('focus',()=>{if(refreshToday()){ensureRecurrences();render();}});
 }
@@ -556,6 +646,8 @@ if(saveError){$('#save-status').classList.add('error');$('#save-status').textCon
 
 
 function resolveContext(element){
+  const entry=element.closest('[data-entry]');
+  if(entry)return {kind:'note',id:selected,noteId:entry.dataset.entry,label:'笔记操作'};
   const sub=element.closest('[data-subtask-row]');
   if(sub){const task=tasks.find(t=>t.id===sub.dataset.task&&!t.deletedAt),child=task?.subtasks.find(s=>s.id===sub.dataset.subtaskRow&&!s.deletedAt);return child?{kind:'subtask',id:task.id,subId:child.id,label:child.title}:null;}
   const project=element.closest('[data-reorder-kind="project"]');if(project)return {kind:'project',name:project.dataset.reorderId,label:project.dataset.reorderId};
@@ -579,6 +671,12 @@ document.addEventListener('keydown',event=>{
 });
 if(!native){const bar=document.querySelector('.application-menubar').cloneNode(true);bar.classList.add('browser-menubar');document.querySelector('.app-window').before(bar);}
 function contextItems(entity){
+  if(entity.kind==='note'){
+    const readonly=tasks.find(t=>t.id===entity.id)?.cancelled;
+    return [...(readonly?[]:[{key:'note-edit',label:'编辑',icon:'pen'}]),
+      {key:'note-copy',label:'复制正文'},{key:'note-export',label:'导出这条…',icon:'external'},
+      ...(readonly?[]:[{separator:true},{key:'note-delete',label:'移入回收站',danger:true}])];
+  }
   if(entity.kind==='menubar'){
     const task=tasks.find(t=>t.id===selected&&!t.deletedAt);
     const menus={
@@ -607,15 +705,19 @@ function contextItems(entity){
   if(entity.kind==='project')return [{key:'edit-project',label:'编辑名称与颜色'},{key:'new-project',label:'新建分区'},{key:'delete-project',label:'删除分区…',danger:true}];
   const task=tasks.find(t=>t.id===entity.id);if(!task)return [];
   if(entity.kind==='subtask'){const sub=task.subtasks.find(s=>s.id===entity.subId);return [{key:'edit-subtask',label:'编辑子任务'},{key:'toggle-subtask',label:sub.done?'重新打开子任务':'完成子任务'},{key:'delete-subtask',label:'删除子任务',danger:true}];}
+  if(task.cancelled)return [{key:'open-notes',label:'查看记事本',icon:'book'}];
   const out=[{key:'complete',label:task.done?'重新打开任务':'完成任务',icon:task.done?'history':'checkCircle'}];
   if(!task.done){if(!task.started)out.push({key:'start',label:'开始任务',icon:'play'});out.push({key:'reschedule',label:'调整计划…',icon:'calendar'});}
   out.push({separator:true},{key:'edit-task',label:'编辑任务…',icon:'sliders'},{key:'move-project',label:'移动到分区',icon:'folder',children:shownProjects().map(name=>({key:'move-project',label:name,value:name,color:projectColor(name),checked:task.project===name}))},{key:'pin',label:task.top?'取消任务置顶':'置顶任务',icon:'pin',type:'checkbox',checked:!!task.top});
   if(!task.done)out.push({key:'add-subtask',label:'添加子任务',icon:'plus'});
-  out.push({key:'export-task',label:'导出此任务…',icon:'external'});
+  out.push({key:'open-notes',label:'打开记事本',icon:'book'});
+  out.push({key:'export-task',label:'导出任务备份…',icon:'external'});
   if(recurrences.some(s=>s.id===task.repeatId&&s.active))out.push({key:'stop-repeat',label:'停止后续重复'});
   out.push({separator:true},{key:'delete-task',label:task.repeatId?'本期任务移入回收站':'移入回收站',icon:'trash',danger:true});return out;
 }
 function contextCommand(key,entity,value){
+  if(notebook.editing()){notebook.leave();return;}
+  if(entity.kind==='note'){notebook.run(key,entity);return;}
   if(['app','widget','menubar'].includes(entity.kind)){
     if(['app-today','app-calendar','app-gantt'].includes(key)){view=key.slice(4);calendarDetailOpen=false;query='';$('#global-search').value='';$('#task-search').value='';render();}
     if(key==='app-light'||key==='app-dark'){dark=key==='app-dark';save();applyAppearance();reportRenderer();}
@@ -642,19 +744,24 @@ function contextCommand(key,entity,value){
   const task=tasks.find(t=>t.id===entity.id&&!t.deletedAt);
   if(key==='edit-project'){openProject(entity.name);return;}if(key==='new-project'){openProject();return;}if(key==='delete-project'){openDeleteProject(entity.name);return;}
   if(!task){toast('任务已更新，请重新打开菜单');return;}
-  if(key==='export-task'){if(native)nativeCommand('export',{taskId:task.id});else exportJson({tasks:[task],projects,preferences:{...prefs,taskOrder:[task.id]},recurrences:recurrences.filter(s=>s.id===task.repeatId).map(s=>({...s,active:false}))},`ToZ-任务-${task.id}.json`);return;}
+  if(key==='open-notes'){
+    if(native?.surface==='widget')nativeCommand('open-main',{action:'open-notes',id:task.id});
+    else notebook.open(task);
+    return;
+  }
+  if(key==='export-task'){exportTaskBackup(task);return;}
   if(key==='move-project'){if(task.project===value){toast('任务已在此分区');return;}mutate(()=>moveTask(dataState(),task.id,value),'任务已移入“'+value+'”');return;}
   if(key==='edit-subtask'){openSubtaskEdit(task.id,entity.subId);return;}
   if(key==='edit-task'){if(native?.surface==='widget')nativeCommand('open-main',{action:'edit',id:task.id});else openEdit(task);return;}
   if(key==='reschedule'){openReschedule(task.id);return;}
-  if(key==='add-subtask'){if(native?.surface==='widget'){nativeCommand('open-main',{action:'add-subtask',id:task.id});return;}selected=task.id;view='all';render();$('#subtask-form input')?.focus();return;}
+  if(key==='add-subtask'){if(native?.surface==='widget'){nativeCommand('open-main',{action:'add-subtask',id:task.id});return;}selected=task.id;view='all';notebook.page('summary');$('#subtask-form input')?.focus();return;}
   if(key==='pin'){mutate(()=>toggleTaskPin(task),task.top?'已取消置顶':'任务已置顶');return;}
   if(key==='complete'){mutate(()=>toggleDone(task),task.done?'任务已重新打开':'任务已完成');return;}
   if(key==='start'){mutate(()=>startTask(task),'已记录首次开始日期');return;}
   if(key==='toggle-subtask'){mutate(()=>{const sub=task.subtasks.find(s=>s.id===entity.subId&&!s.deletedAt);if(!sub)throw new Error('子任务已更新');sub.done=!sub.done;if(task.done&&!sub.done)toggleDone(task);task.events.push({id:uid(),type:'subtask',done:sub.done,date:TODAY,at:new Date().toISOString(),reason:(sub.done?'完成：':'重新打开：')+sub.title});},'子任务已更新');return;}
   if(key==='delete-subtask'){mutate(()=>deleteSubtask(task,entity.subId),'子任务已移入回收站，可在侧栏恢复');return;}
   if(key==='delete-task'){mutate(()=>deleteTask(task),'任务已移入回收站，可在侧栏恢复');return;}
-  if(key==='stop-repeat'){const series=recurrences.find(s=>s.id===task.repeatId);if(series?.active)mutate(()=>{stopSeries(series,tasks);task.events.push({id:uid(),type:'repeat_stop',date:TODAY,at:new Date().toISOString(),reason:'停止后续重复，保留已产生的任务和足迹'});},'已停止后续重复');}
+  if(key==='stop-repeat')stopWithPreview(task);
 }
 function subtaskDates(sub){return sub.planStart&&sub.plan?`<small class="subtask-dates">${esc(shortDate(sub.planStart))} → ${esc(shortDate(sub.plan))}</small>`:'';}
 function openSubtaskEdit(taskId,subId,draft=''){
@@ -680,23 +787,25 @@ function renderTrash(){
   const sections=prefs.projectTrash.filter(item=>matches(item.name));
   const deleted=tasks.filter(t=>t.deletedAt&&matches(t.title+' '+t.project+' '+t.subtasks.map(s=>s.title).join(' ')));
   const children=tasks.filter(t=>!t.deletedAt).flatMap(task=>task.subtasks.filter(sub=>sub.deletedAt&&matches(sub.title+' '+task.title)).map(sub=>({task,sub})));
-  const totals={projects:prefs.projectTrash.length,tasks:tasks.filter(t=>t.deletedAt).length,subtasks:tasks.filter(t=>!t.deletedAt).reduce((n,t)=>n+t.subtasks.filter(s=>s.deletedAt).length,0)};
-  $('#trash-summary').textContent=totals.projects+' 个分区 · '+totals.tasks+' 个任务 · '+totals.subtasks+' 个子任务';$('#trash-empty').disabled=!Object.values(totals).some(Boolean);
+  const notes=tasks.filter(t=>!t.deletedAt).flatMap(task=>(task.notes||[]).filter(n=>n.deletedAt&&matches(n.body+' '+task.title)).map(note=>({task,note})));
+  const totals={notes:tasks.reduce((sum,t)=>sum+(t.notes||[]).filter(n=>n.deletedAt||t.deletedAt).length,0),projects:prefs.projectTrash.length,tasks:tasks.filter(t=>t.deletedAt).length,subtasks:tasks.filter(t=>!t.deletedAt).reduce((n,t)=>n+t.subtasks.filter(s=>s.deletedAt).length,0)};
+  $('#trash-summary').textContent=totals.projects+' 个分区 · '+totals.tasks+' 个任务 · '+totals.subtasks+' 个子任务 · '+totals.notes+' 条笔记';$('#trash-empty').disabled=!Object.values(totals).some(Boolean);
   const button=(kind,id,subId='')=>'<div class="trash-actions"><button class="button secondary" data-restore="'+kind+'" data-restore-id="'+esc(id)+'" data-restore-sub="'+esc(subId)+'">恢复</button><button class="button secondary danger" data-purge="'+kind+'" data-purge-id="'+esc(id)+'" data-purge-sub="'+esc(subId)+'">彻底删除</button></div>';
   const row=(title,detail,action)=>'<div class="trash-row"><div><b>'+esc(title)+'</b><small>'+esc(detail)+'</small></div>'+action+'</div>';
   if(sections.length)rows.push('<h3>分区 · '+sections.length+'</h3>'+sections.slice(0,100).map(item=>row(item.name,item.targetPurged?'原任务所在分区已彻底删除；恢复后分区为空':item.mode==='move'?'原有任务已移入 '+item.target+'，恢复后分区为空':'恢复分区及随之删除的任务；周期保持停止',button('project',item.name))).join(''));
   if(deleted.length)rows.push('<h3>任务 · '+deleted.length+'</h3>'+deleted.slice(0,100).map(task=>row(task.title,task.project+' · '+dateText(task.deletedAt.slice(0,10)),button('task',task.id))).join(''));
   if(children.length)rows.push('<h3>子任务 · '+children.length+'</h3>'+children.slice(0,100).map(({task,sub})=>row(sub.title,task.title,task.deletedAt?'<small>先恢复所属任务</small>':button('subtask',task.id,sub.id))).join(''));
+  if(notes.length)rows.push('<h3>笔记 · '+notes.length+'</h3>'+notes.map(({task,note})=>row(note.body.slice(0,120),task.title,button('note',task.id,note.id))).join(''));
   $('#trash-list').innerHTML=rows.join('')||'<div class="empty-state">'+svg('trash')+(term?'没有匹配的已删除内容':'回收站是空的')+'</div>';
   if(Math.max(sections.length,deleted.length,children.length)>100)$('#trash-list').insertAdjacentHTML('beforeend','<p class="form-hint">每组显示前 100 项，可搜索名称查找其他记录。</p>');
 }
 function openPurge(request){
   try{
     const {counts}=purgeTrash(dataState(),request);if(!Object.values(counts).some(Boolean)){toast('回收站是空的');return;}
-    const task=tasks.find(t=>t.id===request.id),name=request.kind==='project'?request.id:request.kind==='subtask'?task.subtasks.find(s=>s.id===request.subId).title:task?.title;
-    pendingPurge={request,version:dataVersion};$('#purge-title').textContent=request.kind==='all'?'清空回收站？':'彻底删除'+(request.kind==='project'?'分区':request.kind==='subtask'?'子任务':'任务')+'？';
-    const summary=[counts.projects&&counts.projects+' 个分区',counts.tasks&&counts.tasks+' 个任务（含子任务与足迹）',counts.subtasks&&counts.subtasks+' 个已删除的子任务'].filter(Boolean).join('、');
-    $('#purge-description').textContent=(request.kind==='all'?'将清空整个回收站，不受当前搜索条件限制。':'将彻底删除“'+name+'”。')+'本次移除 '+summary+'。正常任务会保留。';
+    const task=tasks.find(t=>t.id===request.id),name=request.kind==='project'?request.id:request.kind==='subtask'?task.subtasks.find(s=>s.id===request.subId).title:request.kind==='note'?task.notes.find(n=>n.id===request.noteId).body.slice(0,48):task?.title;
+    pendingPurge={request,version:dataVersion};$('#purge-title').textContent=request.kind==='all'?'清空回收站？':'彻底删除'+(request.kind==='project'?'分区':request.kind==='subtask'?'子任务':request.kind==='note'?'笔记':'任务')+'？';
+    const summary=[counts.notes&&counts.notes+' 条笔记',counts.projects&&counts.projects+' 个分区',counts.tasks&&counts.tasks+' 个任务（含子任务与足迹）',counts.subtasks&&counts.subtasks+' 个已删除的子任务'].filter(Boolean).join('、');
+    $('#purge-description').textContent=(request.kind==='all'?'将清空整个回收站，不受当前搜索条件限制。':'将彻底删除“'+name+'”。')+'本次移除 '+summary+'。已有备份、云端旧版本和导出文件仍会保留。';
     $('#purge-confirm').textContent=request.kind==='all'?'确认清空':'彻底删除';openDialog('#purge-dialog');$('#purge-form [autofocus]').focus();
   }catch(error){toast(error.message);}
 }
@@ -729,7 +838,13 @@ function initializeActions(){
   $('#delete-project-form').addEventListener('submit',event=>{event.preventDefault();const form=event.currentTarget;try{deleteProject(dataState(),deleteProjectName,{mode:form.elements.mode.value,target:form.elements.target.value||null});if(!save()){form.querySelector('.form-error').textContent=saveError;return;}if(view==='project:'+deleteProjectName)view='all';if(tasks.find(t=>t.id===selected)?.deletedAt)selected=tasks.find(t=>!t.deletedAt&&!t.cancelled)?.id||null;render();$('#delete-project-dialog').close();toast('分区已移入回收站');}catch(error){form.querySelector('.form-error').textContent=error.message;}});
   $('#trash-search').addEventListener('input',event=>{trashQuery=event.target.value;renderTrash();});
   $('#trash-empty').addEventListener('click',()=>openPurge({kind:'all'}));
-  $('#trash-list').addEventListener('click',event=>{const button=event.target.closest('[data-purge]');if(button)openPurge({kind:button.dataset.purge,id:button.dataset.purgeId,subId:button.dataset.purgeSub});});
+  $('#trash-list').addEventListener('click',event=>{const button=event.target.closest('[data-purge]');if(button)openPurge({kind:button.dataset.purge,id:button.dataset.purgeId,subId:button.dataset.purgeSub,noteId:button.dataset.purgeSub});});
   $('#purge-form').addEventListener('submit',executePurge);$('#purge-dialog').addEventListener('close',()=>pendingPurge=null);
-  $('#trash-list').addEventListener('click',event=>{const button=event.target.closest('[data-restore]');if(!button)return;mutate(()=>{const kind=button.dataset.restore,id=button.dataset.restoreId;if(kind==='project')restoreProject(dataState(),id);else if(kind==='task')restoreTask(dataState(),id);else restoreSubtask(tasks.find(t=>t.id===id),button.dataset.restoreSub);},'已恢复，日期和足迹保留');renderTrash();});
+  $('#trash-list').addEventListener('click',event=>{const button=event.target.closest('[data-restore]');if(!button)return;
+    if(button.dataset.restore==='note'){
+      try{notebook.restore(button.dataset.restoreId,button.dataset.restoreSub);renderTrash();toast('笔记已恢复');}
+      catch(e){toast(e.message);}
+      return;
+    }
+    mutate(()=>{const kind=button.dataset.restore,id=button.dataset.restoreId;if(kind==='project')restoreProject(dataState(),id);else if(kind==='task')restoreTask(dataState(),id);else restoreSubtask(tasks.find(t=>t.id===id),button.dataset.restoreSub);},'已恢复，日期和足迹保留');renderTrash();});
 }

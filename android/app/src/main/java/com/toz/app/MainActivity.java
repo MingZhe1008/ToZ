@@ -34,7 +34,8 @@ public class MainActivity extends Activity {
     private WebView web;
     private final Map<String, SQLiteDatabase> databases = new HashMap<>();
     private final ExecutorService network = Executors.newSingleThreadExecutor();
-    private String exportData;
+    private volatile String exportData;
+    private String exportRevision;
     private ValueCallback<Uri[]> imageCallback;
     private static final int EXPORT = 10, IMPORT = 11, IMAGE = 12;
 
@@ -199,8 +200,11 @@ public class MainActivity extends Activity {
             }
             case "export": {
                 if (exportData != null) throw new IOException("请先完成当前导出");
+                String mime = args.optString(2, "application/json");
+                if (!Arrays.asList("application/json", "text/plain", "text/markdown").contains(mime)) throw new IOException("文件类型无效");
+                exportRevision = args.optString(3, "");
                 exportData = args.getString(1);
-                runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, name), EXPORT)); return true;
+                runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name), EXPORT)); return true;
             }
             case "import": runOnUiThread(() -> startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), IMPORT)); return true;
             case "quit": runOnUiThread(() -> moveTaskToBack(true)); return true;
@@ -218,11 +222,23 @@ public class MainActivity extends Activity {
         try {
             Uri uri = data.getData();
             if (request == EXPORT && exportData != null) {
-                try (OutputStream stream = getContentResolver().openOutputStream(uri, "wt")) { stream.write(exportData.getBytes(StandardCharsets.UTF_8)); }
-                emit("feedback", JSONObject.quote("备份已导出"));
+                String text = exportData;
+                if (exportRevision.isEmpty()) writeExport(uri, text);
+                else web.evaluateJavascript("window.tozCanExport?.(" + JSONObject.quote(exportRevision) + ")", valid -> {
+                    if ("true".equals(valid)) writeExport(uri, text);
+                    else emit("feedback", JSONObject.quote("数据已变化，未写入笔记，请重新预览"));
+                });
             } else if (request == IMPORT) emit("import", JSONObject.quote(readLimited(getContentResolver().openInputStream(uri))));
         } catch (Exception error) { emit("feedback", JSONObject.quote("文件操作失败，请重试")); }
         finally { if (request == EXPORT) exportData = null; }
+    }
+    private void writeExport(Uri uri, String text) {
+        try {
+            try (OutputStream stream = getContentResolver().openOutputStream(uri, "wt")) {
+                stream.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+            emit("feedback", JSONObject.quote("文件已导出"));
+        } catch (Exception error) { emit("feedback", JSONObject.quote("文件操作失败，请重试")); }
     }
     @Override public void onBackPressed() {
         web.evaluateJavascript("window.tozMobileBack?.() ?? false", handled -> { if (!"true".equals(handled)) moveTaskToBack(true); });

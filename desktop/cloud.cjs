@@ -13,7 +13,7 @@ class Cloud {
     const token=this.seal(this.token),temporary=this.filename+'.tmp';
     fs.writeFileSync(temporary,JSON.stringify({user:this.user,token}),{mode:0o600});fs.renameSync(temporary,this.filename);
   }
-  status(){return {user:this.user,server:this.url,busy:!!this.running,pending:!!this.user&&!equal(documentOf(this.getStore().snapshot()),this.getStore().meta('cloudBase',null)),error:this.lastError,lastSync:this.lastSync,conflicts:this.conflict?.names||[],phoneAvailable:false};}
+  status(){return {user:this.user,server:this.url,busy:!!this.running,pending:!!this.user&&!equal(documentOf(this.getStore().snapshot()),this.getStore().meta('cloudBase',null)),error:this.lastError,lastSync:this.lastSync,conflicts:this.conflict?.names||[],noteConflicts:this.conflict?.notes||[],conflictId:this.conflict?.id,phoneAvailable:false};}
   async api(route,body,method){
     const res=await this.request(this.url+route,{method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json',...(this.token?{Authorization:'Bearer '+this.token}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(25000)});
     const result=await res.json();if(!res.ok)throw Object.assign(new Error(result.error||'云服务暂时不可用'),{status:res.status});return result;
@@ -48,28 +48,47 @@ class Cloud {
     try{await this.api('/auth/logout',{});}catch{/* Local logout remains available offline. */}
     fs.rmSync(this.filename,{force:true});this.user=null;this.token=null;this.conflict=null;this.lastError='';this.lastSync=null;this.switchProfile(null,false);return this.status();
   }
-  sync(choice){
+  sync(choice,resolution){
     if(this.authBusy)return Promise.resolve(this.status());
     if(this.running)return this.running;
     if(!this.user)return Promise.resolve(this.status());
-    this.running=this.performSync(choice).catch(e=>{this.lastError=e.name==='TimeoutError'?'连接云服务超时，离线修改已保留':e instanceof TypeError?'无法连接云服务，离线修改已保留':e.message;return this.status();}).finally(()=>{this.busyWrite=false;this.running=null;this.notify();}).then(()=>this.status());
+    this.running=this.performSync(choice,resolution).catch(e=>{this.lastError=e.name==='TimeoutError'?'连接云服务超时，离线修改已保留':e instanceof TypeError?'无法连接云服务，离线修改已保留':e.message;return this.status();}).finally(()=>{this.busyWrite=false;this.running=null;this.notify();}).then(()=>this.status());
     this.notify();return this.running;
   }
-  async performSync(choice){
-    const remote=await this.api('/sync'),store=this.getStore(),snapshot=store.snapshot(),local=documentOf(snapshot),base=store.meta('cloudBase',null);
+  async performSync(choice,resolution){
+    const store=this.getStore(),base=store.meta('cloudBase',null);
+    const hasNotes=d=>d?.tasks.some(t=>t.notes?.length);
+    let route=store.meta('notesProtocol',false)||hasNotes(base)||hasNotes(store.snapshot())?'/sync/v2':'/sync';
+    let remote;
+    try{remote=await this.api(route);}
+    catch(e){
+      if(route==='/sync/v2'&&e.status===404)throw Error('服务器尚未升级记事本，同步已暂停，本机修改已保留');
+      if(e.status!==426||route!=='/sync')throw e;
+      route='/sync/v2';remote=await this.api(route);
+    }
+    const snapshot=store.snapshot(),local=documentOf(snapshot);
+    if((route==='/sync/v2'||hasNotes(local)||hasNotes(remote.document))&&!remote.capabilities?.includes('task-notes-v1'))
+      throw Error('服务器尚未升级记事本，同步已暂停，本机修改已保留');
+    if(hasNotes(local)||hasNotes(remote.document))route='/sync/v2';
     if(remote.user?.id===this.user.id&&!equal(remote.user,this.user)){this.user=remote.user;this.saveSession();}
     if(!Number.isSafeInteger(remote.version)||remote.version<0)throw new Error('云端版本格式无效');
     if(remote.document!==null)validateDocument(remote.document);
     if(choice&&(!this.conflict||remote.version!==this.conflict.remoteVersion||!equal(local,this.conflict.local)))throw new Error('数据已变化，请重新同步并确认冲突');
-    const merged=mergeDocuments(base,local,remote.document,choice);
-    if(merged.conflicts.length&&!choice){this.conflict={names:merged.conflicts,local,remoteVersion:remote.version};this.lastError='存在冲突，请在账号与同步中选择保留版本';return this.status();}
+    if(choice&&resolution&&resolution.id!==this.conflict.id)throw Error('冲突已更新，请重新选择');
+    const merged=mergeDocuments(base,local,remote.document,choice,resolution?.decisions);
+    if(merged.conflicts.length&&!choice){
+      const unchanged=this.conflict?.remoteVersion===remote.version&&equal(this.conflict.local,local);
+      this.conflict={id:unchanged?this.conflict.id:crypto.randomUUID(),names:merged.conflicts,notes:merged.noteConflicts,local,remoteVersion:remote.version};
+      this.lastError='存在冲突，请在账号与同步中选择保留版本';return this.status();
+    }
     if(!equal(local,merged.document)){
       // Confirm local data is valid before publishing to the server.
       validateDocument(merged.document);
     }
     this.busyWrite=true;
     try{
-      if(!equal(remote.document,merged.document))await this.api('/sync',{version:remote.version,document:merged.document},'PUT');
+      if(!equal(remote.document,merged.document))await this.api(route,{version:remote.version,document:merged.document},'PUT');
+      if(route==='/sync/v2'&&!store.meta('notesProtocol',false))store.setMeta('notesProtocol',true);
       if(!equal(local,merged.document))store.applyCloud(merged.document,snapshot.version);
       if(!equal(base,merged.document))store.setMeta('cloudBase',merged.document);this.conflict=null;this.lastError='';this.lastSync=new Date().toISOString();
     }finally{this.busyWrite=false;}

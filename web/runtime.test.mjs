@@ -14,6 +14,33 @@ function context({storage=new Map(),request}={}){
   vm.runInNewContext(bundle.outputFiles[0].text,sandbox);
   return {api:sandbox.toz,storage,sandbox,failWrites(value){failWrites=value;}};
 }
+test('网页记事本仅下载所选正文，旧预览与其他账号均不能导出',async()=>{
+  const {api,sandbox}=context(),files=[];
+  sandbox.Blob=Blob;
+  sandbox.document.createElement=()=>({click(){files.push(this);}});
+  const {snapshot,profileEpoch}=api.read(),parent=task();
+  snapshot.tasks=[parent];
+  let {version}=api.commit(snapshot,snapshot.version).snapshot;
+  const id=crypto.randomUUID();
+  const add=(id,body)=>{
+    const result=api.note({kind:'add',taskId:parent.id,profileEpoch,version,id,body});
+    assert.ok(result.ok,result.error);version=result.snapshot.version;
+  };
+  add(id,'海边🌊');add(crypto.randomUUID(),'下一条');
+  const request={taskId:parent.id,profileEpoch,version,scope:{kind:'one',noteId:id},format:'txt',at:Date.now()};
+  await api.command('export-notes',request);
+  await api.command('export-notes',{...request,scope:{kind:'book'},format:'md'});
+  const contents=await Promise.all(files.map(async link=>{
+    try{return await (await fetch(link.href)).text();}finally{URL.revokeObjectURL(link.href);}
+  }));
+  assert.match(files[0].download,/\.txt$/);assert.match(files[1].download,/\.md$/);
+  assert.match(contents[0],/海边🌊/);assert.doesNotMatch(contents[0],/下一条/);
+  assert.match(contents[1],/下一条/);assert.match(contents[1],/海边🌊/);
+  await assert.rejects(api.command('export-notes',{...request,profileEpoch:'old'}));
+  add(crypto.randomUUID(),'新变化');
+  await assert.rejects(api.command('export-notes',request));assert.equal(files.length,2);
+});
+
 const task=()=>({id:'web-task',title:'网页任务',note:'',project:'个人',planStart:null,plan:null,initialPlan:null,started:null,completedDate:null,done:false,subtasks:[],events:[{id:'create',type:'create',date:'2026-10-25',at:'2026-10-25T10:00:00Z'}]});
 test('Browser SQLite persists, rejects stale writes, protects history and rolls back quota failures',()=>{
   const c=context();let state=c.api.read().snapshot;assert.equal(state.tasks.length,0);state.tasks=[task()];let result=c.api.commit(state,state.version);assert.equal(result.ok,true,result.error);

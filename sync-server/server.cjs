@@ -19,6 +19,7 @@ function createService({directory,pepper,sendMail,trustProxy=false,now=Date.now}
     CREATE TABLE IF NOT EXISTS identities(kind TEXT NOT NULL,address TEXT NOT NULL,user_id TEXT NOT NULL,PRIMARY KEY(kind,address));
     CREATE TABLE IF NOT EXISTS codes(email TEXT NOT NULL,purpose TEXT NOT NULL,owner TEXT NOT NULL,digest TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(email,purpose,owner));
     CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS notebook_accounts(user_id TEXT PRIMARY KEY);
     CREATE TABLE IF NOT EXISTS documents(user_id TEXT PRIMARY KEY,version INTEGER NOT NULL,data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS revisions(user_id TEXT NOT NULL,version INTEGER NOT NULL,data TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user_id,version));
     CREATE TABLE IF NOT EXISTS limits(key TEXT PRIMARY KEY,count INTEGER NOT NULL,expires INTEGER NOT NULL);`);
@@ -94,15 +95,26 @@ function createService({directory,pepper,sendMail,trustProxy=false,now=Date.now}
       db.prepare('UPDATE users SET avatar=? WHERE id=?').run(avatar,id);return {user:userOf(id)};
     }
     if(req.method==='POST'&&url.pathname==='/auth/logout'){db.prepare('DELETE FROM sessions WHERE digest=?').run(session.digest);return {ok:true};}
-    if(req.method==='GET'&&url.pathname==='/sync'){
+    const v2=url.pathname==='/sync/v2',sync=v2||url.pathname==='/sync';
+    const requireCompatible=()=>{
+      if(!v2&&db.prepare('SELECT 1 FROM notebook_accounts WHERE user_id=?').get(id))
+        throw failure(426,'本账号已启用记事本，请更新 ToZ 后同步');
+    };
+    if(req.method==='GET'&&sync){
+      requireCompatible();
       const row=db.prepare('SELECT * FROM documents WHERE user_id=?').get(id);
-      return {...(row?{version:row.version,document:JSON.parse(row.data)}:{version:0,document:null}),user:userOf(id)};
+      return {capabilities:['task-notes-v1'],...(row?{version:row.version,document:JSON.parse(row.data)}:{version:0,document:null}),user:userOf(id)};
     }
-    if(req.method==='PUT'&&url.pathname==='/sync'){
+    if(req.method==='PUT'&&sync){
       if(!Number.isSafeInteger(body.version)||body.version<0)throw failure(400,'同步版本无效');
       try{validateDocument(body.document);}catch(e){throw failure(400,e.message);}
       db.exec('BEGIN IMMEDIATE');
       try{
+        requireCompatible();
+        if(body.document.tasks.some(t=>t.notes?.length)){
+          if(!v2)throw failure(426,'请更新 ToZ 后同步笔记');
+          db.prepare('INSERT OR IGNORE INTO notebook_accounts VALUES(?)').run(id);
+        }
         const current=db.prepare('SELECT * FROM documents WHERE user_id=?').get(id);
         if((current?.version||0)!==body.version)throw failure(409,'其他设备已更新，请重新同步');
         if(current)db.prepare('INSERT OR IGNORE INTO revisions VALUES(?,?,?,?)').run(id,current.version,current.data,now());
