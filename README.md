@@ -12,6 +12,22 @@ Windows 和 macOS 离线待办客户端、透明浮窗及安装包，Android 手
 
 ToZ for Mac 1.2.0 分别支持 Apple Silicon 和 Intel，提供系统菜单、今日待办、透明浮窗和 Command 快捷键。测试镜像使用 ad hoc 签名，未公证。安装、构建与数据位置见 [macOS 安装与开发说明](docs/macOS安装与开发说明.md)。
 
+### Mac 打包与安装
+
+在目标架构的 Mac 上准备 Node.js 24 和 Xcode 命令行工具，在仓库根目录运行以下命令。每次生成当前架构的一份 DMG。
+
+```bash
+npm ci --ignore-scripts --replace-registry-host=always
+npm run build:mac
+```
+
+| Mac 芯片 | 本地打包结果 | GitHub Actions 产物 |
+| --- | --- | --- |
+| Apple Silicon（M 系列） | `dist/ToZ-1.2.0-mac-arm64.dmg` | `ToZ-mac-arm64` |
+| Intel | `dist/ToZ-1.2.0-mac-x64.dmg` | `ToZ-mac-x64` |
+
+两种架构可通过 [Mac 构建工作流](.github/workflows/mac.yml) 分别打包。[1.2.0 构建记录](https://github.com/MingZhe1008/ToZ/actions/runs/49551171755)中的下载产物保留 14 天。下载后解压 ZIP，核对 [DMG 校验值](docs/验证记录.md)。双击 DMG 只会打开镜像，还需将 ToZ 拖到 Applications 文件夹完成安装。
+
 ## 网页版
 
 打开 [ToZ 网页版](https://www.lyy12.cn/toz/)，支持电脑和手机浏览器，使用真实日期与浏览器本地保存；登录同一邮箱可与 Windows、macOS、Android 同步。每个浏览器同时开放一个编辑标签页；清理网站数据前请导出备份。页面加载后可断网编辑，尚不支持离线启动缓存。原 IP 入口继续保留；域名首次访问需重新登录，IP 来源中的纯离线任务可先导出再导入。

@@ -15,15 +15,30 @@
 - 设置中的登录启动仅针对当前用户。若需批准，检查系统设置中的登录项。未登录时仍先显示欢迎窗口。
 - 本机数据通常在 `~/Library/Application Support/ToZ/`，以设置页为准。离线库为 `v2/toz.sqlite`，账号库为 `accounts/<账号哈希>/v2/toz.sqlite`。会话使用 Electron safeStorage。设备间通过账号或完整 JSON 备份迁移，勿复制正在使用的数据库。首次上传笔记后其他设备也要使用支持新版协议的客户端。详见[任务记事本](任务记事本.md)和[云同步部署说明](云同步部署说明.md)。
 
-## 构建和验证
+## 在 GitHub Actions 获取双架构安装包
+
+1. 打开 [ToZ macOS 构建列表](https://github.com/MingZhe1008/ToZ/actions/workflows/mac.yml)，按提交号选择构建。1.2.0 对应 [262e9e8](https://github.com/MingZhe1008/ToZ/actions/runs/49551171755)。
+2. 核对两个构建任务的结果。在 Artifacts 中选择所需的 ZIP，解压后可获得镜像和同名的 `.dmg.sha256` 校验文件。若产物已过期，可按下节从对应版本源码重新构建。重新构建的镜像应使用该次生成的摘要。
+
+| 运行器 | ZIP 产物名 | 解压后的 1.2.0 镜像 |
+| --- | --- | --- |
+| `macos-15` | `ToZ-mac-arm64` | `ToZ-1.2.0-mac-arm64.dmg` |
+| `macos-15-intel` | `ToZ-mac-x64` | `ToZ-1.2.0-mac-x64.dmg` |
+
+## 本机打包和验证
 
 在目标架构的 macOS 上安装 Node.js 24 和 Xcode 命令行工具，使用对应架构的 Node 进程运行。两种架构分别构建。
 
 ```bash
+uname -m
+node -p process.arch
 npm ci --ignore-scripts --replace-registry-host=always
 npm run test:mac
 npm run build:mac
+shasum -a 256 -c "dist/ToZ-1.2.0-mac-$(node -p process.arch).dmg.sha256"
 ```
+
+前两条命令在 Apple Silicon 上应分别输出 `arm64`、`arm64`，在 Intel 上应分别输出 `x86_64`、`x64`。最后一条命令在仓库根目录执行，因为校验文件中的路径包含 `dist/`。从 GitHub 下载的镜像可按上面的拖入终端方法单独核对。
 
 `scripts/build-mac.sh` 生成图标，使用独立的 `electron-builder.mac.json`，检查 Mach-O 架构和版本、本地签名及镜像完整性。产物和摘要在 `dist/`。已构建过其他架构时，先在独立检出目录按目标架构安装依赖。
 
