@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ToZ · 产品设计稿</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:#eeefed;color:#222326;font:14px/1.55 "Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+h1,h2,h3,p,figure,fieldset{margin:0}
+h1,h2,h3,strong,b{font-weight:600}
+a{color:inherit;text-decoration:none}
+svg{display:block;width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+svg.defs{position:absolute;width:0;height:0}
+small,.muted{font-size:12px;color:var(--dim)}
+.sr{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+:focus-visible,#light:focus-visible~header label[for=light],#dark:focus-visible~header label[for=dark],
+#about:focus-visible~.tabs label[for=about],#notes:focus-visible~.tabs label[for=notes],#log:focus-visible~.tabs label[for=log],
+#one:focus-visible~.options label[for=one],#all:focus-visible~.options label[for=all]{outline:2px solid currentColor;outline-offset:3px}
+header,.lead,.frame,.caption{width:min(1200px,92%);margin-inline:auto}
+header,.row,.between,.switch,.tabs,.options,nav,.titlebar,.meta,.check,.line,.nav-item,.photo,.group,.brand{display:flex;align-items:center}
+.between,header{justify-content:space-between}
+.row{gap:8px}
+.space{flex:1}
+header{height:78px;gap:24px}
+.brand{gap:10px;font-size:19px;letter-spacing:-.6px}
+.brand:before{content:"tz";display:grid;place-items:center;width:28px;height:28px;color:white;background:#101012;border-radius:7px;font:600 18px/1 "Segoe UI",sans-serif;letter-spacing:-.8px}
+.brand small{padding-left:12px;border-left:1px solid #c5c8ca;color:#5a5f61;letter-spacing:1px;font-weight:400}
+nav{gap:32px;font-size:13px;color:#4b5053}
+nav a:hover{text-decoration:underline;text-underline-offset:6px}
+.switch,.options{border-radius:9px;padding:3px;background:#1218200d;gap:2px}
+label{cursor:pointer;user-select:none}
+.switch label,.options label{padding:5px 12px;display:flex;align-items:center;gap:6px;font-size:12px;border-radius:7px}
+.switch svg{height:15px;width:15px}
+#dark:checked~header [for=dark],#light:checked~header [for=light],#one:checked~.options [for=one],#all:checked~.options [for=all]{background:white;box-shadow:0 1px 4px #1018201a}
+main{--paper:#202123;--rail:#191a1c;--ink:#f3f3f4;--dim:#aaadb4;--rule:#35373b;--hot:#303236;--soft:#292b2e;--green:#94d7ab;--warn:#e8ba76;--mark:#c0a3eb;--blue:#80b8ca;--orange:#eab181}
+#light:checked~main{--paper:#fff;--rail:#f3f4f5;--ink:#222326;--dim:#60646c;--rule:#e4e6e9;--hot:#eceef0;--soft:#f5f6f7;--green:#2f8050;--warn:#956017;--mark:#8250ba;--blue:#2f7c99;--orange:#bd6520}
+.scene{position:relative;isolation:isolate}
+.sky{position:absolute;z-index:-1;inset:0;width:100%;height:100%;stroke:none;overflow:hidden}
+#desk{padding:clamp(12px,3vh,40px) 0 32px}
+.window,.phone,.widget,.sheet,.dates{background:var(--paper);color:var(--ink);border:1px solid #8882;overflow:hidden}
+.window,.phone,.widget,.sheet{box-shadow:0 32px 70px -22px #14232c59,0 6px 18px #17262b13}
+.window{border-radius:13px;display:grid;grid-template-columns:192px minmax(0,1fr) 368px;min-height:674px;grid-template-rows:38px 1fr}
+.titlebar{grid-column:1/-1;padding:0 16px;gap:19px;background:var(--rail);border-bottom:1px solid var(--rule);font-size:11px;color:var(--dim)}
+.titlebar b{color:var(--ink);font-size:12px}
+.titlebar svg{width:15px}
+.titlebar .controls{margin-left:8px;letter-spacing:5px;font-size:13px}
+aside{display:flex;flex-direction:column;padding:22px 12px 17px;background:var(--rail);border-right:1px solid var(--rule)}
+.search,.nav-item{gap:11px;border-radius:7px;padding:0 12px;height:36px;font-size:13px}
+.search{background:var(--soft);font-size:12px;color:var(--dim);margin-bottom:19px}
+.search kbd{font:11px "Segoe UI",sans-serif}
+.nav-item svg{color:var(--dim);width:17px}
+.nav-item small{margin-left:auto}
+.nav-item.on,.line.on{background:var(--hot)}
+.nav-item.on{font-weight:600}
+.nav-item.on svg{color:inherit}
+.nav-head{margin:28px 12px 6px;font-size:12px;color:var(--dim)}
+.dot{display:inline-block;width:8px;height:8px;flex:none;border-radius:50%;background:var(--mark)}
+.nav-item .dot{margin-inline:5px}
+.sea{background:var(--blue)}.tea{background:var(--orange)}
+.account{padding:16px 8px 0;margin-top:25px;border-top:1px solid var(--rule);font-size:13px;gap:10px}
+.photo{border-radius:100%;width:31px;height:31px;background:#bbbfc8;color:#292e35;justify-content:center;font-size:14px}
+.status{margin:16px 0 0 10px}
+.list{padding:28px clamp(18px,2.5vw,36px)}
+.list h1{font-size:28px;line-height:36px;letter-spacing:-.6px}
+.list .date{margin-top:6px;font-size:12px;color:var(--dim)}
+.action{background:var(--ink);color:var(--paper);border-radius:7px;padding:7px 12px;font-size:13px;font-weight:600}
+.action svg,.meta svg,.facts svg,.tabs svg,.add svg,.export svg{width:15px;height:15px}
+.ring{width:15px;height:15px;display:inline-block;border-radius:50%;background:conic-gradient(var(--green) 33.333%,var(--rule) 0);mask:radial-gradient(transparent 45%,black 50%)}
+.group{margin:24px 0 8px;color:var(--dim);font-size:12px;gap:10px}
+.group:after{content:"";height:1px;background:var(--rule);flex:1}
+.line{gap:12px;min-height:64px;padding:10px 12px;border-radius:8px;margin-inline:-10px}
+.line>div{flex:1}
+.check{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--dim);flex:none;justify-content:center}
+.done .check{background:var(--green);color:var(--paper);border:0}
+.done .check svg{width:13px;stroke-width:2.5}
+.done .name{text-decoration:line-through;text-decoration-color:var(--dim)}
+.name{font-size:14px;font-weight:550}
+.meta,.export{color:var(--dim);font-size:12px;gap:7px}
+.meta{margin-top:4px;flex-wrap:wrap;line-height:18px}
+.meta .dot{width:6px;height:6px}
+.meta .row{gap:4px}
+.warn{color:var(--warn)}
+.more{color:var(--dim);font-weight:700;letter-spacing:1px;line-height:18px}
+.detail{border-left:1px solid var(--rule);padding:24px}
+.detail h2,.phone h2{font-size:20px;line-height:28px;margin:16px 0 14px}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 12px}
+.facts small{display:block;margin-bottom:2px}
+.facts b{font-size:15px}
+.facts .row{gap:5px}
+.tabs{gap:26px;border-bottom:1px solid var(--rule);font-size:13px;color:var(--dim)}
+.tabs label,.tabs>span{padding:15px 0 11px;position:relative}
+#about:checked~.tabs [for=about],#notes:checked~.tabs [for=notes],#log:checked~.tabs [for=log],.tabs .active{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px}
+.panel,.paper-all,.paper-one{display:none}
+#about:checked~.overview,#notes:checked~.entries,#log:checked~.events,#one:checked~.paper-one,#all:checked~.paper-all{display:block}
+.panel{font-size:14px;line-height:22px}
+.add{background:var(--soft);padding:11px 12px;border-radius:8px;color:var(--dim);margin:19px 0 0;font-size:13px}
+.note{padding:16px 0;border-bottom:1px solid var(--rule)}
+.note details{position:relative}
+.note summary{display:grid;place-items:center;width:44px;height:44px;margin:-13px;cursor:pointer;list-style:none}
+.note summary::-webkit-details-marker{display:none}
+.note summary:hover,.note details[open] summary{color:var(--ink)}
+.menu{position:absolute;right:0;top:calc(100% + 6px);z-index:2;background:var(--soft);border:1px solid var(--rule);box-shadow:0 6px 24px #10121430;border-radius:10px;padding:6px;width:148px;font-size:13px}
+.menu span{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:6px}
+.menu span:not(:has(svg)){padding-left:34px}
+.menu span:nth-child(3){background:var(--hot)}
+.menu span:last-child{border-top:1px solid var(--rule);margin-top:4px;border-radius:0}
+.note:has(+ .export) .menu,.note:has(+ .note + .export) .menu{top:auto;bottom:calc(100% + 6px)}
+.phone .menu span{min-height:44px}
+.note p,.panel p{margin-top:6px}
+.export{justify-content:flex-end;padding-top:16px;color:var(--ink)}
+.overview h3,.events h3{font-size:14px;margin:20px 0 12px}
+.overview .row:not(.action),.events .row{margin-top:10px}
+.events .note{padding-left:16px;border-left:1px solid var(--rule);border-bottom:0;position:relative}
+.events .note:before{position:absolute;left:-4px;top:24px;content:"";background:currentColor;width:7px;height:7px;border-radius:50%}
+.events .note p{color:var(--ink)}
+.caption{display:flex;gap:18px;align-items:baseline;color:#f5f8f8;margin-top:24px}
+.caption b,.eyebrow{font:600 12px/1.5 "Segoe UI",sans-serif;letter-spacing:2px}
+.caption span{font-size:13px}
+.chapter{padding:84px 0 96px}
+.lead{margin-bottom:36px}
+.lead h2{font-size:clamp(26px,3vw,38px);letter-spacing:-.9px;line-height:1.4;margin:10px 0}
+.lead p,.foot{font-size:15px;color:#52595e;max-width:48em}
+.eyebrow{color:#5f686e}
+.inset{display:grid;grid-template-columns:1fr 1fr;gap:clamp(24px,5vw,76px);align-items:center;max-width:1060px}
+.phone{margin:auto;width:min(368px,100%);border-radius:28px;padding:16px 20px 24px;border:6px solid #101113;font-size:14px}
+.phone .note{line-height:22px}
+.phone .tabs>span,.phone .export{min-height:44px}
+.phone .add{min-height:48px}
+.back{color:var(--dim);height:44px;font-size:14px}
+.sheet{border-radius:16px;padding:26px 28px;max-width:510px}
+.sheet h3,.dates h3{font-size:18px}
+.options{justify-self:start;margin:12px 0 24px;display:inline-flex}
+.paper{margin:20px 0;padding:24px 20px;background:var(--soft);border-radius:9px}
+.paper p{margin:8px 0 0;line-height:1.8}
+.paper small{display:block;margin-top:14px}
+.sheet .row:not(.action){font-size:13px}
+.sheet .between{gap:10px;flex-wrap:wrap}
+.sheet .footnote{font-size:12px;color:var(--dim);margin:18px 0}
+#days{background:#e1e5e5}
+.last{display:grid;grid-template-columns:minmax(0,1fr) 336px;gap:32px;align-items:stretch}
+.dates{padding:26px 30px;border-radius:14px}
+.week,.chart{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12px;gap:6px;color:var(--dim);margin:20px 0 10px}
+.week b,.chart b{display:inline-block;line-height:26px;width:26px;border-radius:50%;color:var(--ink)}
+.week .now,.chart .now{background:var(--ink);color:var(--paper)}
+.bar{border-radius:5px;text-align:left;padding:5px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);background:color-mix(in srgb,var(--mark) 22%,var(--paper));border-left:3px solid var(--mark)}
+.bar.green{background:color-mix(in srgb,var(--green) 18%,var(--paper));border-color:var(--green);text-decoration:line-through}
+.rep{align-self:center;justify-self:center;width:9px;height:9px;border-radius:100%;background:var(--blue)}
+.split{margin-top:30px;padding-top:24px;border-top:1px solid var(--rule)}
+.chart{grid-template-columns:28% repeat(7,1fr);row-gap:14px;align-items:center}
+.chart .task{grid-column:1;text-align:left;color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.widget{border-radius:17px;background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(20px);padding:22px}
+.widget .line{padding:11px 6px;min-height:64px;margin-inline:-6px}
+.widget h3{font-size:22px}
+.widget .name{font-size:13px}
+.widget .group{margin-top:16px}
+.foot{font-size:13px;margin-top:28px}
+footer{font-size:12px;min-height:76px;color:#555d62}
+footer a{padding:12px}
+@media(max-width:1160px){
+  .window{grid-template-columns:166px minmax(0,1fr) 312px}
+  .detail{padding:22px 18px}
+  .list{padding-inline:20px}
+  .nav-item,.search{padding-inline:9px}
+  .last{gap:16px}
+  .dates{padding:24px 18px}
+}
+@media(max-width:1010px){
+  .window{grid-template-columns:1fr 340px}
+  aside{display:none}
+  .chapter{padding:58px 0}
+  .last{grid-template-columns:1fr}
+  .widget{width:min(100%,336px);margin:16px auto 0}
+  .inset{gap:22px;grid-template-columns:44% 1fr}
+  .sheet{padding:20px}
+  nav{gap:16px}
+}
+@media(max-width:760px){
+  header{height:auto;flex-wrap:wrap;gap:14px;padding-top:20px}
+  nav{order:3;width:100%;justify-content:space-between;padding-bottom:8px}
+  .window{display:block;min-height:0}
+  .titlebar,.list{display:none}
+  .detail{border:none;min-height:590px;padding:22px}
+  .caption{gap:10px}
+  .caption span,.foot{font-size:12px}
+  .caption b{white-space:nowrap}
+  .chapter{padding:46px 0}
+  .inset{grid-template-columns:1fr;gap:42px}
+  .options{margin-top:0}
+  .options label,.switch label,.menu span{min-height:44px}
+  .dates{padding:20px 14px}
+  .week,.chart{gap:4px;font-size:11px}
+  .chart{margin-top:18px;row-gap:16px}
+  .chart b{width:21px;line-height:21px}
+  .bar{padding-inline:5px}
+  .dates h3{font-size:16px}
+  .lead{margin-bottom:24px}
+  footer{gap:8px;flex-wrap:wrap}
+  .brand small{font-size:11px}
+  .sheet{margin:auto}
+}
+@media(max-width:365px){
+  .brand{gap:6px}
+  .brand small{padding-left:6px}
+  .switch label{padding-inline:8px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{
+  body{print-color-adjust:exact}
+  header,.caption,.switch,footer{display:none}
+  .chapter{break-before:page;padding:24px 0}
+  .frame,.lead{width:98%}
+  #desk{padding:20px 0}
+}
+</style>
+</head>
+<body id="top">
+<svg class="defs" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-sun" viewBox="0 0 24 24"><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.8 14A9 9 0 0 1 10 3.2 9 9 0 1 0 20.8 14Z"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7.5 3v4m9-4v4M3 10h18"/></symbol>
+  <symbol id="i-gantt" viewBox="0 0 24 24"><path d="M3 3v18h18M7 6h8m-4 5h9m-13 5h5"/></symbol>
+  <symbol id="i-stack" viewBox="0 0 24 24"><path d="M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 4v5h5M3.5 9a9 9 0 1 1 0 6M12 7v5l4 2"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M6 3h12q2 0 2 2v14q0 2-2 2H6q-2 0-2-2V5q0-2 2-2ZM8 3v18m4-13h4m-4 4h3"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><path d="M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 13v6q0 2 2 2h12q2 0 2-2v-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M8 4h8m-7 0-1 8-3 3h14l-3-3-1-8m-3 11v6"/></symbol>
+  <symbol id="i-win" viewBox="0 0 24 24"><path d="M3 5h18v14H3ZM3 9h18"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 16v4h4L20 8l-4-4ZM13 7l4 4"/></symbol>
+</svg>
+<input type="radio" class="sr" name="theme" id="dark" checked>
+<input type="radio" class="sr" name="theme" id="light">
+<header>
+  <div class="brand">ToZ <small>产品设计稿</small></div>
+  <nav><a href="#desk">工作台</a><a href="#mobile">手机与导出</a><a href="#days">时间视图与浮窗</a></nav>
+  <div class="switch"><label for="dark"><svg aria-hidden="true"><use href="#i-moon"/></svg>深色</label><label for="light"><svg aria-hidden="true"><use href="#i-sun"/></svg>浅色</label></div>
+</header>
+<main>
+<section class="scene" id="desk" aria-label="桌面工作台设计">
+  <svg viewBox="0 0 1600 840" preserveAspectRatio="none" class="sky" aria-hidden="true">
+    <defs>
+      <linearGradient id="haze" x2="0" y2="1"><stop stop-color="#eeefed"/><stop offset=".52" stop-color="#bccdd0"/><stop offset=".75" stop-color="#e7d0b5"/><stop offset="1" stop-color="#a4b4bc"/></linearGradient>
+      <linearGradient id="dusk" x2=".2" y2="1"><stop stop-color="#618293"/><stop offset="1" stop-color="#263c4b"/></linearGradient>
+    </defs>
+    <path fill="url(#haze)" d="M0 0h1600v840H0z"/>
+    <path fill="#829da7" d="M0 487Q310 470 730 636T1600 380V840H0Z"/>
+    <path fill="url(#dusk)" d="M0 690Q220 735 600 640T1600 568V840H0Z"/>
+    <path fill="#172e3c" opacity=".5" d="M0 554Q300 752 685 770T1600 647V840H0Z"/>
+  </svg>
+  <figure class="frame window">
+    <div class="titlebar"><b>ToZ</b>任务　 视图　 帮助<span class="space"></span><span class="row"><svg aria-hidden="true"><use href="#i-win"/></svg>悬浮框</span><span class="controls">─　□　×</span></div>
+    <aside>
+      <div class="search row"><svg aria-hidden="true"><use href="#i-find"/></svg>搜索<span class="space"></span><kbd>Ctrl K</kbd></div>
+      <div class="nav-item on"><svg aria-hidden="true"><use href="#i-sun"/></svg>今天<small>4</small></div>
+      <div class="nav-item"><svg aria-hidden="true"><use href="#i-calendar"/></svg>日历</div>
+      <div class="nav-item"><svg aria-hidden="true"><use href="#i-gantt"/></svg>甘特图</div>
+      <div class="nav-item"><svg aria-hidden="true"><use href="#i-clock"/></svg>即将到来<small>7</small></div>
+      <div class="nav-item"><svg aria-hidden="true"><use href="#i-stack"/></svg>全部任务</div>
+      <div class="nav-item"><svg aria-hidden="true"><use href="#i-history"/></svg>延期记录</div>
+      <div class="nav-item"><svg aria-hidden="true"><use href="#i-circle"/></svg>已完成</div>
+      <div class="nav-head between">分区 <svg aria-hidden="true"><use href="#i-plus"/></svg></div>
+      <div class="nav-item"><i class="dot "></i>出版<small>6</small></div>
+      <div class="nav-item"><i class="dot sea"></i>摄影<small>5</small></div>
+      <div class="nav-item"><i class="dot tea"></i>生活<small>3</small></div>
+      <div class="space"></div>
+      <div class="account row"><span class="photo">许</span>许一禾<span class="space"></span><span class="more">···</span></div>
+      <small class="status">已保存到本机 · 已同步</small>
+    </aside>
+    <section class="list">
+      <div class="between"><h1>今天</h1><span class="action row"><svg aria-hidden="true"><use href="#i-plus"/></svg>添加待办</span></div>
+      <div class="date row">12 月 15 日　周二<span class="space"></span><i class="ring"></i>已完成 2 / 6</div>
+      <div class="group">已置顶　1</div>
+      <div class="line on"><i class="check"></i><div><div class="name row">确定《潮汐》封面<svg aria-hidden="true"><use href="#i-pin"/></svg></div><div class="meta"><i class="dot "></i>出版　12 月 16 日　<span class="row"><svg aria-hidden="true"><use href="#i-down"/></svg>2/3</span>　<span class="row"><svg aria-hidden="true"><use href="#i-book"/></svg>3</span></div></div><span class="more">···</span></div>
+      <div class="group">待办　3</div>
+      <div class="line "><i class="check"></i><div><div class="name row">给装帧师回信</div><div class="meta"><i class="dot "></i>出版　<span class="warn">逾期 1 天</span></div></div><span class="more">···</span></div>
+      <div class="line "><i class="check"></i><div><div class="name row">整理海岸拍摄底片</div><div class="meta"><i class="dot sea"></i>摄影　今天　<span class="row"><svg aria-hidden="true"><use href="#i-down"/></svg>1/4</span></div></div><span class="more">···</span></div>
+      <div class="line "><i class="check"></i><div><div class="name row">取回修好的台灯</div><div class="meta"><i class="dot tea"></i>生活　今天</div></div><span class="more">···</span></div>
+      <div class="group">今日完成　2</div>
+      <div class="line done"><i class="check"><svg aria-hidden="true"><use href="#i-check"/></svg></i><div><div class="name row">校对摄影集目录</div><div class="meta"><i class="dot "></i>出版　今天</div></div><span class="more">···</span></div>
+      <div class="line done"><i class="check"><svg aria-hidden="true"><use href="#i-check"/></svg></i><div><div class="name row">备份相机存储卡</div><div class="meta"><i class="dot sea"></i>摄影　今天</div></div><span class="more">···</span></div>
+    </section>
+    <section class="detail" aria-label="任务详情">
+      <div class="between"><div class="row muted"><i class="dot "></i>出版　/　进行中</div><span class="more">···</span></div>
+      <h2>确定《潮汐》封面</h2><div class="facts"><div><small>首次开始</small><b class="row"><svg aria-hidden="true"><use href="#i-lock"/></svg>12 月 9 日</b></div><div><small>计划完成</small><b>12 月 16 日</b></div></div>
+      <input type="radio" class="sr" name="detail" id="about">
+      <input type="radio" class="sr" name="detail" id="notes" checked>
+      <input type="radio" class="sr" name="detail" id="log">
+      <div class="tabs"><label for="about">概览</label><label for="notes">记事本　3</label><label for="log">足迹</label></div>
+      <div class="panel entries">
+        <div class="add row"><svg aria-hidden="true"><use href="#i-pen"/></svg>记一条…</div>
+        <div class="note"><div class="between"><small>今天　14:32</small><details name="entry"><summary class="more" aria-label="预览第 1 条笔记的菜单">···</summary>
+          <div class="menu"><span><svg aria-hidden="true"><use href="#i-pen"/></svg>编辑</span><span>复制正文</span><span><svg aria-hidden="true"><use href="#i-share"/></svg>导出这条…</span><span>移入回收站</span></div>
+        </details></div><p>封面用退潮后的那张。把书名往上移一点，给海平线留出空间。</p></div>
+        <div class="note"><div class="between"><small>今天　10:06　·　已编辑</small><details name="entry"><summary class="more" aria-label="预览第 2 条笔记的菜单">···</summary>
+          <div class="menu"><span><svg aria-hidden="true"><use href="#i-pen"/></svg>编辑</span><span>复制正文</span><span><svg aria-hidden="true"><use href="#i-share"/></svg>导出这条…</span><span>移入回收站</span></div>
+        </details></div><p>印厂寄来了两种纸样。自然光下看，暖白比亮白更接近清晨的海。</p></div>
+        <div class="note"><div class="between"><small>12 月 12 日　16:20</small><details name="entry"><summary class="more" aria-label="预览第 3 条笔记的菜单">···</summary>
+          <div class="menu"><span><svg aria-hidden="true"><use href="#i-pen"/></svg>编辑</span><span>复制正文</span><span><svg aria-hidden="true"><use href="#i-share"/></svg>导出这条…</span><span>移入回收站</span></div>
+        </details></div><p>试印时保留照片边缘的颗粒。</p></div>
+        <div class="row export"><svg aria-hidden="true"><use href="#i-share"/></svg>导出整本…</div>
+      </div>
+      <div class="panel overview">
+        <h3>说明</h3><p>交付正封、书脊和封底的印刷文件。</p>
+        <div class="row"><span class="action">完成任务</span>　调整计划…</div>
+        <h3>子任务　<small>2 / 3</small></h3>
+        <div class="row done"><i class="check"><svg aria-hidden="true"><use href="#i-check"/></svg></i><s>选定照片</s></div>
+        <div class="row done"><i class="check"><svg aria-hidden="true"><use href="#i-check"/></svg></i><s>确认纸张</s></div>
+        <div class="row"><i class="check"></i>交付印刷文件</div>
+        <div class="row add"><svg aria-hidden="true"><use href="#i-plus"/></svg>添加子任务…</div>
+        <div class="note"><div class="between"><small>计划开始</small>12 月 9 日</div><div class="between"><small>最初计划完成</small>12 月 14 日</div></div>
+      </div>
+      <div class="panel events">
+        <h3>持续 7 天　·　延期 1 次　·　后移 2 天</h3>
+        <div class="row muted">全部足迹<span class="space"></span>仅看延期</div>
+        <div class="note warn">12 月 13 日　调整计划<p>12 月 14 日 → 12 月 16 日</p><small>等第二批纸样到齐再定稿。</small></div>
+        <div class="note">12 月 9 日　首次开始<p>开始制作封面。</p></div>
+        <div class="note">12 月 8 日　创建任务<p>最初计划在 12 月 14 日完成。</p></div>
+      </div>
+    </section>
+  </figure>
+  <div class="caption"><b>01 ／ 03</b><span>点选页签切换详情，点笔记旁的「···」预览菜单。顶部可换深浅色。窄屏只展示详情。</span></div>
+</section>
+<section class="chapter" id="mobile">
+  <div class="lead">
+    <div class="eyebrow">02 ／ 03　　手机与导出</div>
+    <h2>写在一起，分享时只选一条。</h2>
+    <p>从笔记右上角的「···」导出这条。需要完整过程时，再从记事本导出整本。</p>
+  </div>
+  <div class="frame inset">
+    <figure class="phone">
+      <div class="back between"><span class="row"><svg aria-hidden="true"><use href="#i-back"/></svg>今天</span><span class="more">···</span></div>
+      <div class="row muted"><i class="dot "></i>出版　/　进行中</div>
+      <h2>确定《潮汐》封面</h2><div class="facts"><div><small>首次开始</small><b class="row"><svg aria-hidden="true"><use href="#i-lock"/></svg>12 月 9 日</b></div><div><small>计划完成</small><b>12 月 16 日</b></div></div>
+      <div class="tabs"><span>概览</span><span class="active">记事本　3</span><span>足迹</span></div>
+      <div class="add row"><svg aria-hidden="true"><use href="#i-pen"/></svg>记一条…</div>
+      <div class="note"><div class="between"><small>今天　14:32</small><details name="entry"><summary class="more" aria-label="预览第 1 条笔记的菜单">···</summary>
+        <div class="menu"><span><svg aria-hidden="true"><use href="#i-pen"/></svg>编辑</span><span>复制正文</span><span><svg aria-hidden="true"><use href="#i-share"/></svg>导出这条…</span><span>移入回收站</span></div>
+      </details></div><p>封面用退潮后的那张。把书名往上移一点，给海平线留出空间。</p></div>
+      <div class="note"><div class="between"><small>今天　10:06　·　已编辑</small><details name="entry"><summary class="more" aria-label="预览第 2 条笔记的菜单">···</summary>
+        <div class="menu"><span><svg aria-hidden="true"><use href="#i-pen"/></svg>编辑</span><span>复制正文</span><span><svg aria-hidden="true"><use href="#i-share"/></svg>导出这条…</span><span>移入回收站</span></div>
+      </details></div><p>印厂寄来了两种纸样。自然光下看，暖白比亮白更接近清晨的海。</p></div>
+      <div class="note"><div class="between"><small>12 月 12 日　16:20</small><details name="entry"><summary class="more" aria-label="预览第 3 条笔记的菜单">···</summary>
+        <div class="menu"><span><svg aria-hidden="true"><use href="#i-pen"/></svg>编辑</span><span>复制正文</span><span><svg aria-hidden="true"><use href="#i-share"/></svg>导出这条…</span><span>移入回收站</span></div>
+      </details></div><p>试印时保留照片边缘的颗粒。</p></div>
+      <div class="row export"><svg aria-hidden="true"><use href="#i-share"/></svg>导出整本…</div>
+    </figure>
+    <div>
+      <input type="radio" class="sr" name="scope" id="one" checked>
+      <input type="radio" class="sr" name="scope" id="all">
+      <div class="options"><label for="one">预览单条</label><label for="all">预览整本</label></div>
+      <figure class="sheet paper-one">
+        <div class="between"><h3>导出这条</h3><span class="muted">×</span></div>
+        <p class="footnote">仅这 1 条　·　确定《潮汐》封面</p>
+        <div class="between">文件格式<span class="row">纯文本 TXT <svg aria-hidden="true"><use href="#i-down"/></svg></span></div>
+        <div class="paper">
+          <b>确定《潮汐》封面</b>
+          <small>2026-12-15 14:32 +08:00</small><p>封面用退潮后的那张。把书名往上移一点，给海平线留出空间。</p>
+        </div>
+        <p class="footnote">ToZ-确定《潮汐》封面-20261215-1432.txt</p>
+        <div class="row"><span class="space"></span>取消　<span class="action">导出</span></div>
+      </figure>
+      <figure class="sheet paper-all">
+        <div class="between"><h3>导出整本</h3><span class="muted">×</span></div>
+        <p class="footnote">共 3 条，最新在前　·　确定《潮汐》封面</p>
+        <div class="between">文件格式<span class="row">纯文本 TXT <svg aria-hidden="true"><use href="#i-down"/></svg></span></div>
+        <div class="paper">
+          <b>确定《潮汐》封面</b>
+          <small>2026-12-15 14:32 +08:00</small><p>封面用退潮后的那张。把书名往上移一点，给海平线留出空间。</p>
+          <small>2026-12-15 10:06 +08:00　·　编辑于 2026-12-15 10:11 +08:00</small><p>印厂寄来了两种纸样。自然光下看，暖白比亮白更接近清晨的海。</p>
+          <small>2026-12-12 16:20 +08:00</small><p>试印时保留照片边缘的颗粒。</p>
+        </div>
+        <p class="footnote">ToZ-确定《潮汐》封面-20261215-整本.txt</p>
+        <div class="row"><span class="space"></span>取消　<span class="action">导出</span></div>
+      </figure>
+    </div>
+  </div>
+</section>
+<section class="chapter" id="days">
+  <div class="lead">
+    <div class="eyebrow">03 ／ 03　　时间视图与浮窗</div>
+    <h2>远看安排，近看今天。</h2>
+    <p>月历看一周的密度，甘特图看每件事占几天。离开工作台后，浮窗只留当下要做的事。</p>
+  </div>
+  <div class="frame last">
+    <figure class="dates">
+      <div class="between"><h3>12 月 <small>2026</small></h3><span class="row muted"><svg aria-hidden="true"><use href="#i-back"/></svg>今天　〉</span></div>
+      <div class="week">
+        <div>一<br><b>14</b></div>
+        <div>二<br><b class="now">15</b></div>
+        <div>三<br><b>16</b></div>
+        <div>四<br><b>17</b></div>
+        <div>五<br><b>18</b></div>
+        <div>六<br><b>19</b></div>
+        <div>日<br><b>20</b></div>
+        <div class="bar" style="grid-column:1/4">‹　确定《潮汐》封面</div>
+        <div class="bar green" style="grid-column:1/3">校对摄影集目录</div>
+        <i class="rep" style="grid-column:2;background:var(--green)"></i><i class="rep" style="grid-column:5"></i>
+      </div>
+      <div class="between split"><h3>甘特图</h3><small>周　 /　 月</small></div>
+      <div class="chart">
+        <div class="task">任务</div>
+        <b>14</b><b class="now">15</b><b>16</b><b>17</b><b>18</b><b>19</b><b>20</b>
+        <div class="task">确定《潮汐》封面</div><div class="bar" style="grid-column:2/5">‹　8 天</div>
+        <div class="task">校对摄影集目录</div><div class="bar green" style="grid-column:2/4">2 天</div>
+        <div class="task">备份相机存储卡</div><i class="rep" style="grid-column:3;background:var(--green)"></i><i class="rep" style="grid-column:6"></i>
+      </div>
+      <p class="muted split">局部示意　·　普通任务显示区间，重复任务只标执行日。点击日期点进入那一期。</p>
+    </figure>
+    <figure class="widget">
+      <div class="between"><h3>今天</h3><div class="row"><span class="more">···</span>　<svg aria-hidden="true"><use href="#i-up"/></svg></div></div>
+      <div class="between"><div class="row muted">全部分区 <svg aria-hidden="true"><use href="#i-down"/></svg></div><small>已完成 2 / 6</small></div>
+      <div class="group">已置顶</div>
+      <div class="line "><i class="check"></i><div><div class="name row">确定《潮汐》封面<svg aria-hidden="true"><use href="#i-pin"/></svg></div><div class="meta">12 月 16 日　<svg aria-hidden="true"><use href="#i-down"/></svg>2/3</div></div><span class="more">···</span></div>
+      <div class="group">待办</div>
+      <div class="line "><i class="check"></i><div><div class="name row">给装帧师回信</div><div class="meta"><span class="warn">逾期 1 天</span></div></div><span class="more">···</span></div>
+      <div class="line "><i class="check"></i><div><div class="name row">整理海岸拍摄底片</div><div class="meta">今天　<svg aria-hidden="true"><use href="#i-down"/></svg>1/4</div></div><span class="more">···</span></div>
+      <div class="line "><i class="check"></i><div><div class="name row">取回修好的台灯</div><div class="meta">今天</div></div><span class="more">···</span></div>
+      <div class="row add"><svg aria-hidden="true"><use href="#i-plus"/></svg>添加待办</div>
+    </figure>
+  </div>
+  <p class="frame foot">浮窗任务菜单中的「打开记事本」会定位到工作台对应任务。浮窗和折叠轮播都不显示笔记正文。</p>
+</section>
+</main>
+<footer class="frame between">ToZ　 /　2026.12.15　　设计提案，使用虚构数据。仅演示页面选择，不会保存或下载。<a href="#top">回到顶部 ↑</a></footer>
+</body>
+</html>
