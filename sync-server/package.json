@@ -1,6 +1,6 @@
 {
   "name":"toz-sync-server",
-  "version":"1.0.0",
+  "version": "1.2.0",
   "private":true,
   "scripts":{"start":"node --env-file-if-exists=.env server.cjs","test":"node --test ../desktop/cloud.test.cjs"},
   "engines":{"node":">=24"},

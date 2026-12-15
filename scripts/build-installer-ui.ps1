@@ -26,7 +26,13 @@ if ($Preview) {
     $output = $installer
 }
 $metadata = Join-Path $assetDirectory 'installer-meta.cs'
-$source = "internal static class BuildInfo { internal const string Version = `"$version`"; internal const string EngineSha256 = `"$engineHash`"; }"
+$source = @"
+[assembly: System.Reflection.AssemblyProduct("ToZ")]
+[assembly: System.Reflection.AssemblyTitle("ToZ Setup")]
+[assembly: System.Reflection.AssemblyFileVersion("$version")]
+[assembly: System.Reflection.AssemblyInformationalVersion("$version")]
+internal static class BuildInfo { internal const string Version = "$version"; internal const string EngineSha256 = "$engineHash"; }
+"@
 [IO.File]::WriteAllText($metadata,$source,[Text.Encoding]::UTF8)
 & $compiler @options "/out:$output" $metadata (Join-Path $repoRoot 'build/installer-ui.cs')
 if ($LASTEXITCODE -ne 0) { throw '自定义安装界面编译失败' }

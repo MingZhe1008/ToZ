@@ -1,7 +1,7 @@
 import '../mobile/app.mjs';
 const $=selector=>document.querySelector(selector);
 document.documentElement.classList.add('web');
-$('#native-version').textContent='ToZ 1.1.5-web.1 · 网页版';
+$('#native-version').textContent='ToZ 1.2.0-web.1 · 网页版';
 $('#native-data-path').textContent='当前浏览器 · 按账号隔离';
 $('.data-storage-description').textContent='任务先保存在当前浏览器；登录同一邮箱后与 Windows、Android 同步。';
 $('.data-backup-description').textContent='本地快照与任务共用浏览器空间；清理网站数据前请导出 JSON 备份。';

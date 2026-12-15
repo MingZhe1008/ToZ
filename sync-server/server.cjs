@@ -4,6 +4,7 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const {validateDocument}=require('../desktop/sync-model.cjs');
+const capabilities=['task-notes-v1'];
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const failure=(status,message)=>Object.assign(new Error(message),{status});
 function emailOf(value){
@@ -42,7 +43,7 @@ function createService({directory,pepper,sendMail,trustProxy=false,now=Date.now}
   async function route(req,body){
     const url=new URL(req.url,'http://localhost');
     const ip=trustProxy?(req.headers['x-real-ip']||req.socket.remoteAddress):req.socket.remoteAddress;
-    if(req.method==='GET'&&url.pathname==='/health')return {ok:true,service:'toz-sync',protocol:1};
+    if(req.method==='GET'&&url.pathname==='/health')return {ok:true,service:'toz-sync',version:require('./package.json').version,protocol:1,protocols:[1,2],capabilities};
     if(req.method==='POST'&&url.pathname==='/auth/code'){
       const email=emailOf(body.email),purpose=body.purpose==='bind'?'bind':'login',owner=purpose==='bind'?auth(req).user_id:'';
       limit('send-ip:'+ip,20,3600000);limit('send-email-minute:'+email,1,60000);limit('send-email-day:'+email,20,86400000);
@@ -103,7 +104,7 @@ function createService({directory,pepper,sendMail,trustProxy=false,now=Date.now}
     if(req.method==='GET'&&sync){
       requireCompatible();
       const row=db.prepare('SELECT * FROM documents WHERE user_id=?').get(id);
-      return {capabilities:['task-notes-v1'],...(row?{version:row.version,document:JSON.parse(row.data)}:{version:0,document:null}),user:userOf(id)};
+      return {capabilities,...(row?{version:row.version,document:JSON.parse(row.data)}:{version:0,document:null}),user:userOf(id)};
     }
     if(req.method==='PUT'&&sync){
       if(!Number.isSafeInteger(body.version)||body.version<0)throw failure(400,'同步版本无效');

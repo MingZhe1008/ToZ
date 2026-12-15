@@ -54,6 +54,14 @@ test('云端应用建立安全副本、同步硬删除、保留本机设置并�
   assert.equal(s.db.prepare('SELECT COUNT(*) AS n FROM events').get().n,remote.tasks[0].events.length);
   assert(fs.readdirSync(s.directory).some(n=>n.startsWith('before-restore-')));
 });
+test('发布健康检查保留原协议，声明新版能力，两个同步入口要求登录',async t=>{
+  const {api}=await service(t);
+  const {status,data}=await api('/health');
+  assert.equal(status,200);assert.equal(data.protocol,1);
+  assert.equal(data.version,require('../sync-server/package.json').version);
+  assert.ok(data.protocols.includes(2));assert.ok(data.capabilities.includes('task-notes-v1'));
+  for(const path of ['/sync','/sync/v2'])assert.equal((await api(path)).status,401);
+});
 test('记事本同步协议阻止旧客户端读写，清空后不降级',async t=>{
   const {api,login,url,makeStore,root}=await service(t),account=await login('notes@example.com');
   const store=makeStore('notes-profile'),snapshot=store.snapshot();
