@@ -1,3 +1,4 @@
+export {enterSchedule,renderAgenda,layoutTimeline} from './schedule.mjs';
 const $ = selector => document.querySelector(selector);
 const stages = ['待办','进行中','已完成'];
 const stage = task => task.done ? 2 : task.started ? 1 : 0;
@@ -16,6 +17,11 @@ export function mount(actions) {
   link.rel = 'stylesheet';
   link.href = new URL('./forma.css',import.meta.url);
   document.head.append(link);
+  if(window.toz.surface==='main'){
+    const schedule=link.cloneNode();
+    schedule.href=new URL('./schedule.css',import.meta.url);
+    document.head.append(schedule);
+  }
   appearance();
   if (window.toz.surface === 'settings') return settings();
   $('#new-dialog').addEventListener('close',()=>{newStage=0;});
@@ -112,7 +118,7 @@ function move(id,target) {
 // Reuse the original controls so keyboard navigation, drafts and task history
 // still go through the same handlers as in the standard desktop detail panel.
 export function renderDetail(task,short){
-  if(!$('.forma-tabs') || task.cancelled || $('.app-window.calendar-open'))return;
+  if(!$('.forma-tabs') || task.cancelled)return;
   const root=$('#task-detail');
   const toolbar=root.querySelector('.detail-toolbar');
   const project=toolbar.firstElementChild;

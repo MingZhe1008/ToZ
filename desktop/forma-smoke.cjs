@@ -25,6 +25,66 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
   store.commit(state,state.version);
   broadcast();
   await pause();
+  if(process.argv.includes('--schedule-only')){
+    // Keep Chromium painting while switching between independently scrolling views.
+    mainWindow.showInactive();
+    const fitsWeek=()=>js(`(()=>{
+      const scroll=document.querySelector('.gantt-scroll');
+      const dates=document.querySelectorAll('.gantt-dates button');
+      return dates.length===7 && scroll.scrollWidth<=scroll.clientWidth+1 &&
+        dates[6].getBoundingClientRect().right<=scroll.getBoundingClientRect().right+1;
+    })()`);
+    const input=async(selector,value,event='input')=>{
+      await js(`(()=>{const el=document.querySelector('${selector}');el.value='${value}';el.dispatchEvent(new Event('${event}',{bubbles:true}))})()`);
+      await pause();
+    };
+    await click('[data-view=calendar]');
+    await shot('calendar-dark');
+    await click('[data-view=gantt]');
+    await shot('gantt-dark');
+    await click('.gantt-heading .forma-tool');
+    assert.equal(await js('document.documentElement.dataset.theme'),'light');
+    await click('[data-view=calendar]');
+    await shot('calendar');
+    assert.ok(await js('document.querySelector(".agenda-day").offsetWidth>0 && document.querySelector("#task-detail").offsetWidth>0'));
+    await input('#calendar-search','读书会');
+    assert.equal(await js('document.querySelectorAll(".agenda-list .calendar-task").length'),1);
+    await click('.agenda-list .calendar-task-title');
+    assert.equal(await js('document.querySelector(".detail-title").textContent'),tasks[2].title);
+    await input('#calendar-search','');
+    await click('.schedule-modes button:last-child');
+    await shot('spans');
+    await click('.calendar-span .calendar-task-title');
+    await click('#task-detail [data-action=calendar-close-detail]');
+    await click('.schedule-modes button:first-child');
+    await click('.agenda-day:not([aria-current])');
+    await click('.agenda-caption button');
+    assert.ok(await js('document.querySelector("#new-form").elements.date.value===document.querySelector(".agenda-day[aria-pressed=true]").dataset.date'));
+    await js('document.querySelector("#new-dialog").close()');
+    await click('[data-action=calendar-next]');
+    await click('[data-action=calendar-today]');
+    assert.equal(await js('document.querySelector(".agenda-day[aria-pressed=true]").dataset.date'),today);
+    await click('[data-view=gantt]');
+    assert.ok(await fitsWeek());
+    await click('[data-gantt=next]');
+    await click('[data-gantt=today]');
+    await shot('gantt');
+    assert.equal(await js('document.querySelector("[data-scale=week]").ariaPressed'),'true');
+    await input('#gantt-status','done','change');
+    assert.equal(await js('document.querySelectorAll(".gantt-bar").length'),1);
+    await input('#gantt-status','all','change');
+    await click('.gantt-bar');
+    assert.ok(await js('document.querySelector(".gantt-bar").dataset.task===document.querySelector("#task-detail").dataset.task'));
+    await click('[data-scale=month]');
+    await shot('month');
+    await click('[data-scale=week]');
+    mainWindow.setSize(960,620);
+    await shot('small-gantt');
+    assert.ok(await fitsWeek());
+    await click('[data-view=calendar]');
+    await shot('small-calendar');
+    return {calendar:true,gantt:true};
+  }
   await click('[data-view=today]');
   assert.equal(await js('document.querySelector(".forma-tabs button:last-child").ariaPressed'),'true');
   await click('#task-list .task-title');
@@ -81,7 +141,7 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
   assert.equal(store.snapshot().tasks.find(t=>t.title==='验证看板创建')?.started,today);
   await click('.forma-tabs button:last-child');
   await click('[data-view=calendar]');
-  assert.ok(await js('document.querySelector("#calendar-view").offsetWidth>0 && !document.querySelector(".forma-list").offsetWidth'));
+  assert.ok(await js('document.querySelector("#calendar-view .agenda-day").offsetWidth>0 && !document.querySelector(".forma-list").offsetWidth'));
   await shot('calendar');
   await click('[data-view=today]');
   mainWindow.setSize(960,620);
@@ -104,6 +164,7 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
     if(tab==='keyboard'){
       await js(`(()=>{const s=document.querySelector('#forma-wheel');s.value='zoom';s.dispatchEvent(new Event('change'))})()`,settings);
       await click('[data-view=gantt]');
+      await click('[data-scale=month]');
       await js('document.querySelector("#gantt-view").dispatchEvent(new WheelEvent("wheel",{deltaY:-100}))');
       assert.equal(await js('document.querySelector("[data-scale=week]").ariaPressed'),'true');
       await shot('gantt');

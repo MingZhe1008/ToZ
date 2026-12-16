@@ -154,7 +154,7 @@ function stopWithPreview(task){
   if(count)notebook.confirm('停止重复？',`将取消 ${future.length} 期，其中有 ${count} 条笔记。可从「全部任务 → 已取消期次」查看与导出。`,'停止重复',stop);
   else stop();
 }
-const gantt=mountGantt({root:$('#gantt-view'),getTasks:()=>tasks,onRange:through=>ensureRecurrences(through),getProjects:()=>shownProjects(),getSelected:()=>selected,icon:svg,escape:esc,
+const gantt=mountGantt({root:$('#gantt-view'),initialScale:forma?'week':'month',onLayout:forma?.layoutTimeline,getTasks:()=>tasks,onRange:through=>ensureRecurrences(through),getProjects:()=>shownProjects(),getSelected:()=>selected,icon:svg,escape:esc,
   getOrder:()=>prefs.taskOrder,getSeries:()=>recurrences,onPin(task){mutate(()=>toggleTaskPin(task),task.top?'已取消置顶':'任务已置顶');},
   onSelect(task){selected=task.id;historyOnly=false;calendarDetailOpen=true;render();$('#task-detail [data-action="calendar-close-detail"]')?.focus({preventScroll:true});reportRenderer();},
   onNew(date,project){openNew(date);if(project)$('#new-form').elements.project.value=project;},
@@ -304,6 +304,14 @@ function renderList() {
   forma?.renderBoard(view,list);
   if (isCalendar) renderCalendar();
   if(isGantt)gantt.render();
+  const first=forma?.enterSchedule(view,selected);
+  if(first){
+    selected=first;
+    historyOnly=false;
+    calendarDetailOpen=true;
+    $('.app-window').classList.add('calendar-detail-open');
+    $('#task-detail').hidden=false;
+  }
   if(beforeGlobalSearch!==null)$('#global-search').value=query;
 }
 function calendarTask(task, date) {
@@ -318,6 +326,13 @@ function renderMonthGrid() {
     return `<div class="calendar-week" style="--week-rows:${rows}"><div class="calendar-week-days">${week.days.map((day,i)=>`<section class="calendar-day ${day.inMonth?'':'outside'} ${day.date===TODAY?'is-today':''}" data-calendar-date="${day.date}" aria-label="${day.date} · ${lunarText(day.date)}，${week.counts[i]} 项事项"><div class="calendar-day-heading"><button class="calendar-date" data-action="new" data-new-date="${day.date}" aria-label="在 ${day.date} 添加待办">${day.day}</button><span class="calendar-lunar">${lunarDay(day.date)}</span><button class="day-add" data-action="new" data-new-date="${day.date}" aria-label="在 ${day.date} 新建待办">${svg('plus')}</button></div></section>`).join('')}</div><div class="calendar-week-bars">${visible.map(seg=>{const t=seg.task;return `<div class="calendar-span ${t.done?'is-done':''} ${seg.continuesBefore?'continues-before':''} ${seg.continuesAfter?'continues-after':''}" ${reorderAttrs(t)} tabindex="0" style="grid-column:${seg.first+1}/${seg.last+2};grid-row:${seg.lane+1};--project-color:${projectColor(t.project)}"><button class="calendar-check" data-action="complete" ${taskIdAttr(t)} aria-label="${t.done?'重新打开':'完成'}：${esc(t.title)}" aria-pressed="${!!t.done}">${t.done?svg('check'):''}</button><button class="calendar-task-title" data-action="calendar-select" ${taskIdAttr(t)} title="${esc(t.title)} · ${dateText(seg.range.start)} — ${dateText(seg.range.end)}">${seg.continuesBefore?'‹ ':''}${esc(t.title)}${seg.continuesAfter?' ›':''}</button>${pinButton(t)}</div>`;}).join('')}</div>${week.laneCount>5?`<button class="week-expand" data-action="calendar-expand" data-day="${key}" aria-expanded="${expanded}">${expanded?'收起本周事项':'展开本周其余 '+(week.segments.length-visible.length)+' 项'} ${svg(expanded?'collapse':'expand')}</button>`:''}</div>`;
   }).join('');
   $('#calendar-result-count').textContent=`本月 ${ids.size} 项事项`;
+  forma?.renderAgenda(weeks,calendarMonth,TODAY,calendarTask,id=>{
+    if(notebook.editing())return;
+    calendarDetailOpen=!!id;
+    $('.app-window').classList.toggle('calendar-detail-open',calendarDetailOpen);
+    $('#task-detail').hidden=!id;
+    if(id){selected=id;historyOnly=false;renderDetail();}
+  });
 }
 function renderCalendar() {
   ensureRecurrences(monthDays(calendarMonth).at(-1).date);
