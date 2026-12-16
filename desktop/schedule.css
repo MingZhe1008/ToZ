@@ -144,12 +144,7 @@ html.desktop-main #gantt-view .gantt-footer {grid-area:5/2/6/-1}
 #gantt-view .gantt-task-name {padding:2px 4px 2px 0;min-height:40px;justify-content:center}
 #gantt-view .gantt-task-name b {font-size:13px;line-height:1.55;font-weight:600;white-space:normal;overflow-wrap:anywhere}
 #gantt-view .gantt-selected .gantt-task-name,#gantt-view .gantt-task-name:hover {background:var(--tint);border-radius:12px}
-#gantt-view .gantt-task-label>:is(.check-button,.task-pin,.gantt-schedule) {position:absolute;opacity:0;pointer-events:none;right:auto;bottom:-12px;z-index:3;width:20px;height:20px;background:var(--paper);border-radius:50%}
-#gantt-view .gantt-task-label .check-button {left:0}
-#gantt-view .gantt-task-label .check-button.done {background:var(--completed-mark)}
-#gantt-view .gantt-task-label .task-pin {left:26px}
-#gantt-view .gantt-task-label .gantt-schedule {left:52px}
-#gantt-view .gantt-task-label:is(:hover,:focus-within)>:is(.check-button,.task-pin,.gantt-schedule) {opacity:1;pointer-events:auto}
+#gantt-view .gantt-task-label>:is(.check-button,.task-pin,.gantt-schedule) {display:none}
 #gantt-view .gantt-track:before {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,var(--muted) 1px,transparent 1.3px) 0 50% / calc(100% / var(--gantt-days)) 100%}
 #gantt-view .gantt-track .gantt-bar {
   height:30px;top:calc(50% - 15px);border:0;background:none;padding:0;gap:0;box-shadow:none;opacity:1
