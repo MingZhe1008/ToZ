@@ -11,6 +11,46 @@ export function initializeTask(task){
   if(newStage===2)api.toggleDone(task);
 }
 
+function mountSidebarToggle() {
+  const bar = $('.desktop-titlebar');
+  const workspace = $('.app-window');
+  const sidebar = $('.sidebar');
+  const search = sidebar.querySelector('.search-launch');
+  const mac = window.toz.platform === 'darwin';
+  sidebar.id = 'workspace-sidebar';
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'sidebar-toggle';
+  button.title = '显示/隐藏侧边栏';
+  button.setAttribute('aria-controls',sidebar.id);
+  button.setAttribute('aria-keyshortcuts',mac ? 'Meta+Shift+S' : 'Control+Shift+S');
+  button.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+    <rect x="2.5" y="3.5" width="19" height="17" rx="4"/><path d="M9 4v16"/>
+  </svg>`;
+  bar.querySelector('.application-menubar').after(button);
+  function setHidden(hidden) {
+    if (hidden && sidebar.contains(document.activeElement)) button.focus();
+    workspace.classList.toggle('sidebar-hidden',hidden);
+    sidebar.hidden = hidden;
+    button.ariaExpanded = String(!hidden);
+    button.ariaLabel = hidden ? '显示侧边栏' : '隐藏侧边栏';
+    // Keep the same search input and its query accessible with Ctrl+K.
+    if (hidden) bar.append(search);
+    else sidebar.querySelector('.app-brand').after(search);
+  }
+  setHidden(localStorage.formaSidebar === 'hidden');
+  button.onclick = () => {
+    setHidden(!sidebar.hidden);
+    localStorage.formaSidebar = sidebar.hidden ? 'hidden' : 'visible';
+  };
+  document.addEventListener('keydown',event => {
+    if (event.defaultPrevented || event.isComposing || event.altKey || !event.shiftKey ||
+        !(mac ? event.metaKey : event.ctrlKey) || event.key.toLowerCase() !== 's' || $('dialog[open]')) return;
+    event.preventDefault();
+    if (!event.repeat) button.click();
+  });
+}
+
 function integrateTitlebar() {
   const bar = $('.desktop-titlebar');
   // Remove redundant groups from keyboard navigation as well as the title bar.
@@ -53,6 +93,7 @@ export function mount(actions) {
     <button class="nav-item" data-action="settings">${api.svg('settings')}设置</button>`);
   $('.app-brand').insertAdjacentHTML('beforeend',`<button class="forma-global" data-action="search" title="搜索任务与笔记" aria-label="搜索任务与笔记">${api.svg('search')}</button>`);
   if (window.toz.platform !== 'darwin') integrateTitlebar();
+  mountSidebarToggle();
   $('.toolbar-add').before(...['search','moon'].map((icon,i)=>{
     const button=document.createElement('button');
     button.className='forma-tool';
@@ -393,6 +434,7 @@ function settings(){
     <h3>键盘与鼠标</h3><div class="setting-card">
     <label class="setting-row"><b>打开任务</b><select id="forma-open"><option value="single">单击</option><option value="double">双击</option></select></label>
     <div class="setting-row">搜索任务与笔记<kbd>${mod} + K</kbd></div>
+    <div class="setting-row">显示/隐藏侧边栏<kbd>${mod} + Shift + S</kbd></div>
     <div class="setting-row">添加待办<kbd>N</kbd></div>
     <div class="setting-row">设置<kbd>${mod} + ,</kbd></div>
     ${window.toz.platform==='darwin'?'':'<div class="setting-row">ToZ 菜单<kbd>F10</kbd></div>'}

@@ -30,6 +30,9 @@ html.desktop .forma-hint {
   position:fixed;z-index:1100;pointer-events:none;max-width:calc(100vw - 16px);
   padding:7px 13px;border-radius:13px;font-size:12px;line-height:1.5
 }
+html.desktop .forma-hint kbd {
+  margin-left:9px;padding:2px 7px;border-radius:9px;background:var(--tint);color:var(--ink);font:inherit
+}
 html.desktop :is(.context-menu,.account-menu) {
   min-width:min(228px,calc(100vw - 16px));
   padding:7px;

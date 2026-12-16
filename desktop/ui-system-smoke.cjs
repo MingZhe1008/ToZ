@@ -9,6 +9,19 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
   mainWindow.webContents.on('console-message',d=>{if(d.level==='error')errors.push(d.message);});
   check(await js(mainWindow,`[...document.querySelectorAll('.desktop-titlebar [data-menu]')].map(b=>b.dataset.menu).join(',')==='toz'&&document.querySelectorAll('[data-action=toggle-widget]:not([hidden])').length===1`),'工作台仅保留 ToZ 菜单和一个浮窗开关');
   await shot(mainWindow,'workspace.png');
+  const sidebar=await js(mainWindow,`(()=>{
+    const toggle=document.querySelector('.sidebar-toggle');
+    const panel=document.getElementById(toggle.getAttribute('aria-controls'));
+    const list=document.querySelector('.forma-list');
+    const width=list.offsetWidth;
+    toggle.click();
+    const collapsed=panel.hidden&&toggle.ariaExpanded==='false'&&list.offsetWidth>width;
+    document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}));
+    const search=document.activeElement.id==='global-search';
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'S',ctrlKey:true,shiftKey:true,bubbles:true}));
+    return {collapsed,search,restored:!panel.hidden&&toggle.ariaExpanded==='true'&&list.offsetWidth===width};
+  })()`);
+  check(sidebar.collapsed&&sidebar.search&&sidebar.restored,'隐藏侧栏扩展列表，Ctrl+K 可搜索，Ctrl+Shift+S 还原');
   await js(mainWindow,`document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'F10',bubbles:true}))`);
   check(await js(mainWindow,`document.activeElement.dataset.menu==='toz'`),'F10 聚焦 ToZ');
   await js(mainWindow,`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`);

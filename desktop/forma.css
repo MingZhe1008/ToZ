@@ -3,7 +3,7 @@
 html.desktop-main .desktop-titlebar {background:var(--tint)}
 .desktop-main .client-stage {padding:clamp(12px,3vh,40px) 2.2vw;display:flex;justify-content:center}
 html.desktop-main .app-window {
-  --side:clamp(212px,18vw,280px);--inset:clamp(18px,2.5vw,44px);
+  --side-width:clamp(212px,18vw,280px);--side:var(--side-width);--inset:clamp(18px,2.5vw,44px);
   background:linear-gradient(to right,transparent var(--side),var(--panel) var(--side)),var(--shell);
   border:1.5px solid var(--edge);border-radius:30px;overflow:hidden;max-width:1600px;
   font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;
@@ -68,7 +68,7 @@ html.desktop-settings #settings-dialog .settings-layout,html.desktop-settings #s
 #settings-account {margin-top:30px}
 @media(max-width:1150px) {
   .desktop-main .client-stage {padding:10px}
-  html.desktop-main .app-window {--side:178px;--inset:15px;--gap:15px}
+  html.desktop-main .app-window {--side-width:178px;--inset:15px;--gap:15px}
   html.desktop-main .app-window .sidebar {padding:22px 8px}
   .app-window:not(.is-board) .forma-list,html.desktop-main .app-window:not(.calendar-open) #task-detail {padding:15px}
   .lane {padding:9px}
@@ -318,9 +318,34 @@ html.integrated-titlebar .desktop-titlebar .application-menubar [data-menu=toz] 
   font:750 25px/1.3 "Segoe UI",sans-serif;letter-spacing:-1px;color:var(--ink)
 }
 html.integrated-titlebar [data-menu=toz] svg {width:29px;height:29px;fill:currentColor;stroke:none}
+html.desktop-main .app-window.sidebar-hidden {--side:0px}
+html.desktop-main .sidebar-hidden .desktop-titlebar::before {display:none}
+html.desktop-main .desktop-titlebar>button.sidebar-toggle,
 html.integrated-titlebar .desktop-titlebar>button.forma-global[data-action] {
-  position:absolute;left:calc(var(--side) - 52px);padding:6px;height:30px
+  padding:6px;width:32px;height:32px;border-radius:12px;justify-content:center;
+  color:var(--muted);-webkit-app-region:no-drag
 }
+html.desktop-main .desktop-titlebar .sidebar-toggle svg {width:20px;height:20px}
+html.desktop-main .desktop-titlebar .sidebar-toggle:hover {color:var(--ink);background:var(--tint)}
+html.desktop-main .desktop-titlebar .sidebar-toggle:active {background:var(--lift)}
+html.integrated-titlebar .desktop-titlebar .sidebar-toggle {position:absolute;left:calc(var(--side-width) - 78px)}
+html.integrated-titlebar .desktop-titlebar .forma-global {position:absolute;left:calc(var(--side-width) - 44px)}
+@media (max-width:1150px) {
+  html.integrated-titlebar .desktop-titlebar .application-menubar [data-menu=toz] {
+    margin-left:8px;padding-inline:8px;gap:6px;font-size:22px
+  }
+  html.integrated-titlebar [data-menu=toz] svg {width:25px;height:25px}
+}
+html.mac.desktop-main .desktop-titlebar .sidebar-toggle {margin-right:auto}
+html.desktop-main .desktop-titlebar .search-launch {
+  -webkit-app-region:no-drag;width:240px;min-height:30px;margin:0;padding:5px 12px;
+  background:var(--tint);border-radius:18px;letter-spacing:normal
+}
+html.integrated-titlebar .desktop-titlebar .search-launch {position:absolute;left:var(--side-width)}
+html.integrated-titlebar .desktop-titlebar .search-launch:not(:focus-within):has(input:placeholder-shown) {
+  clip-path:inset(50%);width:1px;height:1px;min-height:0;padding:0;pointer-events:none
+}
+html.desktop-main .desktop-titlebar .search-launch:focus-within {outline:1px solid var(--sheet-focus)}
 html.integrated-titlebar .desktop-titlebar .forma-global svg {width:18px;height:18px}
 html.integrated-titlebar .desktop-titlebar button:is(:hover,[aria-expanded=true]) {color:var(--ink);background:var(--tint)}
 html.integrated-titlebar .app-window .day-heading {padding-top:9px}

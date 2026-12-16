@@ -22,6 +22,12 @@ function leave() {
 function show(x,y) {
   if (!source?.isConnected || !source.matches(':hover')) return;
   hint.textContent = text;
+  const shortcut = source.getAttribute('aria-keyshortcuts');
+  if (shortcut) {
+    const keys = document.createElement('kbd');
+    keys.textContent = shortcut.replace('Control','Ctrl').replace('Meta','⌘');
+    hint.append(keys);
+  }
   hint.showPopover();
   const {offsetWidth:w,offsetHeight:h} = hint;
   hint.style.left = Math.max(6,Math.min(x,innerWidth-w-6))+'px';
