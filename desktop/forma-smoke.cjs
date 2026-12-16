@@ -42,6 +42,18 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
     await click('.legend-toggle');
     assert.ok(await js('document.querySelector(".calendar-legend").offsetWidth>0'));
     await shot('calendar-dark');
+    const position=await js(`(()=>{
+      const scroll=document.querySelector('.calendar-scroll');
+      scroll.scrollTop=scroll.scrollHeight;
+      const top=scroll.scrollTop;
+      const rows=[...scroll.querySelectorAll('.agenda-list .calendar-task-title')];
+      return [top,...rows.slice(-2).map(row=>{
+        row.click();
+        return document.querySelector('#task-detail').dataset.task===row.dataset.task
+          ? document.querySelector('.calendar-scroll').scrollTop : -1;
+      })];
+    })()`);
+    assert.ok(position.length===3 && position[0]>0 && position.every(y=>Math.abs(y-position[0])<1),JSON.stringify(position));
     await click('.legend-toggle');
     await click('[data-view=gantt]');
     assert.ok(await js('document.querySelector(".gantt-dates [data-day]").title.includes("星期") && document.querySelector(".gantt-task-name").title.includes("·")'));
