@@ -146,9 +146,14 @@ html.desktop-main #gantt-view .gantt-footer {grid-area:5/2/6/-1}
 #gantt-view .gantt-scroll.scrolled .gantt-head {
   background:color-mix(in srgb,var(--paper) 78%,var(--glass));backdrop-filter:blur(22px)
 }
-#gantt-view .gantt-task-name {padding:2px 4px 2px 0;min-height:40px;justify-content:center}
+/* Extend the highlight into the gutter without moving the text or timeline. */
+#gantt-view .gantt-task-name {
+  margin:-4px 0 -4px -8px;padding:6px 4px 6px 8px;min-height:48px;
+  justify-content:center;border-radius:12px
+}
+#gantt-view .gantt-repeat-icon + .gantt-task-name {margin-left:0}
 #gantt-view .gantt-task-name b {font-size:13px;line-height:1.55;font-weight:600;white-space:normal;overflow-wrap:anywhere}
-#gantt-view .gantt-selected .gantt-task-name,#gantt-view .gantt-task-name:hover {background:var(--tint);border-radius:12px}
+#gantt-view .gantt-selected .gantt-task-name,#gantt-view .gantt-task-name:hover {background:var(--tint)}
 #gantt-view .gantt-task-label>:is(.check-button,.task-pin,.gantt-schedule) {display:none}
 #gantt-view .gantt-track:before {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,var(--muted) 1px,transparent 1.3px) 0 50% / calc(100% / var(--gantt-days)) 100%}
 #gantt-view .gantt-track .gantt-bar {
