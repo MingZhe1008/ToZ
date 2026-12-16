@@ -138,7 +138,7 @@ html.widget-popup .context-menu>button {
   font-family:inherit;color:var(--ink);border:0;background:transparent;height:36px
 }
 html.widget-popup .context-menu>button:disabled {opacity:.5;cursor:default;background:none}
-html.widget-popup .context-menu>button[aria-checked=true]::after {content:"✓"}
+
 html.widget-popup .context-menu-separator {height:1px;background:var(--line)}
 
 @supports (appearance:base-select) {
@@ -157,4 +157,36 @@ html.widget-popup .context-menu-separator {height:1px;background:var(--line)}
   }
   html.desktop select:not([multiple],[size]) option:is(:hover,:focus-visible,:checked) {background:var(--tint)}
   html.desktop select:not([multiple],[size]) option:disabled {opacity:.5}
+}
+
+/* Keep control glyphs independent of the selected font's baseline. */
+html.desktop :is(.calendar-navigation,.gantt-period) button.icon-button,
+html.desktop :is(.project-add-button,#nickname-form .dialog-top button,[data-choice-cancel][aria-label]),
+html.desktop :is(.context-submenu-arrow,.context-current,.gantt-chevron) {
+  display:inline-flex;align-items:center;justify-content:center;
+  padding:0;gap:0;font-size:0!important;line-height:0
+}
+html.desktop :is(.calendar-navigation,.gantt-period) .icon-button::before,
+html.desktop :is(.context-submenu-arrow,.gantt-chevron)::before,
+html.desktop #font-choice::after {
+  content:"";width:14px;height:14px;flex:none;background:currentColor;
+  clip-path:polygon(30% 19%,39% 10%,79% 50%,39% 90%,30% 81%,61% 50%)
+}
+html.desktop :is([data-action=calendar-prev],[data-gantt=prev])::before {rotate:180deg}
+html.desktop [aria-expanded=true]>.gantt-chevron::before {rotate:90deg}
+html.desktop :is(.project-add-button,.agenda-caption button,#nickname-form .dialog-top button,[data-choice-cancel][aria-label])::before {
+  content:"";width:16px;height:16px;flex:none;background:currentColor;
+  clip-path:polygon(45% 10%,55% 10%,55% 45%,90% 45%,90% 55%,55% 55%,55% 90%,45% 90%,45% 55%,10% 55%,10% 45%,45% 45%)
+}
+html.desktop :is(#nickname-form .dialog-top button,[data-choice-cancel][aria-label])::before {rotate:45deg}
+html.desktop .context-current::before,
+html.desktop #font-list [aria-selected=true]::before,
+html.widget-popup .context-menu>button[aria-checked=true]::after,
+html.desktop .forma-themes:not(:has(#forma-system[aria-pressed=true])) .appearance-switch [aria-pressed=true]::after,
+html.desktop .forma-themes #forma-system[aria-pressed=true]::after {
+  content:"";width:16px;height:16px;flex:none;background:currentColor;
+  clip-path:polygon(6% 50%,14% 42%,39% 67%,86% 20%,94% 28%,39% 83%)
+}
+html.desktop :is(.context-icon,.settings-tabs button>span[data-icon],.nav-item>span[data-icon],.widget-add>span[data-icon],.toolbar-add>span[data-icon]) {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0
 }

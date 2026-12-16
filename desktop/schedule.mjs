@@ -161,7 +161,7 @@ export function renderAgenda(weeks,month,today,taskMarkup,select){
   const done=[...unique.values()].filter(task=>task.done).length;
   agenda.innerHTML=`<h2 class="schedule-caption">月视图<small>${unique.size-done} 项待办　·　${done} 项已完成</small></h2>
     <div class="agenda-grid">${[...'一二三四五六日'].map(d=>'<span>'+d+'</span>').join('')}${cells}</div>
-    <div class="agenda-caption"><span></span><button data-action="new" aria-label="所选日期添加待办">＋ 添加待办</button></div>
+    <div class="agenda-caption"><span></span><button data-action="new" aria-label="所选日期添加待办">添加待办</button></div>
     <div class="agenda-list"></div>`;
   function showDay(){
     const tasks=entries.get(day)||[];

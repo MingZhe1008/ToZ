@@ -175,7 +175,7 @@ html.desktop-settings .forma-themes button,html.desktop-settings .forma-themes #
 .forma-themes [data-action=theme-dark]:before {filter:invert(1)}
 .forma-themes #forma-system:before {background:linear-gradient(112deg,white 48%,#24242b 49%)}
 .forma-themes:not(:has(#forma-system[aria-pressed=true])) .appearance-switch [aria-pressed=true],.forma-themes #forma-system[aria-pressed=true] {outline:1.5px solid var(--ink)}
-.forma-themes:not(:has(#forma-system[aria-pressed=true])) .appearance-switch [aria-pressed=true]:after,.forma-themes #forma-system[aria-pressed=true]:after {content:"　✓"}
+.forma-themes:not(:has(#forma-system[aria-pressed=true])) .appearance-switch [aria-pressed=true]:after,.forma-themes #forma-system[aria-pressed=true]:after {content:"";display:inline-block;vertical-align:middle;margin-left:6px}
 html.desktop-main .app-window.calendar-open {grid-template-columns:var(--side) minmax(0,1fr)}
 html.desktop-main .app-window :is(.calendar-column,.gantt-column) {background:transparent}
 html.desktop-main .app-window .calendar-board {border:1px solid var(--rim);border-radius:20px;background:var(--glass)}
@@ -278,7 +278,10 @@ html.desktop-main #task-detail:has(.forma-edit) .detail-title {font-size:22px;li
 .forma-meta small {color:var(--muted);font-size:13px}
 .forma-meta b {font-weight:400}
 .forma-meta b svg {display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:middle}
-.forma-meta .book-dot {display:inline-block;margin:0 7px 1px 0}
+.forma-meta span:has(>.book-dot) {display:inline-flex;align-items:center;gap:7px;min-width:0}
+.forma-meta .book-dot {margin:0}
+.lane h3 button {display:grid;place-items:center;width:26px;height:26px;padding:0}
+.lane h3 button svg {display:block;width:16px;height:16px}
 .forma-meta>div,.forma-meta b {display:flex;align-items:center;min-width:0;flex-wrap:wrap}
 .forma-meta>div {justify-content:space-between;gap:4px}
 html.desktop-main .forma-meta .button {background:var(--lift);color:var(--ink);font-size:12px;padding:2px 8px;min-height:0;border:none;border-radius:18px;white-space:nowrap}

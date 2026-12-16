@@ -49,6 +49,7 @@ html.desktop-main .calendar-detail-open #task-detail {
   border:0;background:var(--tint);border-radius:24px;color:var(--ink);width:34px;height:34px
 }
 html.desktop-main .calendar-open .calendar-back-today {width:auto;min-width:58px;white-space:nowrap;padding:0 15px;font-size:13px;border-radius:24px}
+.calendar-open .calendar-navigation .forma-tool {width:34px;height:34px;padding:0;border-radius:50%}
 .calendar-open :is(.calendar-navigation,.gantt-period) button:hover {background:var(--lift)}
 html.desktop-main .calendar-open :is(.calendar-search,.gantt-search,.gantt-toolbar select) {
   border:0;border-radius:24px;background:var(--tint);padding:9px 14px;color:var(--ink);font-size:13px
@@ -77,11 +78,11 @@ html.desktop-main .calendar-open :is(.calendar-search,.gantt-search,.gantt-toolb
 .agenda-day:hover,.agenda-day[aria-pressed=true] {background:var(--lift);box-shadow:0 2px 7px #3023330b}
 .agenda-day[aria-pressed=true] {outline:1px solid var(--muted);outline-offset:-1px;font-weight:700}
 .agenda-caption {display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted);margin:16px 0 6px}
-.agenda-caption button {padding:6px 12px;border-radius:24px;background:var(--tint);color:var(--ink)}
+.agenda-caption button {display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:24px;background:var(--tint);color:var(--ink)}
 .agenda-list>p {text-align:center;color:var(--muted);font-size:13px}
 html.desktop-main .agenda-list .calendar-task {gap:12px;padding:14px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink)}
-html.desktop-main .agenda-list .calendar-task-title {font-size:15px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
-.agenda-list .calendar-task-title:before {content:"";display:inline-block;width:8px;height:8px;margin:0 8px 2px 0;border-radius:50%;background:var(--project-color)}
+html.desktop-main .agenda-list .calendar-task-title {display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.agenda-list .calendar-task-title:before {content:"";flex:none;width:8px;height:8px;margin:0;border-radius:50%;background:var(--project-color)}
 .agenda-list .calendar-check {width:19px;height:19px;border-radius:50%;border-color:#938e97}
 .agenda-list .calendar-range-mark {color:var(--muted);font-size:12px}
 .agenda-list .calendar-task:hover {background:var(--tint);border-radius:12px}
@@ -117,7 +118,7 @@ html.desktop-main #gantt-view {--gantt-label:clamp(76px,17cqi,135px);--gantt-wee
 #gantt-view .gantt-period {grid-area:2/2/3/-1;justify-content:flex-start;gap:12px;padding:0 0 10px;min-width:0}
 #gantt-view .gantt-period strong {color:var(--muted);font-size:13px;font-weight:400}
 #gantt-view .gantt-period button {height:28px;min-height:0;padding-block:0;font-size:13px}
-#gantt-view .gantt-period .icon-button {font-size:20px;width:28px}
+#gantt-view .gantt-period .icon-button {width:28px}
 #gantt-view .gantt-scale {margin-left:auto;padding:2px}
 #gantt-view .gantt-toolbar {grid-area:3/2/4/-1;padding:4px 0 14px}
 .timeline-group {color:var(--ink);font-size:13px;border-radius:20px;background:var(--tint);padding:9px 14px}

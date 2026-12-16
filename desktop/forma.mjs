@@ -468,7 +468,7 @@ export function renderBoard(view,tasks,raw) {
     row.querySelector('.row-more').before(time);
   }
   if(!active)return;
-  list.innerHTML=stages.map((label,i)=>`<section class="lane" data-stage="${i}"><h3>${label} <small>${tasks.filter(t=>stage(t)===i).length}</small><button data-action="new" aria-label="添加到${label}" title="添加到${label}">＋</button></h3></section>`).join('');
+  list.innerHTML=stages.map((label,i)=>`<section class="lane" data-stage="${i}"><h3>${label} <small>${tasks.filter(t=>stage(t)===i).length}</small><button data-action="new" aria-label="添加到${label}" title="添加到${label}">${api.svg('plus')}</button></h3></section>`).join('');
   for(const task of tasks){
     const row=rows.get(task.id);
     if(!row)continue;

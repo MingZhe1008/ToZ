@@ -35,7 +35,7 @@ html.desktop-settings #settings-dialog .font-settings :is(#font-choice,#text-siz
   color:var(--ink);background:var(--tint);border:1px solid var(--line);border-radius:22px
 }
 #font-choice span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#font-choice::after {content:"";width:6px;height:6px;flex:none;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px)}
+#font-choice::after {content:"";flex:none;rotate:90deg}
 html.desktop-settings #settings-dialog .font-settings :is(#font-choice,#text-size):hover {background:var(--lift)}
 html.desktop-settings #font-picker:popover-open {
   position:fixed;inset:auto;margin:0;display:flex;flex-direction:column;width:min(304px,calc(100vw - 16px));
@@ -59,7 +59,7 @@ html.desktop-settings #settings-dialog #font-picker .font-filter input {
   overflow-wrap:anywhere
 }
 #font-list [role=option]::before {content:"";width:16px;flex:none}
-#font-list [aria-selected=true]::before {content:"✓"}
+
 #font-list :is(.highlight,[role=option]:hover) {background:var(--tint)}
 #font-list:has([role=option]:hover) .highlight:not(:hover) {background:transparent}
 .font-status:not(:empty) {padding:10px 12px;color:var(--muted);font-size:13px}
