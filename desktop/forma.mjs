@@ -68,6 +68,72 @@ function integrateTitlebar() {
   document.documentElement.classList.add('integrated-titlebar');
 }
 
+function mountListSplitter(panel) {
+  const workspace = $('.app-window'), detail = $('#task-detail');
+  const handle = document.createElement('div');
+  handle.className = 'list-splitter';
+  handle.tabIndex = 0;
+  handle.role = 'separator';
+  handle.ariaOrientation = 'vertical';
+  handle.ariaLabel = '调整清单与任务详情宽度';
+  handle.setAttribute('aria-controls','task-list task-detail');
+  panel.after(handle);
+
+  function restore() {
+    const ratio = Number(localStorage.formaListRatio);
+    if (ratio > 0 && ratio < 1) workspace.style.setProperty('--list-ratio',ratio);
+    else workspace.style.removeProperty('--list-ratio');
+  }
+  restore();
+  function widths() {
+    const left = panel.getBoundingClientRect().width;
+    return {left,total:left + detail.getBoundingClientRect().width};
+  }
+  new ResizeObserver(()=>{
+    if (!handle.offsetWidth) return;
+    const {left,total} = widths();
+    handle.ariaValueNow = String(Math.round(left / total * 100));
+    handle.ariaValueMin = String(Math.round(Math.min(320,total-305) / total * 100));
+    handle.ariaValueMax = String(Math.round((total-305) / total * 100));
+  }).observe(panel);
+
+  function resize(left,total) {
+    const ratio = Math.min(total-305,Math.max(320,left)) / total;
+    workspace.style.setProperty('--list-ratio',ratio);
+    return ratio;
+  }
+  let drag;
+  handle.onpointerdown = event=>{
+    if (event.button !== 0 || drag) return;
+    handle.setPointerCapture(event.pointerId);
+    handle.classList.add('dragging');
+    drag = {...widths(),x:event.clientX,id:event.pointerId};
+  };
+  handle.onpointermove = event=>{
+    if (event.pointerId !== drag?.id) return;
+    drag.ratio = resize(drag.left + event.clientX - drag.x,drag.total);
+  };
+  function finish(event) {
+    if (event.pointerId !== drag?.id) return;
+    if (event.type==='pointerup' && drag.ratio) localStorage.formaListRatio = drag.ratio;
+    drag = null;
+    handle.classList.remove('dragging');
+    restore();
+  }
+  handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish;
+  handle.ondblclick = ()=>{
+    localStorage.removeItem('formaListRatio');
+    restore();
+  };
+  handle.onkeydown = event=>{
+    if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const {left,total} = widths();
+    localStorage.formaListRatio = resize(left + (event.key==='ArrowLeft' ? -16 : 16),total);
+  };
+}
+
 export function mount(actions) {
   api = actions;
   const link = document.createElement('link');
@@ -125,6 +191,7 @@ export function mount(actions) {
   const panel=document.createElement('section');
   panel.className='forma-list';
   list.before(panel);
+  mountListSplitter(panel);
   panel.append($('.list-controls'),list,$('.list-footer'));
   list.addEventListener('click',e=>{
     if(e.target.closest('.lane [data-action=new]')){

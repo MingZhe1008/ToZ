@@ -9,6 +9,14 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
   mainWindow.webContents.on('console-message',d=>{if(d.level==='error')errors.push(d.message);});
   check(await js(mainWindow,`[...document.querySelectorAll('.desktop-titlebar [data-menu]')].map(b=>b.dataset.menu).join(',')==='toz'&&document.querySelectorAll('[data-action=toggle-widget]:not([hidden])').length===1`),'工作台仅保留 ToZ 菜单和一个浮窗开关');
   await shot(mainWindow,'workspace.png');
+  check(await js(mainWindow,`(()=>{
+    const handle=document.querySelector('.list-splitter'),list=document.querySelector('.forma-list');
+    const start=list.offsetWidth;
+    handle.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft'}));
+    const changed=list.offsetWidth<start && !!localStorage.formaListRatio;
+    handle.dispatchEvent(new MouseEvent('dblclick'));
+    return changed && list.offsetWidth===start && !localStorage.formaListRatio;
+  })()`),'调整清单与详情宽度后可双击还原');
   const sidebar=await js(mainWindow,`(async()=>{
     const toggle=document.querySelector('.sidebar-toggle');
     const panel=document.getElementById(toggle.getAttribute('aria-controls'));
