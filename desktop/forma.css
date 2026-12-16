@@ -319,9 +319,16 @@ html.desktop-main .app-window .task-column .task-row .task-meta .tag {font-size:
 html.desktop-main .app-window .task-column .task-row .task-meta .tag[data-project] {margin-right:0}
 html.desktop-main #detail-content:has(.forma-note) .detail-actions svg {width:16px;height:16px}
 
-.forma-meta .forma-dates {text-align:left;color:var(--muted);font-size:13px;padding:0}
-.forma-dates:after {content:"⌄";margin-left:5px}
-.forma-dates[aria-expanded=true]:after {content:"⌃"}
+.forma-meta .forma-dates {
+  display:inline-flex;align-items:center;justify-self:start;gap:4px;
+  color:var(--muted);font-size:13px;line-height:1.55;padding:0;white-space:nowrap
+}
+.forma-meta .forma-dates svg {
+  flex:none;width:16px;height:16px;border-radius:50%;stroke:currentColor;fill:none;
+  transition:transform .16s,background-color .16s
+}
+.forma-dates:is(:hover,:focus-visible) svg {background:var(--lift)}
+.forma-dates[aria-expanded=true] svg {transform:rotate(180deg)}
 .forma-meta .date-fields:not([hidden]) {grid-column:1/-1;display:block;padding:0;margin:0}
 .forma-meta .date-fields[hidden] {display:none}
 .forma-meta .field-row {min-height:30px;margin:0;font-size:13px}

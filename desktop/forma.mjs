@@ -370,7 +370,7 @@ export function renderDetail(task,short){
   toggle.className='forma-dates';
   toggle.ariaLabel='查看计划开始、最初计划和当前计划';
   toggle.title=toggle.ariaLabel;
-  toggle.textContent='计划时间';
+  toggle.innerHTML='计划时间<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6.25 8 9.75 11.5 6.25" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const updateDates=()=>{
     dates.hidden=expandedDates!==task.id;
     toggle.ariaExpanded=String(!dates.hidden);
