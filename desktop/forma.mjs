@@ -31,6 +31,7 @@ function mountSidebarToggle() {
   function setHidden(hidden) {
     if (hidden && sidebar.contains(document.activeElement)) button.focus();
     workspace.classList.toggle('sidebar-hidden',hidden);
+    sidebar.inert = hidden;
     sidebar.hidden = hidden;
     button.ariaExpanded = String(!hidden);
     button.ariaLabel = hidden ? '显示侧边栏' : '隐藏侧边栏';

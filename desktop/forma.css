@@ -1,9 +1,16 @@
 @import "./forma-base.css";
 
+/* One progress value drives the glass boundary, sidebar and workspace grid. */
+@property --sidebar-progress {
+  syntax:"<number>";
+  inherits:true;
+  initial-value:1;
+}
 html.desktop-main .desktop-titlebar {background:var(--tint)}
 .desktop-main .client-stage {padding:clamp(12px,3vh,40px) 2.2vw;display:flex;justify-content:center}
 html.desktop-main .app-window {
-  --side-width:clamp(212px,18vw,280px);--side:var(--side-width);--inset:clamp(18px,2.5vw,44px);
+  --side-width:clamp(212px,18vw,280px);--side:calc(var(--side-width) * var(--sidebar-progress));--inset:clamp(18px,2.5vw,44px);
+  --sidebar-duration:220ms;
   background:linear-gradient(to right,transparent var(--side),var(--panel) var(--side)),var(--shell);
   border:1.5px solid var(--edge);border-radius:30px;overflow:hidden;max-width:1600px;
   font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;
@@ -308,7 +315,8 @@ html.integrated-titlebar .app-window .desktop-titlebar {
   gap:8px;align-items:center
 }
 html.integrated-titlebar .desktop-titlebar::before {
-  content:"";position:absolute;inset:0 auto 0 calc(var(--side) - 1px);border-left:1px solid var(--line)
+  content:"";position:absolute;inset:0 auto 0 calc(var(--side-width) - 1px);border-left:1px solid var(--line);
+  opacity:var(--sidebar-progress)
 }
 html.integrated-titlebar .sidebar .app-brand {display:none}
 html.integrated-titlebar .app-window .sidebar {padding-top:0}
@@ -318,8 +326,22 @@ html.integrated-titlebar .desktop-titlebar .application-menubar [data-menu=toz] 
   font:750 25px/1.3 "Segoe UI",sans-serif;letter-spacing:-1px;color:var(--ink)
 }
 html.integrated-titlebar [data-menu=toz] svg {width:29px;height:29px;fill:currentColor;stroke:none}
-html.desktop-main .app-window.sidebar-hidden {--side:0px}
-html.desktop-main .sidebar-hidden .desktop-titlebar::before {display:none}
+html.desktop-main .app-window.sidebar-hidden {--sidebar-progress:0}
+html.desktop-main .app-window .sidebar {
+  width:var(--side-width);
+  translate:calc(var(--side) - var(--side-width)) 0;
+  opacity:var(--sidebar-progress)
+}
+/* Override the shared page's transition reset only for the desktop sidebar. */
+html.desktop-main:not(.still) .app-window {
+  transition:--sidebar-progress var(--sidebar-duration) cubic-bezier(.25,.7,.3,1)!important
+}
+html.desktop-main:not(.still) .app-window .sidebar {
+  transition:display var(--sidebar-duration) allow-discrete!important
+}
+@media (prefers-reduced-motion:reduce) {
+  html.desktop-main .app-window {--sidebar-duration:170ms}
+}
 html.desktop-main .desktop-titlebar>button.sidebar-toggle,
 html.integrated-titlebar .desktop-titlebar>button.forma-global[data-action] {
   padding:6px;width:32px;height:32px;border-radius:12px;justify-content:center;
