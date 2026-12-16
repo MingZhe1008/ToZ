@@ -118,7 +118,7 @@ html.desktop.still * {transition:none!important;animation:none!important;scroll-
 .forma-count {font-size:13px;color:var(--muted)}
 .is-board .forma-count {display:none}
 html.desktop-main .task-column .group-label.plain-todo {display:none}
-html.desktop-main .task-column .task-row:not(.selected) {border-radius:0}
+html.desktop-main .task-column .task-row:not(.selected,:hover,:focus-within) {border-radius:0}
 html.desktop-main .sidebar .nav-group:not(.projects)>.eyebrow {display:block;font-size:12px}
 html.desktop-main .sidebar .nav-group {gap:2px;margin:12px 0 0}
 html.desktop-main .sidebar .search-launch {margin-bottom:0}
@@ -205,12 +205,21 @@ html.desktop-main .app-window .task-column .day-heading {justify-content:flex-en
 html.desktop-main .forma-list .list-footer {display:none}
 html.desktop-main .forma-list #task-list {min-height:0;flex:1 1 auto;overflow:auto}
 html.desktop-main .app-window:not(.is-board) #task-list {padding:0 8px;margin:0 -8px}
-html.desktop-main .app-window:not(.is-board) .task-row.selected {padding-inline:15px;margin:0 -8px}
+html.desktop-main .app-window:not(.is-board) .task-row:is(.selected,:hover,:focus-within) {
+  padding-inline:15px;margin:0 -8px;border-radius:14px;border-bottom-color:transparent
+}
+html.desktop-main .app-window:not(.is-board) .task-row:not(.selected):is(:hover,:focus-within) {
+  background:var(--tint);box-shadow:none
+}
+html.desktop-main .app-window:not(.is-board) .task-row {transition:background-color .16s}
 html.desktop-main .task-column .task-row .task-meta {font-size:12px;line-height:1.55;margin-top:4px;color:var(--muted);font-weight:400}
 html.desktop-main .task-row .tag[data-project] {font-size:inherit;color:inherit}
 html.desktop-main .task-column .task-row .check-button,html.desktop-main .subtask .check-button {width:20px;height:20px;flex:0 0 20px;border-radius:50%;border:1.6px solid #938e97}
 html.desktop-main .task-column .task-row .check-button.done,html.desktop-main .subtask .check-button.done {background:#87828c;color:white;border-color:transparent}
-html.desktop-main .task-column .task-row .row-more {position:absolute;right:4px;opacity:0;background:var(--lift);border-radius:50%}
+html.desktop-main .task-column .task-row .row-more {
+  flex:0 0 26px;margin-left:-6px;opacity:0;background:var(--tint);border-radius:50%;transition:opacity .16s
+}
+html.desktop-main .task-column .task-row .row-more:hover {background:var(--lift)}
 html.desktop-main .task-column .task-row:is(:hover,:focus-within) .row-more {opacity:1}
 html.desktop-main .task-column .task-row {position:relative}
 html.desktop-main .task-column .task-row time,.ticket-footer time {font:13px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}

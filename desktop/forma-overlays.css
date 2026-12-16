@@ -15,7 +15,7 @@ html.desktop.reduce-transparency {
   --sheet:var(--paper);
   --sheet-blur:none;
 }
-html.desktop :is(.context-menu,.account-menu,.toast,dialog:where(:not(#settings-dialog))) {
+html.desktop :is(.context-menu,.account-menu,.toast,.forma-hint,dialog:where(:not(#settings-dialog))) {
   background:var(--sheet);
   backdrop-filter:var(--sheet-blur);
   border:1px solid var(--rim);
@@ -24,6 +24,10 @@ html.desktop :is(.context-menu,.account-menu,.toast,dialog:where(:not(#settings-
   color:var(--ink);
   scrollbar-color:var(--tint) transparent;
   scrollbar-width:thin;
+}
+html.desktop-main .forma-hint {
+  position:fixed;z-index:1100;pointer-events:none;max-width:calc(100vw - 16px);
+  padding:7px 13px;border-radius:13px;font-size:12px;line-height:1.5
 }
 html.desktop :is(.context-menu,.account-menu) {
   min-width:min(228px,calc(100vw - 16px));

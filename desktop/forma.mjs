@@ -21,6 +21,39 @@ function integrateTitlebar() {
   document.documentElement.classList.add('integrated-titlebar');
 }
 
+let hideRowHint;
+function mountRowHints() {
+  const hint = document.createElement('div');
+  hint.className = 'forma-hint';
+  hint.hidden = true;
+  hint.setAttribute('aria-hidden','true');
+  document.body.append(hint);
+  let timer;
+  const hide = () => {
+    clearTimeout(timer);
+    hint.hidden = true;
+  };
+  document.addEventListener('pointermove', event => {
+    hide();
+    if (event.buttons || event.pointerType !== 'mouse') return;
+    const source = event.target.closest('[data-forma-hint]');
+    if (!source || (source.matches('.task-row') && event.target.closest('button:not(.task-title),input,select'))) return;
+    timer = setTimeout(() => {
+      if (!source.isConnected || !source.matches(':hover')) return;
+      hint.textContent = source.dataset.formaHint;
+      hint.hidden = false;
+      const {offsetWidth:w,offsetHeight:h} = hint;
+      hint.style.left = Math.max(8,Math.min(event.clientX,innerWidth-w-8))+'px';
+      hint.style.top = (event.clientY+h+28 < innerHeight ? event.clientY+20 : event.clientY-h-12)+'px';
+    },650);
+  });
+  for (const type of ['pointerout','pointerdown','keydown','scroll','blur']) {
+    window.addEventListener(type,hide,true);
+  }
+  window.addEventListener('resize', () => { hint.hidden = true; });
+  return hide;
+}
+
 export function mount(actions) {
   api = actions;
   const link = document.createElement('link');
@@ -34,6 +67,7 @@ export function mount(actions) {
   }
   appearance();
   if (window.toz.surface === 'settings') return settings();
+  hideRowHint = mountRowHints();
   $('#new-dialog').addEventListener('close',()=>{newStage=0;});
   $('#gantt-view').addEventListener('wheel',event=>{
     if(localStorage.formaWheel!=='zoom'||!event.deltaY||event.ctrlKey)return;
@@ -262,6 +296,13 @@ export function renderBoard(view,tasks) {
     }
     row.querySelector('.row-more').before(time);
   }
+  for (const el of document.querySelectorAll('.sidebar [data-reorder-kind][title],#task-list [title]')) {
+    if (active && el.matches('.task-row')) continue;
+    el.dataset.formaHint = el.title;
+    el.setAttribute('aria-description',el.title);
+    el.removeAttribute('title');
+  }
+  hideRowHint?.();
   if(!active)return;
   list.innerHTML=stages.map((label,i)=>`<section class="lane" data-stage="${i}"><h3>${label} <small>${tasks.filter(t=>stage(t)===i).length}</small><button data-action="new" aria-label="添加到${label}" title="添加到${label}">＋</button></h3></section>`).join('');
   for(const task of tasks){
