@@ -83,18 +83,51 @@ html.desktop dialog .repeat-weekdays input:not(:checked)+span {
   background:var(--tint);border-radius:20px;color:var(--ink)
 }
 html.desktop dialog:not(#settings-dialog) :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),textarea,select,.date-trigger,.project-add-button),
-html.desktop #detail-content :is(.note-editor,.note-add) {
+html.desktop #detail-content .note-add {
   background:var(--tint);color:var(--ink);border:1px solid var(--line);border-radius:13px;
   box-shadow:none;font-size:14px
 }
 html.desktop dialog:not(#settings-dialog) :is(input:not([type=checkbox],[type=radio],[type=color],[type=range]),textarea,select):focus,
-html.desktop dialog:not(#settings-dialog) .date-trigger:is(:hover,[aria-expanded=true]),
-html.desktop #detail-content .note-editor:focus-within {
+html.desktop dialog:not(#settings-dialog) .date-trigger:is(:hover,[aria-expanded=true]) {
   border-color:var(--sheet-focus);outline:none;box-shadow:0 0 0 3px var(--tint)
 }
-html.desktop #detail-content .note-editor textarea {
-  background:transparent;border:0;outline:none;box-shadow:none;color:var(--ink)
+/* A single glass surface keeps the note and its controls together. */
+html.desktop #detail-content .note-editor {
+  padding:14px 12px 10px;border-radius:18px;color:var(--ink);
+  background:color-mix(in srgb,var(--glass) 75%,var(--lift));
+  border:1px solid var(--rim);box-shadow:0 3px 12px #29163809;
+  backdrop-filter:blur(16px);transition:border-color .16s,box-shadow .16s
 }
+html.desktop #detail-content .note-editor:focus-within {
+  border-color:color-mix(in srgb,var(--ink) 22%,var(--rim));
+  outline:none;box-shadow:0 4px 16px #2916380d
+}
+html.desktop #detail-content .note-editor textarea {
+  display:block;field-sizing:content;resize:none;min-height:3lh;max-height:30dvh;
+  padding:0 3px;margin:0;overflow:auto;scrollbar-width:thin;
+  background:transparent;border:0;outline:none;box-shadow:none;color:var(--ink);
+  font-size:calc(14px + var(--text-step,0px));line-height:1.65
+}
+html.desktop #detail-content .note-editor .between {
+  justify-content:flex-end;gap:6px;margin:10px 0 0;padding-top:9px;border-top:1px solid var(--line)
+}
+html.desktop #detail-content .note-editor small {
+  margin-right:auto;padding-left:3px;font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)
+}
+html.desktop #detail-content .note-editor :is(.button,[data-copy]) {
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:32px;padding:5px 10px;border-radius:18px;font-size:calc(13px + var(--text-step,0px));
+  line-height:1.4;white-space:nowrap;text-decoration:none
+}
+html.desktop #detail-content .note-editor :is(.secondary,[data-copy]) {
+  color:var(--muted);background:transparent;box-shadow:none;border:0
+}
+html.desktop #detail-content .note-editor :is(.secondary,[data-copy]):hover {background:var(--tint);color:var(--ink)}
+html.desktop #detail-content .note-editor .primary {padding-inline:15px}
+html.desktop #detail-content .note-editor .button.primary:not(.danger):disabled {
+  background:var(--tint);color:var(--muted);opacity:.7;box-shadow:none
+}
+html.desktop.reduce-transparency #detail-content .note-editor {background:var(--paper);backdrop-filter:none}
 html.desktop :is(.note-editor,dialog:not(#settings-dialog)) ::placeholder {color:var(--muted)}
 html.desktop :is(.note-editor,dialog:not(#settings-dialog)) .button {
   border-radius:22px;padding-inline:15px;min-height:34px;font-size:13px
