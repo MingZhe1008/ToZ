@@ -1,18 +1,6 @@
-@import "./forma-overlays.css";
+@import "./forma-base.css";
 
-html.desktop {
-  --wash:radial-gradient(ellipse 38% 70% at 0 81%,#ffb17d,transparent 94%),radial-gradient(ellipse 45% 55% at 80% 70%,#cbc6eb,transparent 94%),linear-gradient(113deg,#f2d8dd,#f5f2f3 44%,#e4dff8);
-  --shell:#ffffff47;--panel:#ffffff21;--edge:#ffffffdd;--glass:#ffffff58;--lift:#ffffffbf;--rim:#ffffff9c;--tint:#2c1e300e;
-  --ink:#1c1b1e;--muted:#67616c;--line:#30233812;--contrast:white;
-}
-html.desktop[data-theme=dark] {
-  --wash:radial-gradient(ellipse at bottom left,#854e38,transparent 55%),radial-gradient(ellipse at right,#4a426b,transparent 60%),#16151b;
-  --shell:#19151c55;--panel:#16151c44;--edge:#ffffff16;--glass:#241f2c66;--lift:#423c4ac9;--rim:#ffffff16;--tint:#ffffff12;
-  --ink:#fafafa;--muted:#c5bec8;--line:#ffffff16;--contrast:#222124;
-}
-html.desktop.reduce-transparency {--wash:var(--paper);--shell:var(--paper);--panel:transparent;--edge:var(--line);--glass:var(--paper);--lift:var(--sidebar-surface);--rim:var(--line)}
-html.desktop body,.desktop-settings #settings-dialog {background:var(--wash);color:var(--ink);font-family:"Segoe UI","Microsoft YaHei",sans-serif}
-html.desktop .desktop-titlebar {background:var(--tint)}
+html.desktop-main .desktop-titlebar {background:var(--tint)}
 .desktop-main .client-stage {padding:clamp(12px,3vh,40px) 2.2vw;display:flex;justify-content:center}
 html.desktop-main .app-window {
   --side:clamp(212px,18vw,280px);--inset:clamp(18px,2.5vw,44px);
@@ -123,9 +111,10 @@ html.desktop-main .sidebar .nav-group:not(.projects)>.eyebrow {display:block;fon
 html.desktop-main .sidebar .nav-group {gap:2px;margin:12px 0 0}
 html.desktop-main .sidebar .search-launch {margin-bottom:0}
 html.desktop-main .app-window :is(#task-detail,#task-list) {scrollbar-color:var(--tint) transparent;scrollbar-width:thin}
-html.desktop-settings #settings-dialog {background:linear-gradient(120deg,#f7ddd6,#faf8fa 44%,#e7e3fa)}
-html.desktop-settings[data-theme=dark] #settings-dialog {background:linear-gradient(120deg,#44322e,#222125,#37304a)}
-html.desktop-settings.reduce-transparency #settings-dialog {background:var(--paper)}
+html.desktop-settings body {background:linear-gradient(120deg,#f7ddd6,#faf8fa 44%,#e7e3fa)}
+html.desktop-settings[data-theme=dark] body {background:linear-gradient(120deg,#44322e,#222125,#37304a)}
+html.desktop-settings.reduce-transparency body {background:var(--paper)}
+html.desktop-settings #settings-dialog,html.desktop-settings #settings-dialog::backdrop {background:transparent;backdrop-filter:none}
 html.desktop-settings .settings-layout {grid-template-columns:clamp(170px,23vw,260px) minmax(0,1fr)}
 html.desktop-settings .settings-layout .settings-tabs {border:0;padding:22px 12px 12px 20px}
 
@@ -238,8 +227,8 @@ html.desktop-main .task-column .ticket .task-row.selected {font-weight:400}
 
 /* Summary uses the glass sheet; notebook and history retain their own content. */
 html.desktop-main #task-detail:has(.forma-edit) .detail-toolbar {min-height:29px;margin:0;gap:5px;flex-wrap:wrap}
-html.desktop-main .detail-toolbar .detail-tabs {gap:12px;border:none}
-html.desktop-main .detail-toolbar .detail-tabs button {min-height:28px;font-size:13px;color:var(--muted);box-shadow:none;font-weight:400;padding:0}
+html.desktop-main .detail-toolbar .detail-tabs {gap:2px;border:none;margin-left:-5px}
+html.desktop-main .detail-toolbar .detail-tabs button {min-height:28px;font-size:13px;color:var(--muted);box-shadow:none;font-weight:400;padding:0 5px;border-radius:15px}
 html.desktop-main .detail-toolbar .detail-tabs button[aria-selected=true] {color:var(--ink);font-weight:600}
 .forma-edit {padding:5px 10px;border-radius:30px;background:var(--lift);font-size:12px;box-shadow:0 2px 6px #241a3c09}
 html.desktop-main #task-detail:has(.forma-edit) .detail-title {font-size:22px;line-height:1.45;font-weight:700;margin:18px 0}

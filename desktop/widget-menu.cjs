@@ -1,4 +1,4 @@
-// Native menus remain usable when the transparent widget is only 68px high.
+// Shared by the independent glass menu and the native fallback.
 function widgetMenuTemplate(settings,clickThrough,actions){
   return [
     {label:'添加待办',click:actions.add},

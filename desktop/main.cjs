@@ -8,6 +8,7 @@ const {openProfileStore}=require('./profile-store.cjs');
 const {createStartup}=require('./startup.cjs');
 const {resizeWidgetHeight}=require('./widget-size.cjs');
 const {widgetMenuTemplate}=require('./widget-menu.cjs');
+const {showWidgetMenu}=require('./widget-popup.cjs');
 const {createDesktopLayer}=require('./desktop-layer.cjs');
 const {cloudPresentation}=require('../prototype/cloud-status.mjs');
 const mac=process.platform==='darwin'?require('./mac.cjs'):null;
@@ -46,7 +47,7 @@ function windowChrome(dark,main=false){
 }
 function titleBarTheme(dark,main=false){
   const integrated=main&&process.platform==='win32';
-  return {color:integrated?'#00000000':dark?'#191a1c':'#f3f4f5',symbolColor:dark?'#f3f3f4':'#191a1c',height:integrated?46:38};
+  return {color:process.platform==='win32'?'#00000000':dark?'#191a1c':'#f3f4f5',symbolColor:dark?'#f3f3f4':'#191a1c',height:integrated?46:38};
 }
 function applyTheme(){
   const dark=store.snapshot().dark;
@@ -303,12 +304,13 @@ function handlers(){
       case 'close-settings':settingsWindow?.close();return true;
       case 'widget-menu':{
         const settings=store.settings();
-        Menu.buildFromTemplate(widgetMenuTemplate(settings,widgetIgnore,{
+        const items=widgetMenuTemplate(settings,widgetIgnore,{
           add:()=>openQuickAdd(),collapse:()=>setWidgetCollapsed(!store.settings().widgetCollapsed),
           pin:checked=>{store.updateSettings({widgetPinned:checked});applyWidget();rebuildTray();broadcast();},
           through:setIgnore,appearance:()=>openSettingsWindow('appearance'),
           settings:()=>openSettingsWindow('startup'),main:()=>showMain()
-        })).popup({window:widgetWindow});
+        });
+        await showWidgetMenu(widgetWindow,items,store.snapshot().dark,settings.reduceTransparency);
         return true;
       }
       case 'close-quick-add':quickAddWindow?.close();return true;

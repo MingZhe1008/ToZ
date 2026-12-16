@@ -1,0 +1,157 @@
+@import "./forma-overlays.css";
+
+html.desktop {
+  --wash:radial-gradient(ellipse 38% 70% at 0 81%,#ffb17d,transparent 94%),radial-gradient(ellipse 45% 55% at 80% 70%,#cbc6eb,transparent 94%),linear-gradient(113deg,#f2d8dd,#f5f2f3 44%,#e4dff8);
+  --shell:#ffffff47;--panel:#ffffff21;--edge:#ffffffdd;--glass:#ffffff58;--lift:#ffffffbf;--rim:#ffffff9c;--tint:#2c1e300e;
+  --ink:#1c1b1e;--muted:#67616c;--line:#30233812;--contrast:white;
+}
+html.desktop[data-theme=dark] {
+  --wash:radial-gradient(ellipse at bottom left,#854e38,transparent 55%),radial-gradient(ellipse at right,#4a426b,transparent 60%),#16151b;
+  --shell:#19151c55;--panel:#16151c44;--edge:#ffffff16;--glass:#241f2c66;--lift:#423c4ac9;--rim:#ffffff16;--tint:#ffffff12;
+  --ink:#fafafa;--muted:#c5bec8;--line:#ffffff16;--contrast:#222124;
+}
+html.desktop.reduce-transparency {--wash:var(--paper);--shell:var(--paper);--panel:transparent;--edge:var(--line);--glass:var(--paper);--lift:var(--sidebar-surface);--rim:var(--line)}
+html.desktop body,.desktop-settings #settings-dialog {background:var(--wash);color:var(--ink);font-family:"Segoe UI","Microsoft YaHei",sans-serif}
+
+/* Shared feedback for controls that still consume the original theme tokens. */
+html.desktop {
+  --selection-bg:var(--tint);--selection-border:var(--line);--accent-soft:var(--tint);
+  --focus-ring:var(--sheet-focus);--control-bg:var(--sheet-action);--control-text:var(--contrast)
+}
+html.desktop:not(.desktop-main):not(.desktop-settings) {--accent-ink:#232225}
+html.desktop :is(.icon-button,.book-export,.account-launcher,.task-pin,.subtask-edit,.note-hit) {border-radius:16px}
+html.desktop :is(.icon-button,.book-export,.task-pin,.subtask-edit,.note-hit,.account-launcher,.detail-tabs button):enabled:hover {
+  background:var(--tint);color:var(--ink)
+}
+html.desktop-main .task-column .inline-search.show {
+  background:var(--tint);border:1px solid var(--line);border-radius:20px;padding:7px 12px;color:var(--muted)
+}
+html.desktop-main :is(.search-launch,.inline-search,.calendar-search,.gantt-search) input:focus {
+  color:var(--ink);outline:none;box-shadow:none
+}
+html.desktop-main :is(.sidebar,.task-column,.calendar-open) :is(.search-launch,.inline-search,.calendar-search,.gantt-search):focus-within,
+html.desktop-entry .entry-access input:focus,
+html.desktop-settings #settings-dialog :is(input:not([type=checkbox],[type=range]),select):focus {
+  outline:1px solid var(--sheet-focus);outline-offset:0;box-shadow:0 0 0 3px var(--tint)
+}
+html.desktop :is(.widget-row,.task-row,.nav-item,.detail-tabs button,option):focus-visible {
+  outline:1px solid var(--sheet-focus);outline-offset:-2px
+}
+html.desktop :is(.task-row,.widget-row) .check-button:not(.done):hover {background:var(--tint);border-color:var(--ink)}
+html.desktop :is(.detail-tabs,.dialog-actions,.widget-tools,.context-menu,.settings-tabs) button:focus-visible {
+  outline:2px solid var(--sheet-focus);outline-offset:-2px
+}
+html.desktop :is(.login-choice-option,.native-info,.guide-item,.prototype-note,.trash-row),
+html.desktop #note-conflicts pre {
+  background:var(--tint);border-color:var(--line);border-radius:14px
+}
+html.desktop .login-choice-option:has(input:checked) {border-color:var(--sheet-focus);background:var(--lift)}
+html.desktop select option {background:var(--paper);color:var(--ink)}
+html.desktop :is(.forma-tool,.forma-global,.icon-button,.button,.widget-add,.context-menu button,.application-menubar button,.settings-tabs button):enabled:active {
+  box-shadow:inset 0 0 0 2px var(--sheet-focus)
+}
+html.desktop #subtask-form {background:var(--tint);border:1px solid var(--line);border-radius:15px}
+html.desktop #subtask-form:focus-within {outline:none;border-color:var(--sheet-focus);box-shadow:0 0 0 3px var(--tint)}
+html.desktop #subtask-form button {border-radius:50%}
+@media (prefers-reduced-motion:no-preference) {
+  html.desktop:not(.still) button:enabled:not(.task-title,.task-select,.nav-item,[data-reorder-kind]):active {
+    scale:.97
+  }
+  html.desktop:not(.still) :is(.icon-button,.button,.widget-row,.widget-add,.settings-tabs button,.entry-access button) {
+    transition:background-color .16s,box-shadow .16s,scale .14s
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html.desktop :is(button,.task-row,.widget-row) {transition:none!important;animation:none!important}
+}
+
+/* Entry, settings and quick add retain native window controls. */
+html.desktop :is(.entry-titlebar,.quick-add-titlebar),
+html.desktop-settings .desktop-titlebar {background:transparent;border-bottom:0;color:var(--ink)}
+html.desktop-entry .entry-story {background:var(--shell);border-color:var(--line)}
+html.desktop-entry .entry-access {background:var(--panel)}
+html.desktop-entry .entry-wordmark {background:var(--sheet-action);color:var(--contrast);border-radius:18px}
+html.desktop-entry .entry-wordmark span {color:inherit}
+html.desktop-entry .entry-form-content {
+  padding:clamp(16px,3vw,26px);max-width:390px;border-radius:24px;
+  background:var(--glass);border:1px solid var(--rim);box-shadow:0 12px 42px #382c4612
+}
+html.desktop-entry .entry-shell .entry-access :is(input,button),
+html.desktop-settings #settings-dialog :is(select,input:not([type=range],[type=radio],[type=checkbox]),.button) {
+  background:var(--tint);color:var(--ink);border:1px solid var(--line);border-radius:16px
+}
+html.desktop-entry .entry-access button,
+html.desktop-settings #settings-dialog .button {border-radius:24px}
+html.desktop-entry .entry-access .entry-primary,
+html.desktop-settings #settings-dialog .button.primary:not(.danger) {background:var(--sheet-action);color:var(--contrast)}
+html.desktop-entry .entry-access button:enabled:hover,
+html.desktop-settings #settings-dialog .button:enabled:hover {box-shadow:inset 0 0 0 1px var(--sheet-focus)}
+html.desktop-settings #settings-dialog :is(.settings-tabs button:not([aria-selected=true]),.forma-themes button):hover {background:var(--glass)}
+html.desktop-settings #settings-dialog .native-switch input:not(:checked)+span {background:color-mix(in srgb,var(--ink) 23%,transparent)}
+html.desktop-settings #settings-dialog .native-switch input:checked+span {background:var(--accent-ink)}
+html.desktop-settings[data-theme=dark] #settings-dialog .native-switch input:checked+span {background:#9984c8}
+html.desktop-settings #settings-dialog .native-switch:hover span {box-shadow:0 0 0 4px var(--tint)}
+html.desktop-quick-add #new-dialog {
+  background:var(--wash);border:0;border-radius:0;box-shadow:none;backdrop-filter:none
+}
+html.desktop-quick-add #new-form>.dialog-actions {background:var(--glass);border-color:var(--line)}
+html.desktop-quick-add .quick-add-body {scrollbar-width:thin;scrollbar-color:var(--tint) transparent}
+
+/* Keep the user's opacity independent of text and controls, including mini mode. */
+html.desktop-widget #widget {
+  --start:255 239 232;--middle:251 247 250;--end:230 224 249;
+  background:linear-gradient(132deg,rgb(var(--start) / var(--widget-alpha)),rgb(var(--middle) / var(--widget-alpha)) 45%,rgb(var(--end) / var(--widget-alpha)));
+  border:1px solid var(--rim);border-radius:22px;box-shadow:inset 0 1px #ffffff1c;color:var(--ink)
+}
+html.desktop-widget[data-theme=dark] #widget {--start:56 40 39;--middle:31 27 36;--end:52 45 70}
+html.desktop-widget.reduce-transparency #widget {background:var(--paper);backdrop-filter:none}
+html.desktop-widget #widget .widget-bottom-label {background:transparent;border-top:1px solid var(--line);color:var(--muted)}
+html.desktop-widget #widget :is(.widget-add,.widget-tools button,#widget-project) {
+  border-radius:18px;background:var(--tint);color:var(--ink);border:1px solid var(--line)
+}
+html.desktop-widget #widget #widget-project {padding:5px 8px;min-width:0;max-width:60%;font-size:12px}
+html.desktop-widget #widget :is(.widget-add,.widget-tools button,#widget-project):hover {background:var(--lift)}
+html.desktop-widget #widget .widget-row {border-radius:14px;gap:8px;padding-inline:7px}
+html.desktop-widget #widget .widget-row:is(:hover,:focus-within) {background:var(--tint)}
+html.desktop-widget #widget .widget-add {padding-inline:12px}
+html.desktop-widget #widget .row-more {background:transparent;border-radius:50%}
+html.desktop-widget #widget .row-more:hover {background:var(--lift)}
+html.desktop-widget #widget .widget-list {scrollbar-width:thin;scrollbar-color:var(--tint) transparent}
+html.desktop-widget #widget .check-button.done {background:#87828c;border-color:transparent;color:white}
+html.desktop-widget .context-menu {min-width:0;padding:4px;border-radius:14px}
+html.desktop-widget .context-menu>button {min-height:30px;font-size:12px;gap:5px;padding:6px;border-radius:10px}
+html.desktop-widget .context-menu-title {padding:6px}
+@media (forced-colors:active) {
+  html.desktop-widget #widget {background:Canvas;color:CanvasText;border-color:CanvasText}
+}
+
+/* Standalone widget menu uses the same tokens and row heights as the main menu. */
+html.widget-popup {--paper:#faf8fa}
+html.widget-popup[data-theme=dark] {--paper:#27232e}
+html.widget-popup body {margin:0;background:transparent}
+html.widget-popup .context-menu {box-sizing:border-box;height:100dvh;overflow:auto;display:grid;align-content:start}
+html.widget-popup .context-menu>button {
+  display:flex;align-items:center;justify-content:space-between;cursor:pointer;
+  font-family:inherit;color:var(--ink);border:0;background:transparent;height:36px
+}
+html.widget-popup .context-menu>button:disabled {opacity:.5;cursor:default;background:none}
+html.widget-popup .context-menu>button[aria-checked=true]::after {content:"✓"}
+html.widget-popup .context-menu-separator {height:1px;background:var(--line)}
+
+@supports (appearance:base-select) {
+  html.desktop select:not([multiple],[size]),
+  html.desktop select:not([multiple],[size])::picker(select) {appearance:base-select}
+  html.desktop select:not([multiple],[size])::picker(select) {
+    background:var(--sheet);color:var(--ink);backdrop-filter:var(--sheet-blur);
+    border:1px solid var(--rim);box-shadow:var(--sheet-shadow);border-radius:16px;
+    margin-block:4px;padding:6px;max-height:min(340px,70dvh);max-width:calc(100vw - 16px);
+    scrollbar-width:thin;scrollbar-color:var(--tint) transparent
+  }
+  html.desktop select:not([multiple],[size])::picker-icon {font-size:10px;color:var(--muted)}
+  html.desktop select:not([multiple],[size]) option {
+    background:transparent;color:var(--ink);border-radius:11px;font:13px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;
+    padding:8px 12px;gap:8px;overflow-wrap:anywhere
+  }
+  html.desktop select:not([multiple],[size]) option:is(:hover,:focus-visible,:checked) {background:var(--tint)}
+  html.desktop select:not([multiple],[size]) option:disabled {opacity:.5}
+}

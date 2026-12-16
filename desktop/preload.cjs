@@ -1,4 +1,17 @@
 const { contextBridge, ipcRenderer } = require('electron');
+window.addEventListener('DOMContentLoaded', () => {
+  if (!document.documentElement.classList.contains('desktop')) return;
+  if (!document.documentElement.matches('.desktop-main,.desktop-settings')) {
+    const style = document.createElement('link');
+    style.rel = 'stylesheet';
+    style.href = '../desktop/forma-base.css';
+    document.head.append(style);
+  }
+  const hints = document.createElement('script');
+  hints.type = 'module';
+  hints.src = '../desktop/forma-hints.mjs';
+  document.head.append(hints);
+});
 contextBridge.exposeInMainWorld('toz', {
   platform: process.platform,
   surface: process.argv.includes('--toz-entry') ? 'entry' : process.argv.includes('--toz-settings') ? 'settings' : process.argv.includes('--toz-quick-add') ? 'quick-add' : process.argv.includes('--toz-widget') ? 'widget' : 'main',

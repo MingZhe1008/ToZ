@@ -25,7 +25,8 @@ html.desktop :is(.context-menu,.account-menu,.toast,.forma-hint,dialog:where(:no
   scrollbar-color:var(--tint) transparent;
   scrollbar-width:thin;
 }
-html.desktop-main .forma-hint {
+html.desktop .forma-hint {
+  inset:auto;margin:0;max-height:calc(100dvh - 8px);overflow:hidden;overflow-wrap:anywhere;
   position:fixed;z-index:1100;pointer-events:none;max-width:calc(100vw - 16px);
   padding:7px 13px;border-radius:13px;font-size:12px;line-height:1.5
 }
