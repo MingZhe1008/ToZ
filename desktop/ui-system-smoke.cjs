@@ -53,10 +53,15 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
     await wait(()=>store.snapshot().dark===dark);
   }
   check(true,'工作台直接切换深浅外观');
+  const originalZoom=mainWindow.webContents.getZoomFactor();
+  mainWindow.webContents.setZoomFactor(2/3);
   await js(mainWindow,`document.querySelector('.sidebar [data-action=settings]').click()`);
   await wait(()=>getSettings()&&!getSettings().webContents.isLoading());
   const settings=getSettings();settings.webContents.on('console-message',d=>{if(d.level==='error')errors.push(d.message);});
   await wait(async()=>await js(settings,`document.querySelector('#settings-dialog').open`));
+  check(Math.abs(settings.webContents.getZoomFactor()-2/3)<0.001,'后开设置窗口沿用工作台缩放');
+  mainWindow.webContents.setZoomFactor(originalZoom);
+  settings.webContents.setZoomFactor(originalZoom);
   check(await js(mainWindow,`!document.querySelector('#settings-dialog').open`),'主窗口的设置入口打开独立窗口');
   check(await js(settings,`[...document.querySelectorAll('.settings-tabs [role=tab]')].map(tab=>tab.dataset.settingsTab).join(',')==='startup,appearance,keyboard,data,about'&&!!document.querySelector('[data-native-action="import"]')`),'独立设置包含五个分类与真实恢复入口');
   await js(settings,`document.querySelector('#tab-startup').click();document.querySelector('[data-native-action=recover-interaction]').click()`);

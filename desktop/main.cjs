@@ -59,6 +59,14 @@ function applyTheme(){
 }
 function updateTrayStatus(state=cloud?.status()){if(tray&&!tray.isDestroyed())tray.setToolTip('ToZ · '+(state?.user?cloudPresentation(state).save:'离线使用'));}
 function broadcast(){applyTheme();const snapshot=store.snapshot(),cloudState=cloud?.status()||{user:null,busy:false,pending:false,error:'',lastSync:null,conflicts:[]};updateTrayStatus(cloudState);for(const w of [mainWindow,widgetWindow,quickAddWindow,settingsWindow])if(w&&!w.isDestroyed()){w.webContents.send('toz:state',snapshot);w.webContents.send('toz:cloud-state',cloudState);}}
+// A later file: navigation may start at 100% even when the workspace is zoomed.
+function followWorkspaceZoom(window){
+  window.webContents.on('did-finish-load',()=>{
+    if(!mainWindow || mainWindow.isDestroyed())return;
+    const zoom=mainWindow.webContents.getZoomFactor();
+    if(window.webContents.getZoomFactor()!==zoom)window.webContents.setZoomFactor(zoom);
+  });
+}
 function secure(window){window.webContents.setWindowOpenHandler(()=>({action:'deny'}));window.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith('file:'))event.preventDefault();});}
 async function openEntryWindow(){
   if(entryWindow&&!entryWindow.isDestroyed()){entryWindow.show();entryWindow.focus();return;}
@@ -102,7 +110,7 @@ function createWindows(){
   const common={preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,backgroundThrottling:!smoke,additionalArguments:smoke?['--toz-smoke']:[]};
   mainWindow=new BrowserWindow({...fitBounds(store.meta('mainBounds',null),{width:Math.min(1200,primary.width-24),height:Math.min(820,primary.height-24)}),minWidth:960,minHeight:600,title:'ToZ',...windowChrome(false,true),icon:iconPath,backgroundColor:'#ffffff',show:false,autoHideMenuBar:true,webPreferences:common});
   widgetWindow=new BrowserWindow({...fitBounds(store.meta('widgetBounds',null),{x:primary.x+primary.width-356,y:primary.y+80,width:336,height:550}),minWidth:280,maxWidth:480,minHeight:64,maxHeight:900,frame:false,maximizable:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,show:false,skipTaskbar:true,resizable:true,alwaysOnTop:store.settings().widgetPinned,icon:iconPath,webPreferences:{...common,additionalArguments:[...(common.additionalArguments||[]),'--toz-widget']}});
-  secure(mainWindow);secure(widgetWindow);
+  secure(mainWindow);secure(widgetWindow);followWorkspaceZoom(widgetWindow);
   if(process.platform==='win32'&&!smoke){
     desktopLayer=createDesktopLayer(widgetWindow,{executable:app.isPackaged?path.join(process.resourcesPath,'native','toz-desktop-layer.exe'):undefined,onError:message=>{console.error(message);if(!quitting)dialog.showErrorBox('桌面浮窗控制失败',message);}});
     widgetWindow.on('closed',()=>{desktopLayer?.dispose();desktopLayer=null;});
@@ -136,7 +144,7 @@ async function openQuickAdd(date){
   const y=Math.max(area.y,Math.min(anchor.y,area.y+area.height-height));
   const dark=store.snapshot().dark;
   const window=new BrowserWindow({x,y,width,height,minWidth:360,minHeight:420,title:'新建待办 · ToZ',...windowChrome(dark),icon:iconPath,show:false,autoHideMenuBar:true,backgroundColor:dark?'#202123':'#ffffff',alwaysOnTop:store.settings().widgetPinned,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-quick-add']}});
-  quickAddWindow=window;secure(window);
+  quickAddWindow=window;secure(window);followWorkspaceZoom(window);
   window.on('closed',()=>{if(quickAddWindow===window)quickAddWindow=null;rendererReports.delete('quick-add');});
   try{await window.loadFile(path.join(__dirname,'..','prototype','index.html'),{query:{date:date||''}});}
   catch(error){if(!window.isDestroyed())window.destroy();throw error;}
@@ -156,7 +164,7 @@ async function openSettingsWindow(tab='appearance'){
   const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const dark=store.snapshot().dark;
   const window=new BrowserWindow({width:Math.min(980,area.width),height:Math.min(700,area.height),minWidth:680,minHeight:480,title:'ToZ 设置',...windowChrome(dark),backgroundColor:dark?'#202123':'#ffffff',icon:iconPath,show:false,autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-settings']}});
-  settingsWindow=window;secure(window);
+  settingsWindow=window;secure(window);followWorkspaceZoom(window);
   window.on('closed',()=>{if(settingsWindow===window)settingsWindow=null;rendererReports.delete('settings');});
   try{await window.loadFile(path.join(__dirname,'..','prototype','index.html'),{query:{tab:selected}});}catch(error){if(!window.isDestroyed())window.destroy();throw error;}
   if(!window.isDestroyed()){window.setTitle('ToZ 设置');window.show();window.focus();}return true;

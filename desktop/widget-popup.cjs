@@ -7,10 +7,13 @@ async function showWidgetMenu(owner,items,dark,{reduceTransparency:solid,fontFam
   if(current){current.destroy();return;}
   const bounds=owner.getBounds();
   const area=screen.getDisplayMatching(bounds).workArea;
-  const width=Math.min(232,area.width);
-  const height=Math.min(16+items.reduce((h,item)=>h+(item.type==='separator'?11:36),0),area.height);
-  const x=Math.max(area.x,Math.min(bounds.x+bounds.width-width-12,area.x+area.width-width));
-  const y=Math.max(area.y,Math.min(bounds.y+50,area.y+area.height-height));
+  // A newly created popup does not inherit the widget's current page zoom.
+  const zoomFactor=owner.webContents.getZoomFactor();
+  const scaled=value=>Math.ceil(value*zoomFactor);
+  const width=Math.min(scaled(232),area.width);
+  const height=Math.min(scaled(16+items.reduce((h,item)=>h+(item.type==='separator'?11:36),0)),area.height);
+  const x=Math.max(area.x,Math.min(bounds.x+bounds.width-width-scaled(12),area.x+area.width-width));
+  const y=Math.max(area.y,Math.min(bounds.y+scaled(50),area.y+area.height-height));
   const popup=new BrowserWindow({
     x,y,width,height,show:false,frame:false,transparent:true,resizable:false,skipTaskbar:true,
     alwaysOnTop:owner.isAlwaysOnTop(),autoHideMenuBar:true,backgroundColor:'#00000000',
@@ -39,6 +42,7 @@ async function showWidgetMenu(owner,items,dark,{reduceTransparency:solid,fontFam
   try{
     await popup.loadFile(path.join(__dirname,'widget-popup.html'));
     if(popup.isDestroyed())return;
+    wc.setZoomFactor(zoomFactor);
     wc.send('menu',{dark,solid,fontFamily,textSize,items:items.map(({label,type,checked,enabled})=>({label,type,checked,enabled}))});
     popup.show();
   }catch(error){
