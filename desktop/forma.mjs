@@ -1,0 +1,270 @@
+const $ = selector => document.querySelector(selector);
+const stages = ['待办','进行中','已完成'];
+const stage = task => task.done ? 2 : task.started ? 1 : 0;
+let board = false, current = [], api;
+let newStage=0;
+export function showList(){board=false;}
+export function initializeTask(task){
+  if(newStage===1)api.startTask(task);
+  if(newStage===2)api.toggleDone(task);
+}
+
+export function mount(actions) {
+  api = actions;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = new URL('./forma.css',import.meta.url);
+  document.head.append(link);
+  appearance();
+  if (window.toz.surface === 'settings') return settings();
+  $('#new-dialog').addEventListener('close',()=>{newStage=0;});
+  $('#gantt-view').addEventListener('wheel',event=>{
+    if(localStorage.formaWheel!=='zoom'||!event.deltaY||event.ctrlKey)return;
+    event.preventDefault();
+    const zoomIn=(event.deltaY<0)!==(localStorage.formaReverse==='yes');
+    const button=$('#gantt-view [data-scale="'+(zoomIn?'week':'month')+'"]');
+    if(button && button.ariaPressed!=='true')button.click();
+  },{passive:false});
+  $('.app-brand .brand-mark').outerHTML = '<svg width="34" height="34" viewBox="0 0 32 32" fill="currentColor"><path d="M3 6L28 2l-3 6L3 13zM25 8L11 29l-6-1L17 10zm-14 21 5-7 12-4v6z"/></svg>';
+  $('.sidebar-bottom').insertAdjacentHTML('afterbegin',`
+    <button class="nav-item" data-action="toggle-widget">${api.svg('layers')}桌面浮窗</button>
+    <button class="nav-item" data-action="settings">${api.svg('settings')}设置</button>`);
+  $('.toolbar-add').before(...['search','moon'].map((icon,i)=>{
+    const button=document.createElement('button');
+    button.className='forma-tool';
+    button.title=i?'切换主题':'搜索当前视图';
+    button.ariaLabel=button.title;
+    button.innerHTML=api.svg(icon);
+    button.onclick=()=>{
+      if(i) $('.appearance-switch [data-action="theme-'+(document.documentElement.dataset.theme==='dark'?'light':'dark')+'"]').click();
+      else {
+        const input=$('#task-search');
+        input.parentElement.classList.toggle('show');
+        if(input.parentElement.classList.contains('show')) input.focus();
+        else {input.value='';input.dispatchEvent(new Event('input'));}
+      }
+    };
+    return button;
+  }));
+  $('.day-heading').after($('.column-toolbar'));
+  $('#list-label').insertAdjacentHTML('afterend','<small class="forma-count"></small>');
+  $('.column-toolbar').insertAdjacentHTML('afterend','<div class="forma-tabs" role="group" aria-label="任务视图"><button>看板</button><button>列表</button></div>');
+  $('.forma-tabs').onclick=e=>{
+    if(!e.target.matches('button'))return;
+    board=e.target===e.currentTarget.firstElementChild;
+    api.render();
+  };
+  const list=$('#task-list');
+  const panel=document.createElement('section');
+  panel.className='forma-list';
+  list.before(panel);
+  panel.append($('.list-controls'),list,$('.list-footer'));
+  list.addEventListener('click',e=>{
+    if(e.target.closest('.lane [data-action=new]')){
+      newStage=Number(e.target.closest('.lane').dataset.stage);
+      queueMicrotask(()=>{
+        if($('#new-dialog').open)$('#new-dialog h2').textContent='添加到「'+stages[newStage]+'」';
+        else newStage=0;
+      });
+    }
+    if(e.target.closest('[data-action]')?.dataset.action!=='select')return;
+    if(e.detail===1 && localStorage.formaOpen==='double'){
+      e.stopPropagation();
+      return;
+    }
+    if(e.target.closest('.ticket'))showList();
+  },true);
+  list.addEventListener('change',e=>{
+    if(e.target.matches('.ticket select'))move(e.target.closest('.ticket').dataset.id,+e.target.value);
+  });
+  list.ondragstart=e=>{
+    const ticket=e.target.closest('.ticket');
+    if(ticket)e.dataTransfer.setData('application/x-toz-task',ticket.dataset.id);
+  };
+  list.ondragover=e=>{
+    if(e.target.closest('.lane') && e.dataTransfer.types.includes('application/x-toz-task'))e.preventDefault();
+  };
+  list.ondrop=e=>{
+    const lane=e.target.closest('.lane');
+    if(!lane)return;
+    e.preventDefault();
+    move(e.dataTransfer.getData('application/x-toz-task'),+lane.dataset.stage);
+  };
+}
+
+function move(id,target) {
+  const task=current.find(t=>t.id===id);
+  if(!task || stage(task)===target)return;
+  if(target===0 && task.started) {
+    api.toast('已记录首次开始，不能移回待办');
+    api.render();
+    return;
+  }
+  api.mutate(()=>{
+    if(task.done || target===2)api.toggleDone(task);
+    if(target===1 && !task.started)api.startTask(task);
+  },'已移至'+stages[target]);
+  if(stage(task)!==target)api.render();
+}
+
+export function renderBoard(view,tasks) {
+  if(!$('.forma-tabs'))return;
+  current=tasks;
+  if(view==='today' && tasks.some(t=>!t.done) && !tasks.some(t=>t.top&&!t.done)){
+    $('#task-list .group-label')?.classList.add('plain-todo');
+  }
+  const projects=$('#project-nav .eyebrow');
+  if(projects)projects.textContent='我的清单';
+  const done=tasks.filter(task=>task.done).length;
+  $('.forma-count').textContent=(tasks.length-done)+' 项待办　·　'+done+' 项已完成';
+  const available=!['calendar','gantt','done'].includes(view);
+  const active=available && board;
+  $('.forma-tabs').hidden=!available;
+  $('.forma-tabs').firstElementChild.ariaPressed=String(active);
+  $('.forma-tabs').lastElementChild.ariaPressed=String(!active);
+  $('.app-window').classList.toggle('is-board',active);
+  if(!active)return;
+  const list=$('#task-list');
+  const rows=new Map([...list.querySelectorAll('.task-row')].map(row=>[row.dataset.task,row]));
+  list.innerHTML=stages.map((label,i)=>`<section class="lane" data-stage="${i}"><h3>${label} <small>${tasks.filter(t=>stage(t)===i).length}</small><button data-action="new" aria-label="添加到${label}" title="添加到${label}">＋</button></h3></section>`).join('');
+  for(const task of tasks){
+    const row=rows.get(task.id);
+    if(!row)continue;
+    const index=stage(task);
+    const card=document.createElement('article');
+    card.className='ticket';
+    card.dataset.id=task.id;
+    card.draggable=true;
+    row.removeAttribute('data-reorder-kind');
+    row.removeAttribute('title');
+    const select=document.createElement('select');
+    select.ariaLabel=task.title+'状态';
+    stages.forEach((label,i)=>{
+      const option=new Option(label,String(i),false,i===index);
+      option.disabled=i===0 && !!task.started;
+      select.add(option);
+    });
+    card.append(row,select);
+    const subs=task.subtasks.filter(s=>!s.deletedAt);
+    if(subs.length){
+      const progress=document.createElement('progress');
+      progress.max=subs.length;
+      progress.value=subs.filter(s=>s.done).length;
+      progress.ariaLabel='子任务完成进度';
+      card.append(progress);
+    }
+    list.children[index].append(card);
+  }
+}
+
+function appearance(){
+  const root=document.documentElement;
+  const colors=['#232225','#715370','#3c6559','#904a35'];
+  const system=matchMedia('(prefers-color-scheme: dark)');
+  const main=window.toz.surface==='main';
+  function apply(){
+    root.classList.toggle('compact',localStorage.formaDensity==='compact');
+    root.classList.toggle('still',localStorage.formaMotion==='off');
+    const color=colors[Number(localStorage.formaAccent)]||colors[0];
+    root.style.setProperty('--accent-ink',color);
+    document.querySelectorAll('.forma-colors button').forEach((b,i)=>b.ariaPressed=String(colors[i]===color));
+    const follow=localStorage.formaSystem==='yes';
+    const button=$('#forma-system');
+    if(button)button.ariaPressed=String(follow);
+    if(main && follow){
+      const mode=system.matches?'dark':'light';
+      if(root.dataset.theme!==mode) $('.appearance-switch [data-action="theme-'+mode+'"]').click();
+    }
+  }
+  if(!main){
+    const choice=$('.appearance-switch');
+    const row=choice.closest('.setting-row');
+    const card=row.parentElement;
+    const heading=$('#settings-appearance h3');
+    heading.textContent='外观';
+    heading.nextElementSibling.remove();
+    row.className='setting-card forma-themes';
+    card.before(row);
+    row.firstElementChild.innerHTML='<b>主题模式</b><small>选择界面的明暗，或随系统自动切换。</small>';
+    choice.insertAdjacentHTML('afterend','<button id="forma-system">跟随系统</button>');
+    card.insertAdjacentHTML('afterbegin',`
+      <div class="setting-row"><div><b>强调色</b><small>用于主要操作和选中状态</small></div><div class="forma-colors"></div></div>
+      <label class="setting-row"><div><b>界面密度</b><small>调整列表和设置行的间距</small></div><select id="forma-density"><option value="normal">舒适</option><option value="compact">紧凑</option></select></label>
+      <div class="setting-row"><div><b>减少动态效果</b><small>简化界面切换和控件动画</small></div><label class="native-switch"><input type="checkbox" id="forma-motion" aria-label="减少动态效果"><span></span></label></div>`);
+    colors.forEach((color,i)=>{
+      const button=document.createElement('button');
+      button.style.background=color;
+      button.ariaLabel=['墨黑','紫色','绿色','陶土'][i];
+      button.onclick=()=>{localStorage.formaAccent=i;apply();};
+      $('.forma-colors').append(button);
+    });
+    const density=$('#forma-density'),motion=$('#forma-motion');
+    density.value=localStorage.formaDensity||'normal';
+    motion.checked=localStorage.formaMotion==='off';
+    density.onchange=()=>{localStorage.formaDensity=density.value;apply();};
+    motion.onchange=()=>{localStorage.formaMotion=motion.checked?'off':'on';apply();};
+    $('#forma-system').onclick=()=>{localStorage.formaSystem='yes';apply();};
+  }
+  $('.appearance-switch').addEventListener('click',e=>{
+    if(!main||e.isTrusted){localStorage.formaSystem='no';apply();}
+  });
+  $('.toolbar-add').parentElement.addEventListener('click',e=>{
+    if(e.target.closest('.forma-tool + .forma-tool'))localStorage.formaSystem='no';
+  },true);
+  window.addEventListener('storage',apply);
+  system.addEventListener('change',apply);
+  queueMicrotask(apply);
+}
+
+function settings(){
+  const tabs=$('.settings-tabs');
+  tabs.prepend($('#tab-startup'));
+  $('#tab-startup').lastChild.textContent='通用';
+  $('#tab-appearance').lastChild.textContent='外观';
+  $('#tab-data').lastChild.textContent='高级选项';
+  $('#tab-account').remove();
+  const account=$('#settings-account');
+  account.classList.remove('settings-panel');
+  account.removeAttribute('role');
+  account.removeAttribute('aria-labelledby');
+  account.hidden=false;
+  $('#settings-startup').append(account);
+  $('#tab-data').insertAdjacentHTML('beforebegin','<button id="tab-keyboard" role="tab" data-settings-tab="keyboard" aria-controls="settings-keyboard" tabindex="-1"><span data-icon="layers"></span>键盘与鼠标</button>');
+  const mod=window.toz.platform==='darwin'?'⌘':'Ctrl';
+  $('#settings-data').insertAdjacentHTML('beforebegin',`<section id="settings-keyboard" class="settings-panel" role="tabpanel" aria-labelledby="tab-keyboard" hidden>
+    <h3>键盘与鼠标</h3><div class="setting-card">
+    <label class="setting-row"><b>打开任务</b><select id="forma-open"><option value="single">单击</option><option value="double">双击</option></select></label>
+    <div class="setting-row">搜索任务与笔记<kbd>${mod} + K</kbd></div>
+    <div class="setting-row">添加待办<kbd>N</kbd></div>
+    <div class="setting-row">设置<kbd>${mod} + ,</kbd></div>
+    <div class="setting-row">调整列表顺序<kbd>Alt + ↑ / ↓</kbd></div></div></section>`);
+  const open=$('#forma-open');
+  open.value=localStorage.formaOpen||'single';
+  open.onchange=()=>localStorage.formaOpen=open.value;
+  open.closest('.setting-card').insertAdjacentHTML('afterbegin',`
+    <label class="setting-row"><div><b>滚轮操作</b><small>甘特图可在周和月之间切换</small></div><select id="forma-wheel"><option value="scroll">上下滚动</option><option value="zoom">缩放甘特图</option></select></label>
+    <div class="setting-row"><div><b>反向缩放</b><small>向上滚动切换到月视图</small></div><label class="native-switch"><input id="forma-reverse" type="checkbox" aria-label="反向缩放"><span></span></label></div>`);
+  const wheel=$('#forma-wheel'),reverse=$('#forma-reverse');
+  wheel.value=localStorage.formaWheel||'scroll';
+  reverse.checked=localStorage.formaReverse==='yes';
+  wheel.onchange=()=>localStorage.formaWheel=wheel.value;
+  reverse.onchange=()=>localStorage.formaReverse=reverse.checked?'yes':'no';
+  tabs.insertAdjacentHTML('afterbegin','<h2>设置</h2><input type="search" placeholder="搜索设置　'+mod+' K" aria-label="搜索设置">');
+  const search=tabs.querySelector('input');
+  search.oninput=()=>{
+    search.focus();
+    const q=search.value.trim();
+    const match=[...tabs.querySelectorAll('button:not([hidden])')].find(b=>b.textContent.includes(q)||$('#'+b.getAttribute('aria-controls')).textContent.includes(q));
+    if(match && q){
+      match.click();
+      const panel=$('#'+match.getAttribute('aria-controls'));
+      const hit=[...panel.querySelectorAll('h3,.setting-row,button')].find(el=>el.textContent.includes(q));
+      hit?.scrollIntoView({block:'nearest'});
+    }
+    search.setCustomValidity(match?'':'没有找到匹配设置');
+    if(!match)search.reportValidity();
+  };
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search.focus();}
+  });
+}

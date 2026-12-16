@@ -18,7 +18,8 @@ const systemReview=process.argv.includes('--ui-system-test');
 const pinSettingsReview=process.argv.includes('--pin-settings-test');
 const macReview=process.argv.includes('--mac-ui-test');
 const notesReview=process.argv.includes('--notebook-test');
-const uiReview=macReview||notesReview||process.argv.includes('--ui-v1-test')||systemReview||cloudReview||pinSettingsReview;
+const formaReview=process.argv.includes('--forma-test');
+const uiReview=formaReview||macReview||notesReview||process.argv.includes('--ui-v1-test')||systemReview||cloudReview||pinSettingsReview;
 const smoke=process.argv.includes('--smoke-test')||uiReview;
 const dataArg=process.argv.find(a=>a.startsWith('--toz-data='));
 if(uiReview&&(!dataArg||!path.resolve(dataArg.slice(11)).startsWith(path.resolve('.runtime')+path.sep)))throw new Error('界面定向验收必须使用工作目录 .runtime 下的独立数据目录');
@@ -398,7 +399,7 @@ async function start(){
     const resultPath=path.resolve(smokeResult||'artifacts/ui-v1/result.json');fs.mkdirSync(path.dirname(resultPath),{recursive:true});
     try{
       await Promise.all([mainWindow,widgetWindow].map(w=>w.webContents.isLoading()?new Promise(resolve=>w.webContents.once('did-finish-load',resolve)):null));
-      const result=await require(macReview?'./mac-smoke.cjs':notesReview?'./notebook-smoke.cjs':pinSettingsReview?'./pin-settings-smoke.cjs':systemReview?'./ui-system-smoke.cjs':'./ui-v1-smoke.cjs')({store,mainWindow,widgetWindow,trayMenu,getQuickAdd:()=>quickAddWindow,getSettings:()=>settingsWindow,openSettingsWindow,broadcast,outputDirectory:path.dirname(resultPath)});
+      const result=await require(formaReview?'./forma-smoke.cjs':macReview?'./mac-smoke.cjs':notesReview?'./notebook-smoke.cjs':pinSettingsReview?'./pin-settings-smoke.cjs':systemReview?'./ui-system-smoke.cjs':'./ui-v1-smoke.cjs')({store,mainWindow,widgetWindow,trayMenu,getQuickAdd:()=>quickAddWindow,getSettings:()=>settingsWindow,openSettingsWindow,broadcast,outputDirectory:path.dirname(resultPath)});
       fs.writeFileSync(resultPath,JSON.stringify({version:app.getVersion(),ok:true,...result},null,2));app.quit();
     }catch(error){fs.writeFileSync(resultPath,JSON.stringify({version:app.getVersion(),ok:false,error:error.stack},null,2));app.exit(1);}
     return;

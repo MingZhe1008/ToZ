@@ -1,21 +1,25 @@
 const tabs=['appearance','startup','data','account','about'];
+const formaSettings=window.tozForma && window.toz.surface==='settings';
+const availableTabs=()=>formaSettings?['startup','appearance','keyboard','data','about']:tabs.filter(name=>!document.querySelector(`[data-settings-tab="${name}"]`)?.hidden);
 export function selectSettingsTab(tab='appearance',{focus=false}={}){
-  const available=tabs.filter(name=>!document.querySelector(`[data-settings-tab="${name}"]`)?.hidden);
-  const selected=available.includes(tab)?tab:'appearance';
+  const available=availableTabs();
+  const general=formaSettings && (tab==='account'||tab==='startup');
+  const selected=general?'startup':available.includes(tab)?tab:'appearance';
   document.querySelectorAll('[data-settings-tab]').forEach(button=>{
     const active=button.dataset.settingsTab===selected;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;
     if(active&&focus)button.focus();
   });
   document.querySelectorAll('.settings-panel').forEach(panel=>panel.hidden=panel.id!==`settings-${selected}`);
   const body=document.querySelector('#settings-dialog .dialog-body');if(body)body.scrollTop=0;
-  document.dispatchEvent(new CustomEvent('toz:settings-tab',{detail:selected}));
+  if(general && tab==='account')document.querySelector('#settings-account').scrollIntoView();
+  document.dispatchEvent(new CustomEvent('toz:settings-tab',{detail:general?'account':selected}));
 }
 export function mountDesktopSettings(toast,{setReading}={}){
   const dialog=document.querySelector('#settings-dialog');
   dialog.querySelector('.settings-tabs').addEventListener('click',event=>{const button=event.target.closest('[data-settings-tab]');if(button)selectSettingsTab(button.dataset.settingsTab);});
   dialog.querySelector('.settings-tabs').addEventListener('keydown',event=>{
     const button=event.target.closest('[data-settings-tab]');if(!button||!['ArrowDown','ArrowUp','ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
-    event.preventDefault();const available=tabs.filter(name=>!document.querySelector(`[data-settings-tab="${name}"]`)?.hidden),index=available.indexOf(button.dataset.settingsTab),delta=['ArrowUp','ArrowLeft'].includes(event.key)?-1:1;
+    event.preventDefault();const available=availableTabs(),index=available.indexOf(button.dataset.settingsTab),delta=['ArrowUp','ArrowLeft'].includes(event.key)?-1:1;
     selectSettingsTab(available[event.key==='Home'?0:event.key==='End'?available.length-1:(index+delta+available.length)%available.length],{focus:true});
   });
   dialog.addEventListener('change',async event=>{

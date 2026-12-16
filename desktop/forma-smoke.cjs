@@ -1,0 +1,93 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const {createTask}=require('../prototype/domain.mjs');
+const pause=()=>new Promise(resolve=>setTimeout(resolve,350));
+module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,outputDirectory})=>{
+  const js=(code,w=mainWindow)=>w.webContents.executeJavaScript(code);
+  const click=async(selector,w)=>{await js(`document.querySelector('${selector}').click()`,w);await pause();};
+  const shot=async(name,w=mainWindow)=>{
+    await pause();
+    fs.writeFileSync(path.join(outputDirectory,name+'.png'),(await w.webContents.capturePage()).toPNG());
+  };
+  const today=new Date().toLocaleDateString('sv-SE');
+  const state=store.snapshot();
+  assert.equal(state.tasks.length,0,'请使用新的隔离数据目录');
+  const tasks=['整理本周设计评审意见','确认首页交互细节','预约周五的读书会','傍晚散步 30 分钟','归档项目资料'].map((title,i)=>createTask(title,today,['ToZ','个人','生活'][i%3]));
+  tasks[1].started=today;
+  tasks[4].done=true;
+  tasks[4].completedDate=today;
+  state.tasks.push(...tasks);
+  state.preferences.taskOrder.push(...tasks.map(t=>t.id));
+  store.commit(state,state.version);
+  broadcast();
+  await pause();
+  await click('[data-view=today]');
+  assert.equal(await js('document.querySelector(".forma-tabs button:last-child").ariaPressed'),'true');
+  await click('#task-list .task-title');
+  await shot('list');
+  await click('.forma-tool + .forma-tool');
+  await shot('alternate');
+  await click('.forma-tabs button');
+  await shot('board');
+  await click('.forma-tool');
+  await js(`(()=>{const input=document.querySelector('#task-search');input.value='整理';input.dispatchEvent(new Event('input'));})()`);
+  assert.equal(await js('document.querySelectorAll(".ticket").length'),1);
+  await click('.forma-tool');
+  assert.equal(await js('document.querySelectorAll(".lane").length'),3);
+  const change=async i=>{
+    await js(`(()=>{const s=document.querySelector('.ticket[data-id="${tasks[0].id}"] select');s.value='${i}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+    await pause();
+  };
+  const read=()=>store.snapshot().tasks.find(t=>t.id===tasks[0].id);
+  await js(`(()=>{const dataTransfer=new DataTransfer();document.querySelector('.ticket[data-id="${tasks[0].id}"]').dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));document.querySelectorAll('.lane')[1].dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer}));})()`);
+  await pause();
+  assert.equal(read().started,today);
+  await change(2);assert.ok(read().done);
+  await change(1);assert.ok(!read().done && read().started===today);
+  await click('.ticket .task-title');
+  assert.equal(await js('document.querySelectorAll(".lane").length'),0);
+  await click('#task-detail .detail-tabs button:nth-child(2)');
+  assert.equal(await js('document.querySelector("#task-detail .detail-tabs button:nth-child(2)").ariaSelected'),'true');
+  await click('#task-detail .detail-tabs button');
+  await click('.forma-tabs button');
+  await click('.lane[data-stage="1"] button');
+  await js(`(()=>{const form=document.querySelector('#new-form');form.elements.title.value='验证看板创建';form.requestSubmit()})()`);
+  await pause();
+  assert.equal(store.snapshot().tasks.find(t=>t.title==='验证看板创建')?.started,today);
+  await click('.forma-tabs button:last-child');
+  await click('[data-view=calendar]');
+  assert.ok(await js('document.querySelector("#calendar-view").offsetWidth>0 && !document.querySelector(".forma-list").offsetWidth'));
+  await shot('calendar');
+  await click('[data-view=today]');
+  mainWindow.setSize(960,620);
+  await shot('small');
+  await click('.forma-tabs button');
+  await shot('small-board');
+  assert.ok(await js('Array.from(document.querySelectorAll(".lane")).every(el=>el.scrollWidth<=el.clientWidth+1)'));
+  await openSettingsWindow('appearance');
+  const settings=getSettings();
+  await shot('settings',settings);
+  await click('.forma-colors button:nth-child(2)',settings);
+  assert.equal(await js('document.documentElement.style.getPropertyValue("--accent-ink")'),'#715370');
+  await openSettingsWindow('account');
+  await pause();
+  assert.ok(await js('!!document.querySelector("#settings-account").offsetHeight',settings));
+  await shot('account',settings);
+  for(const tab of ['startup','keyboard','data','about','appearance']){
+    await click('#tab-'+tab,settings);
+    assert.ok(await js(`!document.querySelector('#settings-${tab}').hidden`,settings));
+    if(tab==='keyboard'){
+      await js(`(()=>{const s=document.querySelector('#forma-wheel');s.value='zoom';s.dispatchEvent(new Event('change'))})()`,settings);
+      await click('[data-view=gantt]');
+      await js('document.querySelector("#gantt-view").dispatchEvent(new WheelEvent("wheel",{deltaY:-100}))');
+      assert.equal(await js('document.querySelector("[data-scale=week]").ariaPressed'),'true');
+      await shot('gantt');
+    }
+  }
+  settings.setSize(680,480);
+  await click('[data-action=theme-dark]',settings);
+  await shot('small-settings',settings);
+  await js(`(()=>{const s=document.querySelector('.settings-tabs input');s.value='滚轮';s.dispatchEvent(new Event('input'))})()`,settings);
+  assert.equal(await js('document.querySelector("#tab-keyboard").ariaSelected',settings),'true');
+  await shot('keyboard',settings);
+  return {board:true,settings:true};
+}

@@ -57,6 +57,7 @@ const displayDate = date => date ? date.replaceAll('-', '.') : '尚未安排';
 const shortDate = date => date ? `${Number(date.slice(5,7))}/${Number(date.slice(8,10))} · ${lunarText(date)}` : '未安排';
 const taskIdAttr = task => `data-task="${esc(task.id)}"`;
 const native = window.toz;
+const forma = window.tozForma ? await window.tozForma : null;
 let dataVersion = 0,profileEpoch;
 let projects = [...DEFAULT_PROJECTS];
 let editingTask = null, editingProject=null, projectRenames={};
@@ -116,6 +117,7 @@ try {
 const notebook=mountNotebook({
   matches:task=>noteHits(task),snapshot:()=>({tasks,profileEpoch,version:dataVersion}),escape:esc,icon:svg,toast,refresh:render,
   selectTask(task){
+    forma?.showList();
     selected=task.id;historyOnly=false;
     if(view==='calendar'||view==='gantt')calendarDetailOpen=true;
     if(mode==='widget')setMode('both');
@@ -299,6 +301,7 @@ function renderList() {
   $('#gantt-view').hidden=!isGantt;
   $('.task-column').hidden = isWide;
   $('#task-detail').hidden = isWide && !calendarDetailOpen;
+  forma?.renderBoard(view,list);
   if (isCalendar) renderCalendar();
   if(isGantt)gantt.render();
   if(beforeGlobalSearch!==null)$('#global-search').value=query;
@@ -575,6 +578,7 @@ $('#new-form').addEventListener('submit',event=>{
       if(!created.length)throw new Error('此周期在结束日期前没有执行日期');
       recurrences.push(series);task=created[0];
     }
+    forma?.initializeTask(task);
     tasks.unshift(...created);prefs.taskOrder=[...created.map(t=>t.id),...prefs.taskOrder];selected=task.id;
     query='';beforeGlobalSearch=null;$('#global-search').value='';$('#task-search').value='';
     if(view==='gantt'){gantt.reveal(task);calendarDetailOpen=false;}
@@ -582,7 +586,7 @@ $('#new-form').addEventListener('submit',event=>{
     else view=todayTasks([task]).length?'today':upcomingTasks([task]).length?'upcoming':'all';
     historyOnly=false;const ok=save();render();reportRenderer();
     if(!ok){form.querySelector('.form-error').textContent=saveError;return;}
-    $('#new-dialog').close();toast('待办已创建，点击“开始任务”记录首次开始');
+    $('#new-dialog').close();toast(task.done?'已创建并完成任务':task.started?'已创建任务并记录首次开始':'待办已创建，点击“开始任务”记录首次开始');
   }catch(error){form.querySelector('.form-error').textContent=error.message;}
 });
 $('#reschedule-form').addEventListener('submit',event=>{
@@ -640,6 +644,7 @@ if(native?.surface==='quick-add'){
   $('#new-dialog').prepend(titlebar);
   $('#new-dialog').addEventListener('close',()=>nativeCommand('close-quick-add'));
 }
+forma?.mount({render,toast,mutate,startTask,toggleDone,svg});
 mountDatePickers();hydrateIcons();mountDesktopSettings(toast,{setReading:setReadingPreference});if(!saveError)ensureRecurrences();
 if(native)selected=viewTasks().items[0]?.id||null;
 render();
@@ -663,6 +668,7 @@ if(native){
   });
   native.onState(snapshot=>{if(snapshot.version>dataVersion)applySnapshot(snapshot);if(native.surface==='settings')refreshDesktopSettings().catch(error=>toast(error.message));});
   native.onCommand(async command=>{if(!command)return;if(command.action==='review-draft'){notebook.leave();return;}if(notebook.editing()){toast('请先保存正在编辑的笔记');return;}
+    if(['select','add-subtask'].includes(command.action)||command.key==='select')forma?.showList();
     if(command.action==='mac-menu'&&native.platform==='darwin'){
       if($('dialog[open]')){toast('请先完成当前操作');return;}
       if(command.key==='select'){
@@ -792,7 +798,7 @@ function contextCommand(key,entity,value){
   if(key==='edit-subtask'){openSubtaskEdit(task.id,entity.subId);return;}
   if(key==='edit-task'){if(native?.surface==='widget')nativeCommand('open-main',{action:'edit',id:task.id});else openEdit(task);return;}
   if(key==='reschedule'){openReschedule(task.id);return;}
-  if(key==='add-subtask'){if(native?.surface==='widget'){nativeCommand('open-main',{action:'add-subtask',id:task.id});return;}selected=task.id;view='all';notebook.page('summary');$('#subtask-form input')?.focus();return;}
+  if(key==='add-subtask'){forma?.showList();if(native?.surface==='widget'){nativeCommand('open-main',{action:'add-subtask',id:task.id});return;}selected=task.id;view='all';notebook.page('summary');$('#subtask-form input')?.focus();return;}
   if(key==='pin'){mutate(()=>toggleTaskPin(task),task.top?'已取消置顶':'任务已置顶');return;}
   if(key==='complete'){mutate(()=>toggleDone(task),task.done?'任务已重新打开':'任务已完成');return;}
   if(key==='start'){mutate(()=>startTask(task),'已记录首次开始日期');return;}
