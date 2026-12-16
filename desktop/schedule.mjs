@@ -171,6 +171,16 @@ export function renderAgenda(weeks,month,today,taskMarkup,select){
     agenda.querySelector('.agenda-list').innerHTML=tasks.map(t=>taskMarkup(t,day)).join('')||'<p>当天没有匹配事项</p>';
   }
   agenda.onclick=event=>{
+    const task=event.target.closest('.calendar-task-title');
+    if(task){
+      // The shared calendar handler rebuilds the scroll container. Only update the detail pane.
+      event.stopPropagation();
+      const top=task.getBoundingClientRect().top;
+      select(task.dataset.task);
+      scroll.scrollTop+=task.getBoundingClientRect().top-top;
+      $('#task-detail [data-action="calendar-close-detail"]')?.focus({preventScroll:true});
+      return;
+    }
     const button=event.target.closest('.agenda-day');
     if(!button)return;
     day=button.dataset.date;
