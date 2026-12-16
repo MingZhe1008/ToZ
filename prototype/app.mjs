@@ -57,6 +57,8 @@ const displayDate = date => date ? date.replaceAll('-', '.') : '尚未安排';
 const shortDate = date => date ? `${Number(date.slice(5,7))}/${Number(date.slice(8,10))} · ${lunarText(date)}` : '未安排';
 const taskIdAttr = task => `data-task="${esc(task.id)}"`;
 const native = window.toz;
+const glassWidget = native?.surface==='widget' && ['win32','darwin','linux'].includes(native.platform);
+const addingStarted = native?.surface==='quick-add' && new URLSearchParams(location.search).get('stage')==='active';
 const forma = window.tozForma ? await window.tozForma : null;
 let dataVersion = 0,profileEpoch;
 let projects = [...DEFAULT_PROJECTS];
@@ -239,10 +241,10 @@ function viewTasks() {
 }
 function taskMeta(task, widget = false) {
   const days=duration(task),count=postponements(task).length,out=[];
-  if(!widget)out.push(`<span class="tag" data-project="${esc(task.project)}" style="--project-color:${projectColor(task.project)}">${esc(task.project)}</span>`);
-  if(days!==null&&widget)out.push(`<span>${task.done?'历时':'持续'} ${days} 天</span>`);
+  if(!widget||glassWidget)out.push(`<span class="tag" data-project="${esc(task.project)}" style="--project-color:${projectColor(task.project)}">${esc(task.project)}</span>`);
+  if(days!==null&&widget&&!glassWidget)out.push(`<span>${task.done?'历时':'持续'} ${days} 天</span>`);
   if(count)out.push(`<span class="amber">延期 ${count} 次</span>`);
-  if(task.plan&&(!task.started||task.plan!==TODAY))out.push(`<time datetime="${esc(task.plan)}" class="${task.plan<TODAY&&!task.done?'amber':''}" title="计划完成：${esc(dateText(task.plan))}">${task.plan<TODAY&&!task.done?'逾期 · ':''}${compactDay(task.plan)}</time>`);
+  if(task.plan&&(!task.started||task.plan!==TODAY))out.push(`<time datetime="${esc(task.plan)}" class="${task.plan<TODAY&&!task.done?'amber':''}" title="计划完成：${esc(dateText(task.plan))}">${task.plan<TODAY&&!task.done?'逾期 · ':''}${widget&&glassWidget&&task.plan===TODAY?'今天':compactDay(task.plan)}</time>`);
   if(!widget&&task.repeatId){const series=recurrences.find(s=>s.id===task.repeatId);out.push(`<span class="repeat-tag" title="${esc(series?recurrenceLabel(series):'周期任务')} · ${esc(dateText(task.repeatDate))}">${svg('history')}重复 · ${compactDay(task.repeatDate)}</span>`);}
   const group=!widget&&!task.done?listSeriesGroups.get(task.repeatId):null;
   if(group&&group.tasks.length>1&&group.representative.id===task.id)out.push(`<button class="repeat-instances-toggle" data-action="toggle-repeat-instances" data-repeat="${esc(task.repeatId)}" aria-expanded="${group.expanded}" aria-label="${group.expanded?'收起':'展开'}${esc(task.title)}的其余${group.tasks.length-1}期">${svg(group.expanded?'collapse':'expand')}${group.expanded?'收起':'展开'}其余 ${group.tasks.length-1} 期</button>`);
@@ -265,7 +267,7 @@ function taskRow(task, widget = false) {
   return `<div class="${widget ? 'widget-row' : 'task-row'} ${task.done ? 'completed' : ''} ${selected === task.id && !widget ? 'selected' : ''}" ${taskIdAttr(task)} ${reorderAttrs(task)} data-action="select" role="group" tabindex="0" title="长按拖动排序 · Alt + ↑ / ↓ 调整顺序" aria-label="${esc(task.title)}">
   <button class="check-button ${task.done ? 'done' : ''}" data-action="complete" ${taskIdAttr(task)} aria-label="${task.done ? '重新打开' : '完成'}：${esc(task.title)}" aria-pressed="${!!task.done}">${task.done ? svg('check') : ''}</button>
   <div class="task-body"><button class="task-title task-select" data-action="select" ${taskIdAttr(task)} aria-label="查看详情：${esc(task.title)}">${esc(task.title)}${task.top?`<span class="task-pin-indicator" title="任务已置顶">${svg('pin')}</span>`:''}</button><div class="task-meta">${taskMeta(task, widget)}</div>${visibleSubtasks(task).length?inlineSubtasks(task,widget):''}</div>
-  <button class="icon-button row-more" data-action="more" ${taskIdAttr(task)} aria-label="更多操作：${esc(task.title)}" aria-haspopup="menu">${svg('more')}</button></div>`;
+  ${widget&&glassWidget?'':`<button class="icon-button row-more" data-action="more" ${taskIdAttr(task)} aria-label="更多操作：${esc(task.title)}" aria-haspopup="menu">${svg('more')}</button>`}</div>`;
 }
 function renderList() {
   const project = view.startsWith('project:') ? view.slice(8) : '';
@@ -373,14 +375,48 @@ function renderDetail() {
   forma?.renderDetail(task,short);
   notebook.rendered();
 }
+function widgetGroups(daily) {
+  const running=daily.filter(t=>!t.done&&t.started),pending=daily.filter(t=>!t.done&&!t.started);
+  const cards=items=>items.map(task=>taskRow(task,true)).join('');
+  const group=(label,items,stage)=>`<section class="widget-group ${stage}">
+    <div class="widget-heading"><strong>${label}</strong><small>${items.length}</small>
+      <button class="icon-button" data-action="new" data-stage="${stage}" aria-label="添加到${label}">${svg('plus')}</button>
+    </div>${cards(items)}</section>`;
+  const empty=running.length||pending.length?'':`<div class="empty-state">${svg('checkCircle')}今天已安排妥当。</div>`;
+  return group('进行中',running,'active')+group('待办',pending,'todo')+empty;
+}
 function renderWidget() {
   const listScrollTop=$('#widget .widget-list')?.scrollTop||0;
   const daily=widgetTasks(),active=daily.filter(t=>!t.done),done=daily.filter(t=>t.done).length;
   $('#widget').classList.toggle('collapsed',collapsed);
-  $('#widget').innerHTML=`<div class="widget-header" title="${native?'拖动移动；双击展开或收缩':'拖动可在预览画布中移动'}"><div class="widget-title">${svg('sun')}今天</div><div class="widget-mini" id="widget-mini"></div><div class="widget-tools"><button class="icon-button" data-action="widget-menu" aria-label="浮窗选项" aria-haspopup="menu">${svg('more')}</button><button class="icon-button" data-action="collapse" aria-label="${collapsed?'展开':'折叠'}浮窗" aria-expanded="${!collapsed}">${svg(collapsed?'expand':'collapse')}</button></div></div><div class="widget-content"><div class="widget-date" title="${esc(dateText(TODAY))}">${displayDate(TODAY)}</div><div class="widget-project-filter"><select id="widget-project" aria-label="悬浮窗分区筛选"><option value="">全部分区</option>${shownProjects().map(name=>`<option value="${esc(name)}" ${prefs.widgetProject===name?'selected':''}>${esc(name)}</option>`).join('')}</select><span class="widget-filter-count">${active.length} 项待办</span></div><div class="widget-progress"><div><span>${done} / ${daily.length} 已完成</span></div></div><div class="widget-list">${active.map(t=>taskRow(t,true)).join('')||`<div class="empty-state">${svg('checkCircle')}今天已安排妥当。</div>`}</div><div class="widget-footer"><button class="widget-add" data-action="new">${svg('plus')}添加待办<kbd>N</kbd></button></div><div class="widget-bottom-label"><span>${svg('shield')}<span data-cloud-save-label ${saveError?'data-save-error="true"':''}>${saveError?'保存异常 · 请导出':''}</span></span><span>${pinned?'窗口已置顶':'窗口未置顶'}</span></div></div>`;
+  const showDone=glassWidget && $('#widget .widget-done')?.open;
+  const day=glassWidget?new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'short'}).format(new Date(TODAY+'T12:00:00')):displayDate(TODAY);
+  const date=`<div class="widget-date" title="${esc(dateText(TODAY))}">${day}</div>`;
+  const count=glassWidget
+    ? `已完成 ${done} / ${daily.length}<progress aria-label="今日完成进度" max="${daily.length||1}" value="${done}"></progress>`
+    : `${active.length} 项待办`;
+  const list=glassWidget
+    ? widgetGroups(daily)+`<details class="widget-done" ${showDone?'open':''}>
+        <summary class="widget-heading"><strong>已完成</strong><small>${done}</small>${svg('expand')}</summary>
+        ${daily.filter(t=>t.done).map(t=>taskRow(t,true)).join('')}</details>`
+    : active.map(t=>taskRow(t,true)).join('')||`<div class="empty-state">${svg('checkCircle')}今天已安排妥当。</div>`;
+  const status=glassWidget
+    ? `<div role="status" class="widget-warning" ${saveError?'data-save-error="true"':'hidden'}>${saveError?'保存异常 · 请导出':''}</div>`
+    : `<div class="widget-bottom-label"><span>${svg('shield')}<span data-cloud-save-label ${saveError?'data-save-error="true"':''}>${saveError?'保存异常 · 请导出':''}</span></span><span>${pinned?'窗口已置顶':'窗口未置顶'}</span></div>`;
+  $('#widget').innerHTML=`<div class="widget-header" title="${native?'拖动移动；双击展开或收缩':'拖动可在预览画布中移动'}"><div class="widget-title">${svg('sun')}今天</div>${glassWidget?date:''}
+    <div class="widget-mini" id="widget-mini"></div><div class="widget-tools"><button class="icon-button" data-action="widget-menu" aria-label="浮窗选项" aria-haspopup="menu">${svg('more')}</button><button class="icon-button" data-action="collapse" aria-label="${collapsed?'展开':'折叠'}浮窗" aria-expanded="${!collapsed}">${svg(collapsed?'expand':'collapse')}</button></div></div>
+    <div class="widget-content">${glassWidget?'':date}
+      <div class="widget-project-filter"><select id="widget-project" aria-label="悬浮窗分区筛选"><option value="">全部分区</option>${shownProjects().map(name=>`<option value="${esc(name)}" ${prefs.widgetProject===name?'selected':''}>${esc(name)}</option>`).join('')}</select>
+        <span class="widget-filter-count">${count}</span></div>
+      ${glassWidget?'':`<div class="widget-progress"><div><span>${done} / ${daily.length} 已完成</span></div></div>`}
+      <div class="widget-list">${list}</div>
+      <div class="widget-footer"><button class="widget-add" data-action="new">${svg('plus')}添加待办<kbd>N</kbd></button></div>
+      ${status}
+    </div>`;
+  if(glassWidget)refreshCloudChrome();
   $('#widget .widget-list').scrollTop=listScrollTop;renderMiniWidget();
 }
-function render() { contextMenu?.close();const toggle=$('.desktop-titlebar [data-action="toggle-widget"]');toggle.setAttribute('aria-pressed',String(widgetVisible));toggle.setAttribute('aria-label',widgetVisible?'隐藏悬浮框':'显示悬浮框');applyAppearance(); renderList(); renderDetail(); renderWidget(); refreshNativeDates(); refreshCloudChrome(); }
+function render() { contextMenu?.close();const toggle=$('.desktop-titlebar [data-action="toggle-widget"]');toggle.setAttribute('aria-pressed',String(widgetVisible));toggle.setAttribute('aria-label',widgetVisible?'隐藏悬浮框':'显示悬浮框');applyAppearance(); renderList(); renderDetail(); renderWidget(); refreshNativeDates(); if(!glassWidget)refreshCloudChrome(); }
 function applyAppearance(){
   document.documentElement.dataset.theme=dark?'dark':'light';
   document.documentElement.style.colorScheme=dark?'dark':'light';
@@ -432,6 +468,12 @@ document.addEventListener('change',event=>{if(event.target.id==='widget-project'
 function renderMiniWidget(){
   const root=$('#widget-mini');if(!root)return;
   const active=widgetTasks().filter(t=>!t.done),task=active.length?active[miniIndex%active.length]:null;
+  if(glassWidget&&task){
+    root.innerHTML=`<button class="check-button" data-action="complete" ${taskIdAttr(task)} aria-label="完成：${esc(task.title)}"></button>
+      <button class="widget-focus" data-action="select" ${taskIdAttr(task)}><strong>${esc(task.title)}</strong>
+      <small>${task.started?'进行中':'待办'} · 今日剩余 ${active.length} 项</small></button>`;
+    return;
+  }
   root.innerHTML=task?`<button class="mini-task" data-action="select" ${taskIdAttr(task)} title="${esc(task.title)} · ${miniIndex%active.length+1}/${active.length}"><span class="mini-task-viewport"><span class="mini-task-title">${esc(task.title)}</span></span><small>${miniIndex%active.length+1}/${active.length}</small></button>`:'<span class="mini-empty">今天暂无待办</span>';
 }
 setInterval(()=>{if(!collapsed||document.hidden)return;miniIndex++;renderMiniWidget();reportRenderer();},4000);
@@ -455,11 +497,11 @@ function applySnapshot(snapshot){
 function reportRenderer(){if(native?.smoke)native.command('smoke-ready',{surface:native.surface,version:dataVersion,tasks:tasks.length,deletedTasks:tasks.filter(t=>t.deletedAt).length,activeProjects:shownProjects(),smokeTaskProject:tasks.find(t=>t.id==='desktop-smoke-task')?.project,smokeChildTitles:visibleSubtasks(tasks.find(t=>t.id==='desktop-smoke-task')||{subtasks:[]}).map(s=>s.title),widgetTaskIDs:widgetTasks().filter(t=>!t.done).map(t=>t.id),widgetProject:prefs.widgetProject,projectColors:prefs.projectColors,menuOrder:prefs.menuOrder,topTaskIDs:ordered(tasks.filter(t=>t.top)).map(t=>t.id),lunarSeries:recurrences.filter(s=>s.rule.calendar==='lunar').length,recurringSeries:recurrences.length,recurringTasks:tasks.filter(t=>t.repeatId&&!t.cancelled&&!t.deletedAt).length,date:TODAY,view,ganttBars:$('#gantt-view').querySelectorAll('.gantt-bar').length,ganttTasks:Number($('#gantt-view').dataset.ganttTasks||0),todayTaskIDs:todayTasks(tasks).filter(t=>!t.done).map(t=>t.id),widgetSubtaskToggles:$('#widget').querySelectorAll('[data-action="toggle-subtasks"]').length,widgetOpenSubtasks:$('#widget').querySelectorAll('.inline-subtasks:not([hidden])').length,collapsed,miniTask:$('#widget-mini')?.textContent||'',projects:[...projects],dark,showWidgetButton:!!$('.desktop-titlebar [data-action="toggle-widget"]')}).catch(()=>{});}
 async function nativeCommand(name,arg){try{return await native.command(name,arg);}catch(error){toast(error.message);return false;}}
 function openDialog(id) { const d = $(id); closeDatePickers(); syncDatePickers(); d.querySelectorAll('.form-error').forEach(el=>el.textContent=''); d.showModal(); }
-function openNew(date) {
-  if(native?.surface==='widget'){nativeCommand('open-quick-add',{date});return;}
+function openNew(date,started=false) {
+  if(native?.surface==='widget'){nativeCommand('open-quick-add',{date,started});return;}
   $('#new-form').reset();
   renderProjects();if(native?.surface==='quick-add'&&prefs.widgetProject)$('#new-form').elements.project.value=prefs.widgetProject;else if(view.startsWith('project:'))$('#new-form').elements.project.value=view.slice(8);
-  editingTask=null;$('#new-dialog h2').textContent='新的待办';$('#new-form [type="submit"]').textContent='创建待办';$('#new-form .task-date-range').hidden=false;$('#range-presets').hidden=false;$('#recurrence-section').hidden=false;
+  editingTask=null;$('#new-dialog h2').textContent=addingStarted?'添加到「进行中」':'新的待办';$('#new-form [type="submit"]').textContent='创建待办';$('#new-form .task-date-range').hidden=false;$('#range-presets').hidden=false;$('#recurrence-section').hidden=false;
   $('#new-form').elements.date.value = date || (view === 'calendar' && calendarMonth !== TODAY.slice(0,7) ? calendarMonth + '-01' : TODAY);
   $('#new-form').elements.startDate.value=$('#new-form').elements.date.value;
   const lunar=lunarDate($('#new-form').elements.startDate.value);$('#new-form').elements.lunarMonth.value=Math.abs(lunar.month);$('#new-form').elements.lunarDay.value=lunar.day;
@@ -541,7 +583,7 @@ document.addEventListener('click',async event=>{
     case 'new-subtask-dated':if(task)openSubtaskEdit(task.id,null,$('#subtask-form').elements.title.value);break;
     case 'delete-edit-subtask':if(subtaskEdit?.subId){const task=tasks.find(t=>t.id===subtaskEdit.taskId);mutate(()=>deleteSubtask(task,subtaskEdit.subId),'子任务已移入回收站');$('#subtask-edit-dialog').close();}break;
     case 'history-filter':historyOnly=!historyOnly;renderDetail();break;
-    case 'new':openNew(target.dataset.newDate);break;
+    case 'new':openNew(target.dataset.newDate,target.dataset.stage==='active');break;
     case 'edit':if(native?.surface==='widget')nativeCommand('open-main',{action:'edit',id:task?.id});else openEdit(task);break;
     case 'edit-subtask':if(task)openSubtaskEdit(task.id,target.dataset.subtask);break;
     case 'trash':if(native?.surface==='widget')nativeCommand('open-main',{action:'trash'});else openTrash();break;
@@ -594,6 +636,7 @@ $('#new-form').addEventListener('submit',event=>{
       if(!created.length)throw new Error('此周期在结束日期前没有执行日期');
       recurrences.push(series);task=created[0];
     }
+    if(addingStarted)startTask(task);
     forma?.initializeTask(task);
     tasks.unshift(...created);prefs.taskOrder=[...created.map(t=>t.id),...prefs.taskOrder];selected=task.id;
     query='';beforeGlobalSearch=null;$('#global-search').value='';$('#task-search').value='';

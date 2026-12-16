@@ -108,17 +108,10 @@ html.desktop-widget #widget {
 }
 html.desktop-widget[data-theme=dark] #widget {--start:56 40 39;--middle:31 27 36;--end:52 45 70}
 html.desktop-widget.reduce-transparency #widget {background:var(--paper);backdrop-filter:none}
-html.desktop-widget #widget .widget-bottom-label {background:transparent;border-top:1px solid var(--line);color:var(--muted)}
 html.desktop-widget #widget :is(.widget-add,.widget-tools button,#widget-project) {
   border-radius:18px;background:var(--tint);color:var(--ink);border:1px solid var(--line)
 }
-html.desktop-widget #widget #widget-project {padding:5px 8px;min-width:0;max-width:60%;font-size:12px}
 html.desktop-widget #widget :is(.widget-add,.widget-tools button,#widget-project):hover {background:var(--lift)}
-html.desktop-widget #widget .widget-row {border-radius:14px;gap:8px;padding-inline:7px}
-html.desktop-widget #widget .widget-row:is(:hover,:focus-within) {background:var(--tint)}
-html.desktop-widget #widget .widget-add {padding-inline:12px}
-html.desktop-widget #widget .row-more {background:transparent;border-radius:50%}
-html.desktop-widget #widget .row-more:hover {background:var(--lift)}
 html.desktop-widget #widget .widget-list {scrollbar-width:thin;scrollbar-color:var(--tint) transparent}
 html.desktop-widget #widget .check-button.done {background:#87828c;border-color:transparent;color:white}
 html.desktop-widget .context-menu {min-width:0;padding:4px;border-radius:14px}
@@ -190,3 +183,48 @@ html.desktop .forma-themes #forma-system[aria-pressed=true]::after {
 html.desktop :is(.context-icon,.settings-tabs button>span[data-icon],.nav-item>span[data-icon],.widget-add>span[data-icon],.toolbar-add>span[data-icon]) {
   display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0
 }
+
+/* Desktop day board. Keep only the cards scrollable. */
+html.desktop-widget #widget {
+  display:flex;flex-direction:column;--card:#ffffffa6;--hover:#ffffffdf;
+
+  & .widget-header {flex:none;display:flex;align-items:center;gap:10px;padding:17px 17px 12px;height:auto}
+  & .widget-title {font-size:21px;white-space:nowrap}
+  & .widget-date {margin:0;padding:0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & .widget-tools {margin-left:auto;gap:5px;flex:none}
+  & .widget-tools button {width:29px;height:29px;border:0}
+  & .widget-tools svg,.widget-heading svg {width:16px;height:16px}
+  & .widget-content {height:auto;flex:1;min-height:0}
+  & .widget-project-filter {display:flex;align-items:center;justify-content:space-between;margin:0 17px 5px}
+  & #widget-project {border:none;flex:0 1 auto;width:auto;max-width:46%;padding:6px 10px}
+  & .widget-filter-count {display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+  & progress {appearance:none;width:min(18vw,74px);height:5px}
+  & progress::-webkit-progress-bar {background:var(--line);border-radius:8px}
+  & progress::-webkit-progress-value {background:#469b80;border-radius:8px}
+  & .widget-list {padding:0 16px;overflow:auto;max-height:none;flex:1;min-height:0}
+  & .widget-heading {display:flex;align-items:center;gap:8px;margin:9px 3px 6px;font-size:13px;min-height:24px;color:var(--ink)}
+  & .widget-heading::before {content:"";width:8px;height:8px;background:#ea8072;border-radius:50%}
+  & .active .widget-heading::before {background:#e6a03f}
+  & summary.widget-heading::before {background:#51b48c}
+  & .widget-heading small {color:var(--muted);font-weight:600}
+  & .widget-heading>:last-child {margin-left:auto;color:var(--muted)}
+  & summary {cursor:pointer}
+  & details:not([open]) summary svg {transform:rotate(-90deg)}
+  & .widget-row {background:var(--card);border:1px solid var(--line);padding:11px 12px;gap:10px;margin:0 0 8px;min-height:0;border-radius:15px}
+  & .widget-row:is(:hover,:focus-within) {background:var(--hover)}
+  & :is(.widget-row,.widget-mini)>.check-button:not(.done) {border-color:color-mix(in srgb,var(--muted) 75%,transparent)}
+  & .widget-row .task-title {font-size:14px;font-weight:600;line-height:1.45}
+  & .widget-row .task-meta {font-size:11.5px;gap:6px;margin-top:6px}
+  & .task-meta .tag {margin-right:auto}
+  & .task-meta .meta-sep {display:none}
+  & .widget-footer {border:0;margin:0;padding:9px 17px 16px}
+  & .widget-add {font-size:13px;padding:9px 13px;font-weight:600;border:0}
+  & .widget-warning {padding:0 17px 10px;color:var(--amber);font-size:12px}
+  &.collapsed :is(.widget-title,.widget-date,.widget-content) {display:none}
+  &.collapsed .widget-header {flex:1;padding:0 14px;min-height:0}
+  &.collapsed .widget-mini {display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+  & .widget-focus {text-align:left;min-width:0;padding:0;font-size:13px;color:var(--ink)}
+  & .widget-focus strong {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  & .widget-focus small {display:block;margin-top:3px;color:var(--muted);font-size:11px}
+}
+html.desktop-widget[data-theme=dark] #widget {--card:#ffffff10;--hover:#ffffff1c}

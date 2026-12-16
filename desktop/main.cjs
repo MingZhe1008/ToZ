@@ -145,7 +145,7 @@ function createWindows(){
   widgetWindow.once('ready-to-show',()=>{applyWidget();});
   screen.on('display-removed',()=>{for(const w of [mainWindow,widgetWindow]){const bounds=w.getBounds(),fit=fitBounds(bounds,{...bounds,x:screen.getPrimaryDisplay().workArea.x+40,y:screen.getPrimaryDisplay().workArea.y+40});w.setBounds(fit);}});
 }
-async function openQuickAdd(date){
+async function openQuickAdd(date,started=false){
   if(!workspaceReady)return openEntryWindow();
   if(quickAddWindow&&!quickAddWindow.isDestroyed()){
     if(quickAddWindow.isMinimized())quickAddWindow.restore();
@@ -159,7 +159,7 @@ async function openQuickAdd(date){
   const window=new BrowserWindow({x,y,width,height,minWidth:360,minHeight:420,title:'新建待办 · ToZ',...windowChrome(dark),icon:iconPath,show:false,autoHideMenuBar:true,backgroundColor:dark?'#202123':'#ffffff',alwaysOnTop:store.settings().widgetPinned,webPreferences:{preload:path.join(__dirname,'preload.cjs'),contextIsolation:true,nodeIntegration:false,sandbox:true,additionalArguments:[...(smoke?['--toz-smoke']:[]),'--toz-quick-add']}});
   quickAddWindow=window;secure(window);followWorkspaceZoom(window);
   window.on('closed',()=>{if(quickAddWindow===window)quickAddWindow=null;rendererReports.delete('quick-add');});
-  try{await window.loadFile(path.join(__dirname,'..','prototype','index.html'),{query:{date:date||''}});}
+  try{await window.loadFile(path.join(__dirname,'..','prototype','index.html'),{query:{date:date||'',stage:started?'active':'todo'}});}
   catch(error){if(!window.isDestroyed())window.destroy();throw error;}
   if(!window.isDestroyed()){window.setTitle('新建待办 · ToZ');window.show();window.focus();}
   return true;
@@ -320,7 +320,7 @@ function handlers(){
     switch(name){
       case 'smoke-ready':if(smoke){rendererReports.set(arg.surface,arg);if(arg.surface==='widget'&&arg.collapsed&&arg.miniTask)miniSamples.add(arg.miniTask);}return true;
       case 'open-main':showMain(arg);return true;
-      case 'open-quick-add':return openQuickAdd(arg?.date);
+      case 'open-quick-add':return openQuickAdd(arg?.date,arg?.started===true);
       case 'open-settings':return openSettingsWindow(arg?.tab);
       case 'close-settings':settingsWindow?.close();return true;
       case 'widget-menu':{
