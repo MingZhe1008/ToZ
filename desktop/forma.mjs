@@ -95,7 +95,9 @@ function mountSplitter(root,{kind,label,key,controls,observed,measure,unit=''}) 
   restore();
   const observer = new ResizeObserver(()=>{
     if (!handle.offsetWidth) return;
-    const {left,min,max} = measure();
+    const bounds = measure();
+    if (!bounds) return;
+    const {left,min,max} = bounds;
     handle.ariaValueMin = String(Math.round(min));
     handle.ariaValueMax = String(Math.round(max));
     handle.ariaValueNow = String(Math.round(left));
@@ -112,9 +114,11 @@ function mountSplitter(root,{kind,label,key,controls,observed,measure,unit=''}) 
   let drag;
   handle.onpointerdown = event=>{
     if (event.button !== 0 || drag) return;
+    const bounds = measure();
+    if (!bounds) return;
     handle.setPointerCapture(event.pointerId);
     handle.classList.add('dragging');
-    drag = {...measure(),x:event.clientX,id:event.pointerId};
+    drag = {...bounds,x:event.clientX,id:event.pointerId};
   };
   handle.onpointermove = event=>{
     if (event.pointerId !== drag?.id) return;
@@ -137,6 +141,7 @@ function mountSplitter(root,{kind,label,key,controls,observed,measure,unit=''}) 
     event.preventDefault();
     event.stopPropagation();
     const bounds = measure();
+    if (!bounds) return;
     localStorage[key] = resize(bounds.left + (event.key==='ArrowLeft' ? -16 : 16),bounds);
   };
 }
@@ -171,7 +176,9 @@ function mountWorkspaceSplitters() {
       kind, key, label:'调整'+label+'与任务详情宽度', observed:detail,
       controls:(kind==='list'?'task-list':kind+'-view')+' task-detail',
       measure(){
-        const left = root.querySelector(selector).getBoundingClientRect().width;
+        const pane = root.querySelector(selector);
+        if (!pane?.offsetWidth || !detail.offsetWidth) return null;
+        const left = pane.getBoundingClientRect().width;
         const total = left + detail.getBoundingClientRect().width;
         const max = total-305;
         return {left,total,min:Math.min(320,max),max};

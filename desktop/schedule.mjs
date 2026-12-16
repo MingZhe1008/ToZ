@@ -117,20 +117,7 @@ export function renderAgenda(weeks,month,today,taskMarkup,select){
     modes.ariaLabel='日历布局';
     modes.innerHTML='<button>按日</button><button>跨日排期</button>';
     root.querySelector('.calendar-subbar').prepend(modes);
-    const legend=root.querySelector('.calendar-legend');
-    const toggle=document.createElement('button');
-    toggle.className='legend-toggle';
-    toggle.textContent='分区图例';
-    legend.id='calendar-project-legend';
-    toggle.setAttribute('aria-controls',legend.id);
-    modes.after(toggle);
-    legend.parentElement.append(legend);
-    function showLegend(){
-      toggle.ariaExpanded=String(legendOpen);
-      legend.hidden=!legendOpen;
-    }
-    toggle.onclick=()=>{legendOpen=!legendOpen;showLegend();};
-    showLegend();
+    root.querySelector('.calendar-legend')?.remove();
     modes.onclick=event=>{
       if(!event.target.matches('button'))return;
       expanded=event.target===modes.lastElementChild;

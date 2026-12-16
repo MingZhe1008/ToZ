@@ -10,6 +10,7 @@ html.desktop-main .desktop-titlebar {background:var(--tint)}
 .desktop-main .client-stage {padding:clamp(12px,3vh,40px) 2.2vw;display:flex;justify-content:center}
 html.desktop-main .app-window {
   position:relative;
+  --default-pane-ratio:0.65;
   --default-side:clamp(212px,18vw,280px);
   --side-width:clamp(178px,var(--sidebar-width,var(--default-side)),min(360px,100vw - 700px));--side:calc(var(--side-width) * var(--sidebar-progress));--inset:clamp(18px,2.5vw,44px);
   --sidebar-duration:220ms;
@@ -20,7 +21,7 @@ html.desktop-main .app-window {
 }
 html.desktop-main:not(.mobile) .app-window:not(.calendar-open) {
   --panes:calc(100% - var(--side) - var(--inset) - var(--gap));
-  --list-width:clamp(0px, max(320px, var(--panes) * var(--list-ratio, 1.17 / 2.17)), var(--panes) - 305px);
+  --list-width:clamp(0px, max(320px, var(--panes) * var(--list-ratio, var(--default-pane-ratio))), var(--panes) - 305px);
   grid-template-columns:calc(var(--side) + var(--inset) - var(--gap)) var(--list-width) minmax(305px,1fr);
   grid-template-rows:auto auto auto minmax(0,1fr);gap:0 var(--gap);
   padding:var(--caption,0px) var(--inset) 27px 0
