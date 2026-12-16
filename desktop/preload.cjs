@@ -16,6 +16,10 @@ window.addEventListener('DOMContentLoaded', () => {
     style.href = '../desktop/forma-base.css';
     document.head.append(style);
   }
+  // These fields already have visible labels in both desktop form layouts.
+  for(const field of document.querySelectorAll(
+    '#new-form [name="title"], #new-form [name="note"], #project-form input[placeholder], #reschedule-form textarea[placeholder], #nickname-form input[placeholder]'
+  )) field.removeAttribute('placeholder');
   const hints = document.createElement('script');
   hints.type = 'module';
   hints.src = '../desktop/forma-hints.mjs';

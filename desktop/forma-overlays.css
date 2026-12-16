@@ -57,6 +57,16 @@ html.desktop .context-menu>button.danger {color:#ac302a}
 html.desktop[data-theme=dark] .context-menu>button.danger {color:#ff998d}
 html.desktop :is(.context-menu-separator,.account-menu-separator) {margin:5px 11px}
 
+/* Keep the close button on the title line in both dialog and quick-add layouts. */
+html.desktop :is(#new-form,#project-form,#reschedule-form,#subtask-edit-form,#delete-project-form,#nickname-form) .dialog-top {
+  float:right;margin:0 0 0 12px
+}
+html.desktop :is(#new-form,#project-form,#reschedule-form,#subtask-edit-form,#delete-project-form,#nickname-form) .dialog-eyebrow,
+html.desktop :is(#new-form,#project-form) .form-hint,
+html.desktop #recurrence-section:has(#repeat-options[hidden]) #repeat-preview {display:none}
+html.desktop :is(#new-form,#project-form,#reschedule-form,#subtask-edit-form,#delete-project-form,#nickname-form) .dialog-top+h2 {
+  margin-top:0;line-height:1.4;min-height:30px
+}
 html.desktop dialog:not(#settings-dialog)::backdrop {
   background:#150e242e;backdrop-filter:var(--sheet-blur)
 }
