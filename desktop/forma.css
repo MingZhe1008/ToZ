@@ -138,7 +138,11 @@ html.desktop.compact .setting-card .setting-row {min-height:54px;padding-block:8
 html.desktop.still * {transition:none!important;animation:none!important;scroll-behavior:auto!important}
 
 
-.forma-count {font-size:13px;color:var(--muted)}
+.forma-count {display:flex;align-items:center;gap:9px;margin-left:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.forma-count progress {appearance:none;width:clamp(48px,6vw,96px);height:5px;border:none;border-radius:5px;overflow:hidden}
+.forma-count b {font-weight:600;color:var(--ink)}
+.ticket.drop-before {box-shadow:0 -3px var(--muted)}
+.ticket.drop-after {box-shadow:0 3px var(--muted)}
 .is-board .forma-count {display:none}
 html.desktop-main .task-column .group-label.plain-todo {display:none}
 html.desktop-main .task-column .task-row:not(.selected,:hover,:focus-within) {border-radius:0}

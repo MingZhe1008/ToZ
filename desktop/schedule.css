@@ -56,9 +56,11 @@ html.desktop-main .calendar-open :is(.calendar-search,.gantt-search,.gantt-toolb
 .calendar-open .calendar-search {margin-left:auto;width:clamp(170px,20vw,260px)}
 .calendar-open .calendar-search input,.calendar-open .gantt-search input {font-size:13px;color:var(--ink)}
 .calendar-open .gantt-toolbar option {background:var(--paper)}
-.calendar-open .calendar-subbar .calendar-legend {display:none}
-.calendar-open .expanded-month .calendar-legend {display:flex;min-width:0;overflow:auto;white-space:nowrap}
-.calendar-open .expanded-month .calendar-limit {display:none}
+.calendar-open .calendar-subbar {flex-wrap:wrap}
+.calendar-open .legend-toggle {border-radius:24px;padding:9px 14px;background:var(--tint);color:var(--muted)}
+.calendar-open .legend-toggle:is(:hover,[aria-expanded=true]) {background:var(--lift);color:var(--ink)}
+.calendar-open .calendar-subbar .calendar-legend:not([hidden]) {display:flex;flex:1 0 100%;min-width:0;overflow:auto;white-space:nowrap}
+.calendar-open .calendar-limit {display:none}
 .calendar-open :is(.schedule-modes,.gantt-scale) {display:flex;flex:none;gap:2px;border:0;border-radius:30px;background:var(--tint);padding:4px}
 .calendar-open :is(.schedule-modes,.gantt-scale) button {padding:7px 20px;color:var(--muted);font-size:14px;line-height:1.55;border-radius:26px}
 .calendar-open :is(.schedule-modes,.gantt-scale) button[aria-pressed=true] {color:var(--ink);font-weight:600;background:var(--lift);box-shadow:0 2px 7px #3023330b}

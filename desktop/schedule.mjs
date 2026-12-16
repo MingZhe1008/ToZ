@@ -1,6 +1,7 @@
 import {lunarDay} from '../prototype/lunar.mjs';
 
 const $=selector=>document.querySelector(selector);
+let legendOpen=false;
 let previousView,day,expanded=false,returningToday=false;
 
 function addThemeButton(add){
@@ -52,6 +53,10 @@ export function layoutTimeline(root,period,scale,groups,resetGroups){
     const label=periodBar.querySelector('strong');
     label.title=label.textContent;
     label.textContent=period.start.slice(0,4)+' 年 '+Number(period.start.slice(5,7))+' 月';
+    for(const button of root.querySelectorAll('.gantt-dates [data-day]')){
+      const date=button.dataset.day;
+      button.title=date+' · 星期'+button.querySelector('small').textContent+' · '+lunarDay(date)+' · 点击添加待办';
+    }
     const heading=root.querySelector('.gantt-head .gantt-label');
     heading.textContent=Number(period.start.slice(5,7))+' 月';
     scroll.insertAdjacentHTML('afterbegin','<h2 class="timeline-caption">'+(scale==='week'?'本周安排':'本月安排')+'<small></small></h2>');
@@ -61,6 +66,13 @@ export function layoutTimeline(root,period,scale,groups,resetGroups){
     };
   }
   const tasks=groups.flatMap(group=>group.tasks);
+  const byId=new Map(tasks.map(task=>[task.id,task]));
+  for(const button of root.querySelectorAll('.gantt-task-name')){
+    const task=byId.get(button.dataset.task);
+    if(!task)continue;
+    const dates=button.querySelector('small')?.textContent;
+    button.title=[task.title,task.project,dates,task.done?'已完成':task.started?'进行中':'待办'].filter(Boolean).join(' · ');
+  }
   const done=tasks.filter(task=>task.done).length;
   root.querySelector('.timeline-caption small').textContent=(tasks.length-done)+' 项待办　·　'+done+' 项已完成';
   root.querySelector('.timeline-search').classList.toggle('filtered',!!root.querySelector('#gantt-search').value ||
@@ -105,6 +117,20 @@ export function renderAgenda(weeks,month,today,taskMarkup,select){
     modes.ariaLabel='日历布局';
     modes.innerHTML='<button>按日</button><button>跨日排期</button>';
     root.querySelector('.calendar-subbar').prepend(modes);
+    const legend=root.querySelector('.calendar-legend');
+    const toggle=document.createElement('button');
+    toggle.className='legend-toggle';
+    toggle.textContent='分区图例';
+    legend.id='calendar-project-legend';
+    toggle.setAttribute('aria-controls',legend.id);
+    modes.after(toggle);
+    legend.parentElement.append(legend);
+    function showLegend(){
+      toggle.ariaExpanded=String(legendOpen);
+      legend.hidden=!legendOpen;
+    }
+    toggle.onclick=()=>{legendOpen=!legendOpen;showLegend();};
+    showLegend();
     modes.onclick=event=>{
       if(!event.target.matches('button'))return;
       expanded=event.target===modes.lastElementChild;

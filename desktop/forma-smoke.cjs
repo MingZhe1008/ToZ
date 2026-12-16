@@ -39,8 +39,12 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
       await pause();
     };
     await click('[data-view=calendar]');
+    await click('.legend-toggle');
+    assert.ok(await js('document.querySelector(".calendar-legend").offsetWidth>0'));
     await shot('calendar-dark');
+    await click('.legend-toggle');
     await click('[data-view=gantt]');
+    assert.ok(await js('document.querySelector(".gantt-dates [data-day]").title.includes("星期") && document.querySelector(".gantt-task-name").title.includes("·")'));
     await shot('gantt-dark');
     await click('.gantt-heading .forma-tool');
     assert.equal(await js('document.documentElement.dataset.theme'),'light');
@@ -121,6 +125,15 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
   assert.equal(store.snapshot().tasks.find(t=>t.id===tasks[1].id).done,false);
   await click('.forma-tabs button');
   await shot('board');
+  await js(`(()=>{
+    const dataTransfer=new DataTransfer();
+    const cards=document.querySelectorAll('.lane:first-child .ticket');
+    cards[1].dispatchEvent(new DragEvent('dragstart',{bubbles:true,dataTransfer}));
+    cards[0].dispatchEvent(new DragEvent('drop',{bubbles:true,dataTransfer,clientY:cards[0].getBoundingClientRect().top}));
+  })()`);
+  await pause();
+  assert.equal(await js('document.querySelector(".ticket").dataset.id'),tasks[2].id);
+  assert.equal(store.snapshot().preferences.taskOrder[0],tasks[2].id);
   await click('.forma-tool');
   await js(`(()=>{const input=document.querySelector('#task-search');input.value='本周设计';input.dispatchEvent(new Event('input'));})()`);
   assert.equal(await js('document.querySelectorAll(".ticket").length'),1);

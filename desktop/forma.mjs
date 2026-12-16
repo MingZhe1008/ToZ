@@ -226,7 +226,7 @@ export function mount(actions) {
     return button;
   }));
   $('.day-heading').after($('.column-toolbar'));
-  $('#list-label').insertAdjacentHTML('afterend','<small class="forma-count"></small>');
+  $('#list-label').insertAdjacentHTML('afterend','<small class="forma-count"><span></span><progress max="100" aria-label="任务完成进度"></progress><b></b></small>');
   $('.column-toolbar').insertAdjacentHTML('afterend','<div class="forma-tabs" role="group" aria-label="任务视图"><button>看板</button><button>列表</button></div>');
   $('.forma-tabs').onclick=e=>{
     if(!e.target.matches('button'))return;
@@ -257,18 +257,59 @@ export function mount(actions) {
   list.addEventListener('change',e=>{
     if(e.target.matches('.ticket select'))move(e.target.closest('.ticket').dataset.id,+e.target.value);
   });
+  let dragging;
+  function dropTarget(e,lane){
+    const source=list.querySelector('.ticket.dragging');
+    const cards=[...lane.querySelectorAll('.ticket')].filter(card=>card!==source && card.dataset.top===source?.dataset.top);
+    const before=cards.find(card=>{
+      const rect=card.getBoundingClientRect();
+      return e.clientY<rect.top+rect.height/2;
+    });
+    return {card:before||cards.at(-1),after:!before};
+  }
+  function clearDrop(){
+    list.querySelectorAll('.drop-before,.drop-after').forEach(card=>card.classList.remove('drop-before','drop-after'));
+  }
+  function endDrag(){
+    list.querySelector('.ticket.dragging')?.classList.remove('dragging');
+    dragging=null;
+    clearDrop();
+  }
+  list.ondragend=endDrag;
+  list.ondragleave=e=>{if(!list.contains(e.relatedTarget))clearDrop();};
   list.ondragstart=e=>{
     const ticket=e.target.closest('.ticket');
-    if(ticket)e.dataTransfer.setData('application/x-toz-task',ticket.dataset.id);
+    if(ticket){
+      ticket.classList.add('dragging');
+      dragging=ticket.dataset.id;
+      e.dataTransfer.setData('application/x-toz-task',dragging);
+    }
   };
   list.ondragover=e=>{
-    if(e.target.closest('.lane') && e.dataTransfer.types.includes('application/x-toz-task'))e.preventDefault();
+    const lane=e.target.closest('.lane');
+    clearDrop();
+    if(!lane||!dragging)return;
+    e.preventDefault();
+    if(lane.querySelector('.ticket.dragging')){
+      const {card,after}=dropTarget(e,lane);
+      card?.classList.add(after?'drop-after':'drop-before');
+    }
   };
   list.ondrop=e=>{
     const lane=e.target.closest('.lane');
     if(!lane)return;
     e.preventDefault();
-    move(e.dataTransfer.getData('application/x-toz-task'),+lane.dataset.stage);
+    clearDrop();
+    const id=e.dataTransfer.getData('application/x-toz-task');
+    const task=current.find(t=>t.id===id);
+    if(!task||id!==dragging)return;
+    const {card,after}=dropTarget(e,lane);
+    endDrag();
+    if(stage(task)!==+lane.dataset.stage)return move(id,+lane.dataset.stage);
+    const target=current.find(t=>t.id===card?.dataset.id);
+    if(!target)return;
+    if(task.repeatId && task.repeatId===target.repeatId)return api.toast('同一周期的期次按日期排列');
+    api.reorderCard(id,target.id,after);
   };
 }
 
@@ -393,7 +434,7 @@ export function renderDetail(task,short){
   section.after(caption,note,actions);
 }
 
-export function renderBoard(view,tasks) {
+export function renderBoard(view,tasks,raw) {
   if(!$('.forma-tabs'))return;
   current=tasks;
   if(view==='today' && tasks.some(t=>!t.done) && !tasks.some(t=>t.top&&!t.done)){
@@ -401,8 +442,11 @@ export function renderBoard(view,tasks) {
   }
   const projects=$('#project-nav .eyebrow');
   if(projects)projects.textContent='我的清单';
-  const done=tasks.filter(task=>task.done).length;
-  $('.forma-count').textContent=(tasks.length-done)+' 项待办　·　'+done+' 项已完成';
+  const done=raw.filter(task=>task.done).length;
+  const percent=raw.length?Math.round(done/raw.length*100):0;
+  $('.forma-count span').textContent=done+' / '+raw.length+' 已完成';
+  $('.forma-count progress').value=percent;
+  $('.forma-count b').textContent=percent+'%';
   const available=!['calendar','gantt','done'].includes(view);
   const active=available && board;
   $('.forma-tabs').hidden=!available;
@@ -432,6 +476,7 @@ export function renderBoard(view,tasks) {
     const card=document.createElement('article');
     card.className='ticket';
     card.dataset.id=task.id;
+    card.dataset.top=String(!!task.top);
     card.draggable=true;
     row.removeAttribute('data-reorder-kind');
     row.removeAttribute('title');

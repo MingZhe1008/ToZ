@@ -301,7 +301,7 @@ function renderList() {
   $('#gantt-view').hidden=!isGantt;
   $('.task-column').hidden = isWide;
   $('#task-detail').hidden = isWide && !calendarDetailOpen;
-  forma?.renderBoard(view,list);
+  forma?.renderBoard(view,list,presentation.raw);
   if (isCalendar) renderCalendar();
   if(isGantt)gantt.render();
   const first=forma?.enterSchedule(view,selected);
@@ -660,7 +660,12 @@ if(native?.surface==='quick-add'){
   $('#new-dialog').prepend(titlebar);
   $('#new-dialog').addEventListener('close',()=>nativeCommand('close-quick-add'));
 }
-forma?.mount({render,toast,mutate,startTask,toggleDone,svg});
+forma?.mount({render,toast,mutate,startTask,toggleDone,svg,
+  reorderCard(id,target,after){
+    prefs.taskOrder=moveBefore(preferences(prefs,projects,tasks).taskOrder,id,target,after);
+    save();render();reportRenderer();
+  }
+});
 mountDatePickers();hydrateIcons();mountDesktopSettings(toast,{setReading:setReadingPreference});if(!saveError)ensureRecurrences();
 if(native)selected=viewTasks().items[0]?.id||null;
 render();
