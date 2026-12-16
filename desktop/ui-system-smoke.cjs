@@ -10,7 +10,7 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
   check(await js(mainWindow,`[...document.querySelectorAll('.desktop-titlebar [data-menu]')].map(b=>b.dataset.menu).join(',')==='toz'&&document.querySelectorAll('[data-action=toggle-widget]:not([hidden])').length===1`),'工作台仅保留 ToZ 菜单和一个浮窗开关');
   if(process.platform==='win32')check(await js(mainWindow,`(()=>{
     const logo=document.querySelector('.application-menubar [data-menu=toz]');
-    return !logo.innerText.trim() && logo.textContent.trim()==='ToZ' && logo.ariaLabel==='ToZ 菜单' && logo.querySelector('svg').getBoundingClientRect().width>0;
+    return !logo.innerText.trim() && logo.textContent.trim()==='ToZ' && logo.ariaLabel==='ToZ 菜单' && logo.querySelector('.forma-mark').getBoundingClientRect().width>0;
   })()`),'Z 图标保留可访问的 ToZ 菜单入口');
   await shot(mainWindow,'workspace.png');
   check(await js(mainWindow,`(()=>{

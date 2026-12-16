@@ -191,7 +191,7 @@ html.desktop-settings .settings-tabs {overflow:auto}
 html.desktop-main .app-window:not(.calendar-open) .sidebar {margin-right:calc(var(--inset) - var(--gap))}
 
 html.desktop-main .sidebar .app-brand {gap:9px;padding:0 12px;min-height:43px}
-html.desktop-main .app-brand>svg {fill:currentColor;stroke:none;width:34px;height:34px;flex:none}
+.forma-mark {display:block;flex:none;width:34px;height:34px;background:currentColor;mask:url("./brand.svg") center / contain no-repeat}
 html.desktop-main .sidebar .local-pill {display:none}
 .forma-global {margin-left:auto;color:var(--muted);padding:5px;display:flex}
 .forma-global svg,.forma-plus svg {width:18px;height:18px}
@@ -357,7 +357,7 @@ html.integrated-titlebar .desktop-titlebar .application-menubar [data-menu=toz] 
   border-radius:12px;color:var(--ink);transition:background-color .16s
 }
 html.integrated-titlebar .desktop-titlebar [data-menu=toz]:is(:hover,[aria-expanded=true]) {background:var(--tint)}
-html.integrated-titlebar [data-menu=toz] svg {width:23px;height:23px;fill:currentColor;stroke:none}
+html.integrated-titlebar [data-menu=toz] .forma-mark {width:23px;height:23px}
 html.desktop-main .app-window.sidebar-hidden {--sidebar-progress:0}
 html.desktop-main .app-window .sidebar {
   width:var(--side-width);
@@ -388,7 +388,7 @@ html.integrated-titlebar .desktop-titlebar .forma-global {position:absolute;left
   html.integrated-titlebar .desktop-titlebar .application-menubar [data-menu=toz] {
     margin-left:8px
   }
-  html.integrated-titlebar [data-menu=toz] svg {width:20px;height:20px}
+  html.integrated-titlebar [data-menu=toz] .forma-mark {width:20px;height:20px}
 }
 html.mac.desktop-main .desktop-titlebar .sidebar-toggle {margin-right:auto}
 html.desktop-main .desktop-titlebar .search-launch {

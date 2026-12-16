@@ -25,7 +25,20 @@ const smoke=process.argv.includes('--smoke-test')||uiReview;
 const dataArg=process.argv.find(a=>a.startsWith('--toz-data='));
 if(uiReview&&(!dataArg||!path.resolve(dataArg.slice(11)).startsWith(path.resolve('.runtime')+path.sep)))throw new Error('界面定向验收必须使用工作目录 .runtime 下的独立数据目录');
 if(dataArg)app.setPath('userData',path.resolve(dataArg.slice(11)));
-app.setName('ToZ');if(process.platform==='win32')app.setAppUserModelId(APP_ID);
+app.setName('ToZ');
+// Keep the installed Start menu shortcut from supplying its old icon to source previews.
+if(process.platform==='win32'){
+  const appId=app.isPackaged?APP_ID:APP_ID+'.development';
+  app.setAppUserModelId(appId);
+  if(!app.isPackaged && !smoke){
+    const args=[process.execPath,path.resolve(__dirname,'..')];
+    if(dataArg)args.push('--toz-data='+app.getPath('userData'));
+    app.on('browser-window-created',(_,window)=>window.once('ready-to-show',()=>window.setAppDetails({
+      appId,appIconPath:path.resolve(__dirname,'../build/icon.ico'),
+      relaunchCommand:args.map(arg=>'"'+arg+'"').join(' '),relaunchDisplayName:'ToZ'
+    })));
+  }
+}
 let noteEditor=false;
 let mainWindow,widgetWindow,quickAddWindow,settingsWindow,entryWindow,tray,store,startup,cloud,quitting=false,widgetIgnore=false,workspaceReady=false;
 let desktopLayer;
@@ -83,7 +96,7 @@ function enterWorkspace(show=true){
   else if(show){showMain();applyWidget();}
   if(entryWindow){entryWindow.destroy();entryWindow=null;}
   if(!smoke&&!tray){
-    tray=new Tray(mac?mac.trayIcon(nativeImage):nativeImage.createFromPath(iconPath).resize({width:20,height:20}));
+    tray=new Tray(mac?mac.trayIcon(nativeImage):nativeImage.createFromPath(iconPath).resize({width:32,height:32,quality:'best'}));
     updateTrayStatus();
     if(mac){
       const popup=()=>{if(!workspaceReady)return showMain();tray.popUpContextMenu(trayMenu());};

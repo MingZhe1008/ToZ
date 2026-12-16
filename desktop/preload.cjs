@@ -16,6 +16,14 @@ window.addEventListener('DOMContentLoaded', () => {
     style.href = '../desktop/forma-base.css';
     document.head.append(style);
   }
+  // Replace the shared prototype's legacy artwork only on desktop surfaces.
+  for(const image of document.querySelectorAll('img[src="./icon.svg"]')) image.src='../build/icon.png';
+  const favicon=document.querySelector('link[rel="icon"]');
+  if(favicon)favicon.href='../build/icon.png';
+  for(const badge of document.querySelectorAll('.entry-wordmark,.brand-mark,.dock-brand')){
+    badge.replaceChildren();
+    badge.classList.add('desktop-badge');
+  }
   // These fields already have visible labels in both desktop form layouts.
   for(const field of document.querySelectorAll(
     '#new-form [name="title"], #new-form [name="note"], #project-form input[placeholder], #reschedule-form textarea[placeholder], #nickname-form input[placeholder]'

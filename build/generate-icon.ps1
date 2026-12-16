@@ -1,23 +1,35 @@
 Add-Type -AssemblyName System.Drawing
-$iconRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
-$bitmap = [System.Drawing.Bitmap]::new(256,256)
+$iconRoot = $PSScriptRoot
+# Both native icons and the desktop title bar use the same 32-unit silhouette.
+[xml]$logo = Get-Content (Join-Path $iconRoot '../desktop/brand.svg') -Raw
+$points = foreach ($pair in $logo.svg.polygon.points.Split(' ')) {
+  $x,$y = $pair.Split(',')
+  [System.Drawing.PointF]::new([float]$x,[float]$y)
+}
+function Draw-ToZMark([System.Drawing.Graphics]$canvas, [float]$scale, [float]$size) {
+  $canvas.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $canvas.TranslateTransform(($size - 31*$scale)/2, ($size - 31*$scale)/2)
+  $canvas.ScaleTransform($scale,$scale)
+  $canvas.FillPolygon([System.Drawing.Brushes]::White,[System.Drawing.PointF[]]$points)
+}
+# Monochrome 18pt @2x template for the macOS menu bar.
+$template = [System.Drawing.Bitmap]::new(36,36)
+$canvas = [System.Drawing.Graphics]::FromImage($template)
+Draw-ToZMark $canvas 1.1 36
+$template.Save((Join-Path $iconRoot '../desktop/brandTemplate.png'),[System.Drawing.Imaging.ImageFormat]::Png)
+$canvas.Dispose();$template.Dispose()
+$bitmap = [System.Drawing.Bitmap]::new(1024,1024)
 $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
 $graphics.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
-$graphics.TextRenderingHint = [System.Drawing.Text.TextRenderingHint]::AntiAliasGridFit
-$graphics.Clear([System.Drawing.Color]::Transparent)
 $shape = [System.Drawing.Drawing2D.GraphicsPath]::new()
-$shape.AddArc(8,8,88,88,180,90);$shape.AddArc(160,8,88,88,270,90)
-$shape.AddArc(160,160,88,88,0,90);$shape.AddArc(8,160,88,88,90,90)
+$shape.AddArc(32,32,400,400,180,90);$shape.AddArc(592,32,400,400,270,90)
+$shape.AddArc(592,592,400,400,0,90);$shape.AddArc(32,592,400,400,90,90)
 $shape.CloseFigure()
 $brush = [System.Drawing.SolidBrush]::new([System.Drawing.Color]::FromArgb(16,16,18))
 $graphics.FillPath($brush,$shape)
-$font = [System.Drawing.Font]::new('Segoe UI Semibold',152,[System.Drawing.FontStyle]::Regular,[System.Drawing.GraphicsUnit]::Pixel)
-$format = [System.Drawing.StringFormat]::new()
-$format.Alignment = [System.Drawing.StringAlignment]::Center
-$format.LineAlignment = [System.Drawing.StringAlignment]::Center
-$graphics.DrawString('tz',$font,[System.Drawing.Brushes]::White,[System.Drawing.RectangleF]::new(0,-12,256,256),$format)
+Draw-ToZMark $graphics 26 1024
 $bitmap.Save((Join-Path $iconRoot 'icon.png'),[System.Drawing.Imaging.ImageFormat]::Png)
-$graphics.Dispose();$shape.Dispose();$brush.Dispose();$font.Dispose();$format.Dispose()
+$graphics.Dispose();$shape.Dispose();$brush.Dispose()
 $sizes = @(16,24,32,48,64,128,256)
 $entries = @()
 foreach($size in $sizes){

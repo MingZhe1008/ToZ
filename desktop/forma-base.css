@@ -1,6 +1,10 @@
 @import "./forma-overlays.css";
 @import "./font-settings.css";
 
+html.desktop .desktop-badge {
+  background:transparent url("../build/icon.png") center / contain no-repeat;
+  padding:0;border:0;box-shadow:none
+}
 html.desktop {
   --wash:radial-gradient(ellipse 38% 70% at 0 81%,#ffb17d,transparent 94%),radial-gradient(ellipse 45% 55% at 80% 70%,#cbc6eb,transparent 94%),linear-gradient(113deg,#f2d8dd,#f5f2f3 44%,#e4dff8);
   --shell:#ffffff47;--panel:#ffffff21;--edge:#ffffffdd;--glass:#ffffff58;--lift:#ffffffbf;--rim:#ffffff9c;--tint:#2c1e300e;
@@ -71,8 +75,6 @@ html.desktop :is(.entry-titlebar,.quick-add-titlebar),
 html.desktop-settings .desktop-titlebar {background:transparent;border-bottom:0;color:var(--ink)}
 html.desktop-entry .entry-story {background:var(--shell);border-color:var(--line)}
 html.desktop-entry .entry-access {background:var(--panel)}
-html.desktop-entry .entry-wordmark {background:var(--sheet-action);color:var(--contrast);border-radius:18px}
-html.desktop-entry .entry-wordmark span {color:inherit}
 html.desktop-entry .entry-form-content {
   padding:clamp(16px,3vw,26px);max-width:390px;border-radius:24px;
   background:var(--glass);border:1px solid var(--rim);box-shadow:0 12px 42px #382c4612

@@ -61,7 +61,7 @@ function integrateTitlebar() {
   bar.querySelector('[data-action="toggle-widget"]').hidden = true;
   if (window.toz.platform !== 'win32') return;
   const logo = bar.querySelector('[data-menu="toz"]');
-  const mark = $('.app-brand > svg');
+  const mark = $('.app-brand > .forma-mark');
   mark.setAttribute('aria-hidden','true');
   // The shared menu uses the trigger's textContent for its heading.
   const name = document.createElement('span');
@@ -201,7 +201,7 @@ export function mount(actions) {
     const button=$('#gantt-view [data-scale="'+(zoomIn?'week':'month')+'"]');
     if(button && button.ariaPressed!=='true')button.click();
   },{passive:false});
-  $('.app-brand .brand-mark').outerHTML = '<svg width="34" height="34" viewBox="0 0 32 32" fill="currentColor"><path d="M3 6L28 2l-3 6L3 13zM25 8L11 29l-6-1L17 10zm-14 21 5-7 12-4v6z"/></svg>';
+  $('.app-brand .brand-mark').outerHTML = '<span class="forma-mark" aria-hidden="true"></span>';
   $('.sidebar-bottom').insertAdjacentHTML('afterbegin',`
     <button class="nav-item" data-action="toggle-widget">${api.svg('layers')}桌面浮窗</button>
     <button class="nav-item" data-action="settings">${api.svg('settings')}设置</button>`);

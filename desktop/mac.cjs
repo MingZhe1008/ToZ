@@ -58,19 +58,8 @@ function todayMenu(tasks,{add,command,select},date=new Date().toLocaleDateString
 
 // A monochrome check in a broken ring. macOS supplies the contrast in either theme.
 function trayIcon(nativeImage){
-  const size=36,pixels=Buffer.alloc(size*size*4);
-  const distance=(x,y,ax,ay,bx,by)=>{
-    const dx=bx-ax,dy=by-ay;
-    const t=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)));
-    return Math.hypot(x-ax-t*dx,y-ay-t*dy);
-  };
-  for(let i=0;i<size*size;i++){
-    const x=i%size+.5,y=Math.floor(i/size)+.5;
-    const ring=x>21&&y<14?Infinity:Math.abs(Math.hypot(x-17,y-19)-13);
-    const check=Math.min(distance(x,y,11,18,17,24),distance(x,y,17,24,31,7));
-    pixels[4*i+3]=255*Math.max(0,Math.min(1,2.15-Math.min(ring,check)));
-  }
-  const icon=nativeImage.createFromBitmap(pixels,{width:size,height:size,scaleFactor:2});
+  const file=require('node:path').join(__dirname,'brandTemplate.png');
+  const icon=nativeImage.createFromBuffer(require('node:fs').readFileSync(file),{scaleFactor:2});
   icon.setTemplateImage(true);
   return icon;
 }
