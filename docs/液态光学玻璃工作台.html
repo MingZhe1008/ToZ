@@ -303,6 +303,30 @@ dialog .note p{white-space:pre-wrap;overflow-wrap:anywhere}
   #wall{display:none}
   .glass{background:var(--paper);backdrop-filter:none;border:1px solid var(--line)}
 }
+/* 深色并排视图只在工作区外沿绘制玻璃。抽屉与时间视图的浮层保留独立底色。 */
+@container screen (min-width:700px){
+  :root:not(.light) .space{
+    --divider:linear-gradient(transparent,#d8e3ff1a 12%,#d8e3ff1a 88%,transparent);
+    border-radius:28px;overflow:hidden;background:#192332ed;
+    box-shadow:inset 0 0 0 1px #e2efff21,inset 0 1px 1px #ffffff25,0 12px 32px -10px var(--shade);
+  }
+  :root:not(.light) .space :is(.sidebar:not(.drawer),.list,.time,.inspector:not(.over)){
+    background:none;border:0;border-radius:0;box-shadow:none;
+    -webkit-backdrop-filter:none;backdrop-filter:none;
+  }
+  :root:not(.light) .space .sidebar:not(.drawer){
+    background:var(--divider) right center / 1px 100% no-repeat;
+  }
+  :root.solid:not(.light) .space{background:var(--paper);box-shadow:none}
+  @media(prefers-reduced-transparency:reduce),(forced-colors:active){
+    :root:not(.light) .space{background:var(--paper);box-shadow:none;border:1px solid var(--line)}
+  }
+}
+@container screen (min-width:860px){
+  :root:not(.light) .space .inspector:not(.over){
+    background:var(--divider) left center / 1px 100% no-repeat;
+  }
+}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
