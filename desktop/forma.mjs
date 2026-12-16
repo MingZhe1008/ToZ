@@ -68,70 +68,109 @@ function integrateTitlebar() {
   document.documentElement.classList.add('integrated-titlebar');
 }
 
-function mountListSplitter(panel) {
-  const workspace = $('.app-window'), detail = $('#task-detail');
+function mountSplitter(root,{kind,label,key,controls,observed,measure,unit=''}) {
+  const property = '--'+kind+(unit ? '-width' : '-ratio');
   const handle = document.createElement('div');
-  handle.className = 'list-splitter';
+  handle.className = 'pane-splitter '+kind+'-splitter';
   handle.tabIndex = 0;
   handle.role = 'separator';
   handle.ariaOrientation = 'vertical';
-  handle.ariaLabel = '调整清单与任务详情宽度';
-  handle.setAttribute('aria-controls','task-list task-detail');
-  panel.after(handle);
+  handle.ariaLabel = label;
+  handle.setAttribute('aria-controls',controls);
+  root.append(handle);
 
   function restore() {
-    const ratio = Number(localStorage.formaListRatio);
-    if (ratio > 0 && ratio < 1) workspace.style.setProperty('--list-ratio',ratio);
-    else workspace.style.removeProperty('--list-ratio');
+    const value = Number(localStorage[key]);
+    if (Number.isFinite(value) && value>0 && (unit || value<1))
+      root.style.setProperty(property,value+unit);
+    else root.style.removeProperty(property);
   }
   restore();
-  function widths() {
-    const left = panel.getBoundingClientRect().width;
-    return {left,total:left + detail.getBoundingClientRect().width};
-  }
-  new ResizeObserver(()=>{
+  const observer = new ResizeObserver(()=>{
     if (!handle.offsetWidth) return;
-    const {left,total} = widths();
-    handle.ariaValueNow = String(Math.round(left / total * 100));
-    handle.ariaValueMin = String(Math.round(Math.min(320,total-305) / total * 100));
-    handle.ariaValueMax = String(Math.round((total-305) / total * 100));
-  }).observe(panel);
+    const {left,min,max} = measure();
+    handle.ariaValueMin = String(Math.round(min));
+    handle.ariaValueMax = String(Math.round(max));
+    handle.ariaValueNow = String(Math.round(left));
+    handle.ariaValueText = Math.round(left)+' 像素';
+  });
+  for(const node of [root,handle,observed]) observer.observe(node);
 
-  function resize(left,total) {
-    const ratio = Math.min(total-305,Math.max(320,left)) / total;
-    workspace.style.setProperty('--list-ratio',ratio);
-    return ratio;
+  function resize(left,{min,max,total}) {
+    const width = Math.min(max,Math.max(min,left));
+    const value = total ? width/total : width;
+    root.style.setProperty(property,value+unit);
+    return value;
   }
   let drag;
   handle.onpointerdown = event=>{
     if (event.button !== 0 || drag) return;
     handle.setPointerCapture(event.pointerId);
     handle.classList.add('dragging');
-    drag = {...widths(),x:event.clientX,id:event.pointerId};
+    drag = {...measure(),x:event.clientX,id:event.pointerId};
   };
   handle.onpointermove = event=>{
     if (event.pointerId !== drag?.id) return;
-    drag.ratio = resize(drag.left + event.clientX - drag.x,drag.total);
+    drag.value = resize(drag.left + event.clientX - drag.x,drag);
   };
   function finish(event) {
     if (event.pointerId !== drag?.id) return;
-    if (event.type==='pointerup' && drag.ratio) localStorage.formaListRatio = drag.ratio;
+    if (event.type==='pointerup' && drag.value) localStorage[key] = drag.value;
     drag = null;
     handle.classList.remove('dragging');
     restore();
   }
   handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish;
   handle.ondblclick = ()=>{
-    localStorage.removeItem('formaListRatio');
+    localStorage.removeItem(key);
     restore();
   };
   handle.onkeydown = event=>{
     if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
     event.preventDefault();
     event.stopPropagation();
-    const {left,total} = widths();
-    localStorage.formaListRatio = resize(left + (event.key==='ArrowLeft' ? -16 : 16),total);
+    const bounds = measure();
+    localStorage[key] = resize(bounds.left + (event.key==='ArrowLeft' ? -16 : 16),bounds);
   };
+}
+
+function mountNavigationSplitter(settings) {
+  const root = $(settings?'.settings-layout':'.app-window');
+  const menu = root.querySelector(settings?'.settings-tabs':'.sidebar');
+  const kind = settings?'settings':'sidebar';
+  if (!menu.id) menu.id = kind+'-menu';
+  mountSplitter(root,{
+    kind, label:settings?'调整设置菜单宽度':'调整侧边栏宽度',
+    key:settings?'formaSettingsWidth':'formaSidebarWidth',
+    controls:menu.id, observed:menu, unit:'px',
+    measure(){
+      const left = menu.getBoundingClientRect().width;
+      const min = settings?170:178;
+      const limit = settings?Math.min(320,innerWidth-490):Math.min(360,innerWidth-700);
+      return {left,min,max:Math.max(min,limit)};
+    }
+  });
+}
+
+function mountWorkspaceSplitters() {
+  mountNavigationSplitter(false);
+  const root = $('.app-window'), detail = $('#task-detail');
+  for (const [kind,label,selector,key] of [
+    ['list','清单','.forma-list','formaListRatio'],
+    ['calendar','日历','.calendar-scroll','formaCalendarRatio'],
+    ['gantt','甘特图','.gantt-scroll','formaGanttRatio']
+  ]) {
+    mountSplitter(root,{
+      kind, key, label:'调整'+label+'与任务详情宽度', observed:detail,
+      controls:(kind==='list'?'task-list':kind+'-view')+' task-detail',
+      measure(){
+        const left = root.querySelector(selector).getBoundingClientRect().width;
+        const total = left + detail.getBoundingClientRect().width;
+        const max = total-305;
+        return {left,total,min:Math.min(320,max),max};
+      }
+    });
+  }
 }
 
 export function mount(actions) {
@@ -191,7 +230,7 @@ export function mount(actions) {
   const panel=document.createElement('section');
   panel.className='forma-list';
   list.before(panel);
-  mountListSplitter(panel);
+  mountWorkspaceSplitters();
   panel.append($('.list-controls'),list,$('.list-footer'));
   list.addEventListener('click',e=>{
     if(e.target.closest('.lane [data-action=new]')){
@@ -475,6 +514,7 @@ function appearance(){
 }
 
 function settings(){
+  mountNavigationSplitter(true);
   mountFontSettings(api.toast);
   const trash = $('#settings-data [data-action="trash"]').closest('.setting-row');
   $('#settings-data .setting-card').prepend(trash);

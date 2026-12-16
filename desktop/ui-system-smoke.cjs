@@ -17,6 +17,15 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
     handle.dispatchEvent(new MouseEvent('dblclick'));
     return changed && list.offsetWidth===start && !localStorage.formaListRatio;
   })()`),'调整清单与详情宽度后可双击还原');
+  const checkMenuResize=async(window,kind,menu)=>check(await js(window,`(()=>{
+    const handle=document.querySelector('.${kind}-splitter'),menu=document.querySelector('.${menu}');
+    const start=menu.offsetWidth;
+    handle.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight'}));
+    const wider=menu.offsetWidth>start;
+    handle.dispatchEvent(new MouseEvent('dblclick'));
+    return wider && menu.offsetWidth===start;
+  })()`),kind+' 菜单可调宽和还原');
+  await checkMenuResize(mainWindow,'sidebar','sidebar');
   const sidebar=await js(mainWindow,`(async()=>{
     const toggle=document.querySelector('.sidebar-toggle');
     const panel=document.getElementById(toggle.getAttribute('aria-controls'));
@@ -70,6 +79,7 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
   check(Math.abs(settings.webContents.getZoomFactor()-2/3)<0.001,'后开设置窗口沿用工作台缩放');
   mainWindow.webContents.setZoomFactor(originalZoom);
   settings.webContents.setZoomFactor(originalZoom);
+  await checkMenuResize(settings,'settings','settings-tabs');
   check(await js(mainWindow,`!document.querySelector('#settings-dialog').open`),'主窗口的设置入口打开独立窗口');
   check(await js(settings,`[...document.querySelectorAll('.settings-tabs [role=tab]')].map(tab=>tab.dataset.settingsTab).join(',')==='startup,appearance,keyboard,data,about'&&!!document.querySelector('[data-native-action="import"]')`),'独立设置包含五个分类与真实恢复入口');
   await js(settings,`document.querySelector('#tab-startup').click();document.querySelector('[data-native-action=recover-interaction]').click()`);

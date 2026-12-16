@@ -9,7 +9,9 @@
 html.desktop-main .desktop-titlebar {background:var(--tint)}
 .desktop-main .client-stage {padding:clamp(12px,3vh,40px) 2.2vw;display:flex;justify-content:center}
 html.desktop-main .app-window {
-  --side-width:clamp(212px,18vw,280px);--side:calc(var(--side-width) * var(--sidebar-progress));--inset:clamp(18px,2.5vw,44px);
+  position:relative;
+  --default-side:clamp(212px,18vw,280px);
+  --side-width:clamp(178px,var(--sidebar-width,var(--default-side)),min(360px,100vw - 700px));--side:calc(var(--side-width) * var(--sidebar-progress));--inset:clamp(18px,2.5vw,44px);
   --sidebar-duration:220ms;
   background:linear-gradient(to right,transparent var(--side),var(--panel) var(--side)),var(--shell);
   border:1.5px solid var(--edge);border-radius:30px;overflow:hidden;max-width:1600px;
@@ -46,20 +48,30 @@ html.desktop-main .task-column .toolbar-add {background:var(--accent-ink);color:
 .forma-tabs button {line-height:1.55;padding:7px 27px;color:var(--muted);border-radius:30px;font-size:14px}
 .forma-tabs [aria-pressed=true],html.desktop-main .task-row.selected {background:var(--lift);color:var(--ink);box-shadow:0 2px 7px #3023330b;font-weight:600}
 #progress-detail {grid-area:3/2/4/4}
-.list-splitter {display:none}
-html.desktop-main:not(.mobile) .app-window:not(.calendar-open,.is-board):has(#task-detail:not([hidden])) .list-splitter {
-  display:grid;grid-area:4/3;justify-self:start;align-self:stretch;place-items:center;
-  width:var(--gap);translate:-100% 0;cursor:col-resize;touch-action:none;z-index:2;
+.pane-splitter {
+  display:none;cursor:col-resize;touch-action:none;z-index:2;place-items:center;
   -webkit-app-region:no-drag
 }
-.list-splitter::before {
+html.desktop-main:not(.mobile) .app-window:not(.calendar-open,.is-board):has(#task-detail:not([hidden])) .list-splitter,
+.calendar-detail-open:has(#calendar-view:not([hidden])) .calendar-splitter,
+.calendar-detail-open:has(#gantt-view:not([hidden])) .gantt-splitter {
+  display:grid;grid-area:4/3;justify-self:start;align-self:stretch;
+  width:var(--gap);translate:-100% 0
+}
+.calendar-detail-open:has(#calendar-view:not([hidden])) .calendar-splitter {grid-row:3}
+.app-window:not(.sidebar-hidden) .sidebar-splitter,.settings-layout .settings-splitter {
+  display:grid;position:absolute;inset:var(--caption,0px) auto 0 var(--side);
+  width:12px;translate:-2px 0
+}
+.settings-layout .settings-splitter {inset:0 auto 0 var(--menu-width);translate:-50% 0}
+.pane-splitter::before {
   content:"";width:4px;height:min(72px,70%);border-radius:8px;
   background:var(--muted);opacity:0;transition:opacity .15s
 }
-.list-splitter:is(:hover,:focus-visible)::before {opacity:.45}
-.list-splitter:focus-visible {outline:none}
-.list-splitter:focus-visible::before,.list-splitter.dragging::before {opacity:.85;background:var(--ink)}
-.app-window:has(.list-splitter.dragging) {user-select:none;cursor:col-resize}
+.pane-splitter:is(:hover,:focus-visible)::before {opacity:.45}
+.pane-splitter:focus-visible {outline:none}
+.pane-splitter:focus-visible::before,.pane-splitter.dragging::before {opacity:.85;background:var(--ink)}
+:is(.settings-layout,.app-window):has(.pane-splitter.dragging) {user-select:none;cursor:col-resize}
 .forma-list {grid-area:4/2;min-width:0;display:flex;flex-direction:column}
 html.desktop-main .app-window:not(.calendar-open) #task-detail {grid-area:4/3;padding:21px;align-self:start;max-height:100%;min-height:0;height:auto;overflow:auto}
 html.desktop-main .app-window:not(.calendar-open) #task-detail,.app-window:not(.is-board) .forma-list,.lane,.ticket,html.desktop-settings .setting-card {
@@ -91,7 +103,7 @@ html.desktop-settings #settings-dialog .settings-layout,html.desktop-settings #s
 #settings-account {margin-top:30px}
 @media(max-width:1150px) {
   .desktop-main .client-stage {padding:10px}
-  html.desktop-main .app-window {--side-width:178px;--inset:15px;--gap:15px}
+  html.desktop-main .app-window {--default-side:178px;--inset:15px;--gap:15px}
   html.desktop-main .app-window .sidebar {padding:22px 8px}
   .app-window:not(.is-board) .forma-list,html.desktop-main .app-window:not(.calendar-open) #task-detail {padding:15px}
   .lane {padding:9px}
@@ -138,7 +150,10 @@ html.desktop-settings body {background:linear-gradient(120deg,#f7ddd6,#faf8fa 44
 html.desktop-settings[data-theme=dark] body {background:linear-gradient(120deg,#44322e,#222125,#37304a)}
 html.desktop-settings.reduce-transparency body {background:var(--paper)}
 html.desktop-settings #settings-dialog,html.desktop-settings #settings-dialog::backdrop {background:transparent;backdrop-filter:none}
-html.desktop-settings .settings-layout {grid-template-columns:clamp(170px,23vw,260px) minmax(0,1fr)}
+html.desktop-settings .settings-layout {
+  position:relative;--menu-width:clamp(170px,var(--settings-width,clamp(170px,23vw,260px)),min(320px,100vw - 490px));
+  grid-template-columns:var(--menu-width) minmax(0,1fr)
+}
 html.desktop-settings .settings-layout .settings-tabs {border:0;padding:22px 12px 12px 20px}
 
 html.desktop-settings .settings-layout .settings-tabs button {border-radius:26px;font-size:14px;padding:12px 14px}

@@ -6,7 +6,10 @@ html.desktop-main .app-window.calendar-open {
   column-gap:var(--inset);
 }
 html.desktop-main .app-window.calendar-detail-open {
-  grid-template-columns:var(--side) minmax(0,1.32fr) minmax(305px,1fr);
+  --schedule-space:calc(100% - var(--side) - 2 * var(--gap));
+  --schedule-ratio:var(--calendar-ratio,1.32 / 2.32);
+  --schedule-width:clamp(0px,max(320px,var(--schedule-space) * var(--schedule-ratio)),var(--schedule-space) - 305px);
+  grid-template-columns:var(--side) var(--schedule-width) minmax(305px,1fr);
   column-gap:var(--gap);
 }
 html.desktop-main .calendar-open :is(#calendar-view,#gantt-view):not([hidden]) {display:contents}
@@ -97,7 +100,9 @@ html.desktop-main .calendar-open:has(#gantt-view:not([hidden])) {
   --timeline-pad:21px;
 }
 html.desktop-main .calendar-detail-open:has(#gantt-view:not([hidden])) {
-  grid-template-columns:calc(var(--side) + var(--inset) - var(--gap)) minmax(0,1.17fr) minmax(305px,1fr);
+  --schedule-space:calc(100% - var(--side) - var(--inset) - var(--gap));
+  --schedule-ratio:var(--gantt-ratio,1.17 / 2.17);
+  grid-template-columns:calc(var(--side) + var(--inset) - var(--gap)) var(--schedule-width) minmax(305px,1fr);
 }
 html.desktop-main .calendar-detail-open:has(#gantt-view:not([hidden])) .sidebar {margin-right:calc(var(--inset) - var(--gap))}
 html.desktop-main #gantt-view {--gantt-label:clamp(76px,17cqi,135px);--gantt-weekend:transparent}
