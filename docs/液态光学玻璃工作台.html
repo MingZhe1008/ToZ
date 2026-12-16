@@ -13,7 +13,7 @@
   --line:#d8e3ff24;--wash:#e0ebff0d;--wash2:#e0ebff18;--paper:#172136;
   --glass:#0c1936b2;--read:#10192be9;--veil:#121f35e0;--focus:#d1eaff;
   --rim:#f4faff40;--glint:#f3fbff85;--shade:#050d2545;--lens:#ebf4ff1f;
-  --cap:#eff6ff;--oncap:#182234;--night:1;
+  --cap:#eff6ff;--oncap:#182234;--canvas:linear-gradient(#354052,#252e3c);--selected:#313e52;
 }
 :root.light{
   color-scheme:light;
@@ -21,7 +21,7 @@
   --line:#3a53861f;--wash:#3659900a;--wash2:#3e5b8912;--paper:#f8fbff;
   --glass:#ffffff8a;--read:#fbfdffed;--veil:#f7fbffdc;--focus:#245794;
   --rim:#ffffffcd;--glint:white;--shade:#2a447b23;--lens:#ffffffb8;
-  --cap:#182d51;--oncap:#fff;--night:0;
+  --cap:#182d51;--oncap:#fff;--canvas:linear-gradient(#edf1f5,#dde4ec);--selected:#e6edf5;
 }
 body{margin:0;font:14px/1.55 "Segoe UI Variable Text","Segoe UI","PingFang SC","Noto Sans SC","Microsoft YaHei UI",sans-serif;
   font-variant-numeric:tabular-nums;color:var(--ink);background:var(--paper)}
@@ -55,13 +55,7 @@ small,.small{font-size:12px;color:var(--muted)}
 .shrink{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .success{color:var(--ok)}
 .warn{color:var(--late)}
-/* 一张连续的光场。曲线只在背景绘制一次，滚动区域不做逐行模糊。 */
-#wall{position:fixed;inset:0;pointer-events:none;overflow:hidden;
-  background:radial-gradient(ellipse at 35% 20%,#f1f7ff,transparent 56%),linear-gradient(135deg,#90b6ef,#cfefff 41%,#d3c7ff 76%,#f4bed8)}
-#wall svg,#wall::before,#wall::after{position:absolute;inset:0;width:100%;height:100%}
-#wall::before{content:"";opacity:var(--night);background:radial-gradient(ellipse at 75% 82%,#5b3b80,transparent 55%),linear-gradient(140deg,#102645,#0f2249 43%,#272454 67%,#15294b)}
-#wall svg{opacity:calc(.77 + .23 * var(--night))}
-#wall::after{content:"";background:radial-gradient(ellipse 310px 123px at 1% 0%,#020c27a1,transparent),linear-gradient(180deg,#0b193957,transparent 29%,#050f2922);opacity:var(--night)}
+#wall{position:fixed;inset:0;pointer-events:none;background:var(--canvas)}
 #frame{position:relative;height:100vh;height:100dvh;width:100%;margin:auto;max-width:1760px;container:screen / inline-size}
 #board{height:100%;display:flex;flex-direction:column;padding:0 clamp(14px,1.8cqw,32px) clamp(14px,1.8cqw,32px)}
 .bar{height:clamp(80px,10vh,102px);flex:none;display:grid;grid-template-columns:1fr auto 1fr;gap:12px}
@@ -113,7 +107,7 @@ dialog .form{overflow-wrap:anywhere}
 .account b{font-weight:550}
 main{position:relative;min-width:0;min-height:0;display:flex;gap:clamp(14px,1.4cqw,24px)}
 .list,.inspector,.time{min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:auto}
-.list,.time{flex:1;background:linear-gradient(127deg,#fafbff07,transparent 38%),var(--read)}
+.list,.time{flex:1;background:var(--read)}
 .list{padding:clamp(22px,2.1cqw,36px) clamp(20px,2.1cqw,38px) 24px}
 .space:not(.selected) .list>div{max-width:890px;margin-inline:auto}
 h1{font-size:31px;letter-spacing:-1px;line-height:1.3;font-weight:650;overflow-wrap:anywhere}
@@ -130,8 +124,7 @@ h1{font-size:31px;letter-spacing:-1px;line-height:1.3;font-weight:650;overflow-w
 .item{gap:10px;min-height:clamp(61px,7.65vh,78px);padding:9px 10px;margin:0 -8px;border-radius:17px;position:relative}
 .item+.item:not(.selected)::before{content:"";position:absolute;top:0;left:48px;right:12px;height:1px;background:var(--line)}
 .item.selected+.item::before{opacity:0}
-.item.selected{background:linear-gradient(104deg,#bfe1ff1e,transparent 56%,#edc9ff11),var(--wash2)}
-.light .item.selected{background:linear-gradient(108deg,#d7e7fc,#e7edf8 52%,#f2eafa)}
+.item.selected{background:var(--selected)}
 .item:not(.selected):hover{background:var(--wash)}
 .tick{width:28px;height:38px;position:relative}
 .tick::before{content:"";height:18px;width:18px;border:1.6px solid currentColor;border-radius:100%;opacity:.72}
@@ -157,18 +150,9 @@ h1{font-size:31px;letter-spacing:-1px;line-height:1.3;font-weight:650;overflow-w
 .empty{margin:60px auto;text-align:center;color:var(--muted)}
 .empty .btn{margin:18px auto}
 /* 日期与操作分开，窄屏详情替换清单。 */
-.inspector{flex:none;width:clamp(344px,29cqw,460px);background:linear-gradient(146deg,#dbeaff0d,transparent 48%,#decfff08),var(--veil)}
-.hero{position:relative;isolation:isolate;overflow:hidden;padding:16px 24px 20px}
-.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 100% 0%,#9aaeff45,transparent 62%),linear-gradient(172deg,#b4e6ff12,transparent 78%)}
+.inspector{flex:none;width:clamp(344px,29cqw,460px);background:var(--veil)}
+.hero{padding:16px 24px 20px}
 .hero .pair{gap:6px}
-.hero::after{
-  content:"";position:absolute;z-index:-1;width:178px;height:178px;top:-78px;right:-2%;border-radius:100%;
-  transform:rotate(-35deg);opacity:.6;
-  background:radial-gradient(ellipse 54% 23% at 50% 98%,#b3e7ff80,transparent 82%),
-    radial-gradient(ellipse at 40% 32%,transparent 44%,#bbd7fc45 59%,#b4e9ff88 65%,#afc6fd22 68%,#badbff77);
-  box-shadow:inset 1px 1px 1px #fff8,inset -1px -2px 2px #c2edffbd,inset 10px -5px 8px #e7b5ff5e,0 8px 22px #8284eb33;
-  mask-image:linear-gradient(55deg,transparent 8%,#000 55%,#0008 76%,transparent)}
-.solid .hero::after{display:none}
 .state{font-size:13px;gap:8px;color:var(--muted)}
 .state .dot{width:8px;height:8px}
 .hero h2{font-size:22px;line-height:1.45;font-weight:650;margin:8px 0 18px;letter-spacing:-.4px;overflow-wrap:anywhere}
@@ -310,55 +294,20 @@ dialog .note p{white-space:pre-wrap;overflow-wrap:anywhere}
   .account{padding-top:14px}
 }
 :root.solid #wall{display:none}
-:root.solid .glass,:root.solid .hero::before{background:var(--paper);backdrop-filter:none;box-shadow:inset 0 0 0 1px var(--line)}
+:root.solid .glass{background:var(--paper);backdrop-filter:none;box-shadow:inset 0 0 0 1px var(--line)}
 :root.solid .item.selected,:root.solid .on{background:var(--wash2);box-shadow:inset 0 0 0 1px var(--rim)}
 @supports not (backdrop-filter:blur(1px)){
   .glass{background:var(--paper)}
 }
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){
   #wall{display:none}
-  .glass,.hero::before{background:var(--paper);backdrop-filter:none;border:1px solid var(--line)}
-  .hero::after{display:none}
+  .glass{background:var(--paper);backdrop-filter:none;border:1px solid var(--line)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div id="wall" aria-hidden="true">
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="none">
-<defs>
-  <linearGradient id="ocean" x1=".1" y1=".2" x2=".83" y2=".7">
-    <stop stop-color="#284eaa"/><stop offset=".17" stop-color="#72c9ff"/><stop offset=".32" stop-color="#b8f5ff"/><stop offset=".47" stop-color="#6b91ed"/><stop offset=".8" stop-color="#4060b5"/><stop offset="1" stop-color="#bbabf4"/>
-  </linearGradient>
-  <linearGradient id="iris" x1=".09" y1=".7" x2=".85" y2=".27">
-    <stop stop-color="#4f7dc8"/><stop offset=".28" stop-color="#a1a4fe"/><stop offset=".58" stop-color="#7875eb"/><stop offset=".78" stop-color="#f4bed8"/><stop offset=".89" stop-color="#c487ee"/><stop offset="1" stop-color="#809cff"/>
-  </linearGradient>
-  <linearGradient id="fold" x1=".04" y1=".5" x2=".82" y2=".38">
-    <stop stop-color="#14326d"/><stop offset=".2" stop-color="#6aa2e6"/><stop offset=".42" stop-color="#cfefff"/><stop offset=".48" stop-color="#edc6f6"/><stop offset=".55" stop-color="#9694fa"/><stop offset=".89" stop-color="#475dbc"/><stop offset="1" stop-color="#81d0ff"/>
-  </linearGradient>
-  <linearGradient id="shine"><stop stop-color="#fff" stop-opacity=".07"/><stop offset=".28" stop-color="#fff"/><stop offset=".7" stop-color="#ade8fc" stop-opacity=".3"/><stop offset="1" stop-color="#fff"/></linearGradient>
-  <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="26"/></filter>
-  <filter id="mist" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
-</defs>
-<path fill="url(#ocean)" d="M-30 -90H700C480 -72 303 173 211 386S-4 601 -50 578Z"/>
-<path fill="url(#fold)" d="M-90 -50H535C196 29 221 245 -60 338Z"/>
-<path fill="none" stroke="#a4f7ff" stroke-width="46" filter="url(#glow)" d="M-100 350C214 305 224 10 572 -44"/>
-<path fill="none" stroke="url(#shine)" stroke-width="3" d="M-100 355C214 305 224 10 572 -44"/>
-<path fill="none" stroke="#c5faff" stroke-width="12" filter="url(#mist)" d="M-90 589C351 559 161 -60 884 -40"/>
-<path fill="none" stroke="url(#shine)" stroke-width="3" d="M-90 590C351 559 161 -59 884 -39"/>
-<path fill="url(#iris)" d="M812 -80C1121 256 1264 -5 1510 135V560C1002 523 1235 99 812 -80"/>
-<path fill="none" stroke="#fbd7fa" stroke-width="36" filter="url(#glow)" d="M848 -45C1145 269 1280 -30 1510 137"/>
-<path fill="none" stroke="url(#shine)" stroke-width="3" d="M812 -80C1121 256 1264 -5 1510 135"/>
-<path fill="url(#fold)" opacity=".84" d="M-110 665C290 1075 500 19 1164 -40H1338C601 46 692 968 52 1031Z"/>
-<path fill="url(#iris)" d="M-110 665C331 1130 759 -91 1643 315V1153H-115Z"/>
-<path fill="none" stroke="#dddbff" stroke-width="78" filter="url(#glow)" d="M-110 665C331 1130 759 -91 1643 315"/>
-<path fill="none" stroke="url(#shine)" stroke-width="4" d="M-110 665C331 1130 759 -91 1643 315"/>
-<path fill="url(#ocean)" d="M-40 980C799 887 982 72 1489 532L1510 975Z"/>
-<path fill="url(#fold)" d="M330 1000C951 830 1098 390 1580 576V1000Z"/>
-<path fill="none" stroke="#e6ffff" stroke-width="22" filter="url(#mist)" d="M824 961C1351 928 1209 467 1570 515"/>
-<path fill="#6164cb" opacity=".65" stroke="#b6ecff" stroke-width="4" d="M824 961C1351 928 1209 467 1570 515V1000Z"/>
-</svg>
-</div>
+<div id="wall" aria-hidden="true"></div>
 <div id="frame"></div>
 <div id="tools"></div>
 <dialog id="pop" aria-labelledby="pop-title"></dialog>
