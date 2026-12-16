@@ -26,7 +26,10 @@ html.desktop-main:not(.mobile) .app-window:not(.calendar-open) {
 }
 html.desktop-main .app-window .sidebar {grid-row:1/-1;background:transparent;padding:24px 15px;margin-bottom:-27px;overflow:auto;backdrop-filter:none;border-right:1px solid var(--line)}
 html.desktop-main .sidebar .app-brand {font-size:28px;letter-spacing:-1px;gap:9px}
-html.desktop-main .sidebar .nav-item {border-radius:24px;font-size:14px;min-height:44px;padding:11px 14px;gap:13px;font-weight:500}
+html.desktop-main .sidebar .nav-item {border-radius:24px;font-size:14px;min-height:44px;padding:11px 14px;gap:13px;font-weight:500;transition:background-color .16s,transform .16s}
+html.desktop-main .sidebar .nav-item:not(.active):hover {background:#3021390a;box-shadow:none}
+html.desktop-main[data-theme=dark] .sidebar .nav-item:not(.active):hover {background:#ffffff0d}
+html.desktop-main .sidebar .nav-item:active {transform:scale(.98)}
 html.desktop-main .sidebar .nav-item.active {background:var(--tint);font-weight:650}
 
 html.desktop-main .sidebar .search-launch {border-radius:24px;background:var(--tint)}
