@@ -10,21 +10,66 @@ function addThemeButton(add){
   add.before(theme);
 }
 
-export function layoutTimeline(root,period,scale){
+let filtersOpen=false,grouped=false;
+export function layoutTimeline(root,period,scale,groups,resetGroups){
   if(!$('.desktop-main'))return;
-  addThemeButton(root.querySelector('.gantt-heading .primary'));
-  const label=root.querySelector('.gantt-period strong');
-  label.title=label.textContent;
-  if(scale==='week'){
-    const date=value=>Number(value.slice(5,7))+' 月 '+Number(value.slice(8))+' 日';
-    label.textContent=date(period.start)+' — '+date(period.end);
+  const scroll=root.querySelector('.gantt-scroll');
+  const toolbar=root.querySelector('.gantt-toolbar');
+  const periodBar=root.querySelector('.gantt-period');
+  if(!root.querySelector('.timeline-caption')){
+    const add=root.querySelector('.gantt-heading .primary');
+    addThemeButton(add);
+    add.lastChild.textContent='添加待办';
+    const date=$('#date-label').cloneNode(true);
+    date.removeAttribute('id');
+    root.querySelector('.gantt-heading h1').after(date);
+    const search=$('.task-column .forma-tool').cloneNode(true);
+    search.className='timeline-search';
+    search.title=search.ariaLabel='搜索与筛选';
+    add.previousElementSibling.before(search);
+    const group=document.createElement('button');
+    group.textContent='按分区分组';
+    group.className='timeline-group';
+    toolbar.append(group);
+    function update(){
+      toolbar.hidden=!filtersOpen;
+      search.ariaExpanded=String(filtersOpen);
+      root.classList.toggle('grouped',grouped);
+      group.ariaPressed=String(grouped);
+    }
+    search.onclick=()=>{
+      filtersOpen=!filtersOpen;
+      update();
+      if(filtersOpen)$('#gantt-search').focus();
+    };
+    group.onclick=()=>{
+      grouped=!grouped;
+      update();
+      if(!grouped)resetGroups();
+    };
+    update();
+    periodBar.append(toolbar.querySelector('.gantt-scale'));
+    const label=periodBar.querySelector('strong');
+    label.title=label.textContent;
+    label.textContent=period.start.slice(0,4)+' 年 '+Number(period.start.slice(5,7))+' 月';
+    const heading=root.querySelector('.gantt-head .gantt-label');
+    heading.textContent=Number(period.start.slice(5,7))+' 月';
+    scroll.insertAdjacentHTML('afterbegin','<h2 class="timeline-caption">'+(scale==='week'?'本周安排':'本月安排')+'<small></small></h2>');
+    scroll.onscroll=()=>{
+      scroll.style.setProperty('--pan',scroll.scrollLeft+'px');
+      scroll.classList.toggle('scrolled',scroll.scrollTop>50);
+    };
   }
-  const heading=root.querySelector('.gantt-head .gantt-label');
-  heading.firstChild.textContent=scale==='week'?'本周安排':'本月安排';
-  heading.querySelector('span').textContent=period.start.slice(0,4)+' 年';
-  // Sticky columns need an opaque backing only while dates scroll behind them.
-  const scroller=root.querySelector('.gantt-scroll');
-  scroller.onscroll=()=>scroller.classList.toggle('panned',scroller.scrollLeft>0);
+  const tasks=groups.flatMap(group=>group.tasks);
+  const done=tasks.filter(task=>task.done).length;
+  root.querySelector('.timeline-caption small').textContent=(tasks.length-done)+' 项待办　·　'+done+' 项已完成';
+  root.querySelector('.timeline-search').classList.toggle('filtered',!!root.querySelector('#gantt-search').value ||
+    root.querySelector('#gantt-status').value!=='all'||root.querySelector('#gantt-project').value!=='');
+  for(const bar of root.querySelectorAll('.gantt-bar')){
+    // The shared renderer has already clipped each range to the displayed period.
+    const days=Math.round(parseFloat(bar.style.width)*period.count/100);
+    for(let i=0;i<days;i++)bar.append(document.createElement('i'));
+  }
 }
 
 // Show a matching task on entry only. Closing the detail card must stay effective

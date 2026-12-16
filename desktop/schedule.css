@@ -90,89 +90,89 @@ html.desktop-main .calendar-open .month-grid {background:none}
 .calendar-open .calendar-week-bars .calendar-span {border-radius:20px}
 .calendar-open .calendar-week-bars .calendar-span:not(.is-done) {background:color-mix(in srgb,var(--project-color) 20%,var(--lift));color:var(--ink)}
 
-/* Keep sticky names and weekdays readable over the scrolling timeline. */
-html.desktop-main #gantt-view {
-  --gantt-label:clamp(170px,16vw,222px);--gantt-bg:var(--glass);
-  --gantt-label-bg:var(--lift);--gantt-header-bg:var(--glass);--gantt-weekend:var(--tint)
+/* One glass surface for the caption, names and timeline. Only scrolled
+   content needs a backing behind the sticky column and date header. */
+html.desktop-main .calendar-open:has(#gantt-view:not([hidden])) {
+  grid-template-rows:auto auto auto minmax(0,1fr) auto;
+  --timeline-pad:21px;
 }
-.calendar-open .gantt-period {grid-area:1/2/2/-1;justify-self:center;align-self:center;gap:16px;padding:8px 0 0}
-.calendar-open .gantt-period strong {font-size:14px;font-weight:500;color:var(--muted)}
-.calendar-open .gantt-table {background:transparent}
-.calendar-open #gantt-view:has([data-scale=week][aria-pressed=true]) .gantt-table {width:100%!important;min-width:calc(var(--gantt-label) + 7 * 28px)}
-.calendar-open .gantt-table :is(.gantt-label,.gantt-head) {backdrop-filter:blur(22px);border-right:none}
-.calendar-open .gantt-table .gantt-head {background:var(--lift)}
-.calendar-open .gantt-table .gantt-group .gantt-label {background:var(--tint)}
-.calendar-open .gantt-table .gantt-row {border-color:var(--line)}
-.calendar-open .gantt-dates button {border:0;gap:3px}
-.calendar-open .gantt-dates button b {font-size:14px;font-weight:500}
-.calendar-open .gantt-dates button.today b {border-radius:50%;background:var(--ink);color:var(--contrast)}
-.calendar-open .gantt-table .gantt-task-name b {font-size:14px;font-weight:600}
-.calendar-open .gantt-table .gantt-task-name small {font-size:11px;color:var(--muted)}
-.calendar-open .gantt-track {background-image:var(--gantt-weekends)}
-.calendar-open .gantt-track:before {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,var(--muted) 1px,transparent 1.4px) 0 50% / calc(100% / var(--gantt-days)) 100%;opacity:.36}
-.calendar-open .gantt-track .gantt-bar:not(:focus-visible) {outline:none}
-.calendar-open .gantt-track .gantt-bar {height:28px;top:calc(50% - 14px);border:0;background:none;padding:0;overflow:visible;box-shadow:none}
-.calendar-open .gantt-track .gantt-bar:before,.calendar-open .gantt-track .gantt-bar-fill {position:absolute;content:"";inset:7px 0;height:14px;border-radius:18px;background:var(--gantt-color)}
-.calendar-open .gantt-track .gantt-bar:before {margin:0 3px;background:color-mix(in srgb,var(--gantt-color) 80%,var(--paper))}
-.calendar-open .gantt-track .gantt-bar-fill {max-width:calc(100% - 6px);margin-left:3px}
-.calendar-open .gantt-track .gantt-bar.is-done:before {background:var(--completed-mark)}
-.calendar-open .gantt-track .gantt-bar.is-done .gantt-bar-fill {display:none}
-.calendar-open .gantt-track .gantt-bar small,.calendar-open .gantt-track .gantt-bar-title {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-.calendar-open .gantt-track .gantt-bar:is(:hover,.is-selected):before {outline:1px solid var(--muted);outline-offset:2px}
-.calendar-open .gantt-track .gantt-point >span {background:var(--gantt-color);border:none}
-.calendar-open .gantt-track .gantt-point.is-done >span {background:var(--completed-mark)}
-.calendar-open .gantt-track .gantt-summary {height:5px;border-radius:10px}
+html.desktop-main .calendar-detail-open:has(#gantt-view:not([hidden])) {
+  grid-template-columns:calc(var(--side) + var(--inset) - var(--gap)) minmax(0,1.17fr) minmax(305px,1fr);
+}
+html.desktop-main .calendar-detail-open:has(#gantt-view:not([hidden])) .sidebar {margin-right:calc(var(--inset) - var(--gap))}
+html.desktop-main #gantt-view {--gantt-label:clamp(76px,17cqi,135px);--gantt-weekend:transparent}
+#gantt-view .gantt-heading {padding:27px 0 12px;gap:10px;justify-content:flex-start}
+#gantt-view .gantt-heading>div {display:flex;align-items:center;gap:10px}
+#gantt-view .date-label {color:var(--muted);font-size:13px;margin:0 0 0 10px}
+.timeline-search {margin-left:auto;background:var(--tint);border-radius:50%;padding:11px;display:flex}
+.timeline-search svg {width:18px;height:18px}
+.timeline-search:is(:hover,.filtered,[aria-expanded=true]),.timeline-group[aria-pressed=true] {background:var(--lift)}
+#gantt-view .gantt-period {grid-area:2/2/3/-1;justify-content:flex-start;gap:12px;padding:0 0 10px;min-width:0}
+#gantt-view .gantt-period strong {color:var(--muted);font-size:13px;font-weight:400}
+#gantt-view .gantt-period button {height:28px;min-height:0;padding-block:0;font-size:13px}
+#gantt-view .gantt-period .icon-button {font-size:20px;width:28px}
+#gantt-view .gantt-scale {margin-left:auto;padding:2px}
+#gantt-view .gantt-toolbar {grid-area:3/2/4/-1;padding:4px 0 14px}
+.timeline-group {color:var(--ink);font-size:13px;border-radius:20px;background:var(--tint);padding:9px 14px}
+html.desktop-main #gantt-view .gantt-scroll {
+  grid-area:4/2;align-self:start;max-height:100%;padding:var(--timeline-pad);
+  container-type:inline-size;--gantt-bg:transparent;--gantt-header-bg:transparent;--gantt-label-bg:transparent
+}
+html.desktop-main .calendar-open:has(#gantt-view:not([hidden])) #task-detail {grid-area:4/3}
+html.desktop-main #gantt-view .gantt-footer {grid-area:5/2/6/-1}
+.timeline-caption {font-size:20px;line-height:1.45;display:flex;gap:16px;align-items:center;margin:0 0 15px;position:sticky;left:0}
+.timeline-caption small {color:var(--muted);font-size:13px;font-weight:400}
+#gantt-view:not(.grouped) .gantt-group {display:none}
+#gantt-view:has([data-scale=week][aria-pressed=true]) .gantt-table {width:100%!important;min-width:0}
+#gantt-view .gantt-row {border-bottom:1px solid var(--line);min-height:0;padding:12px 0}
+#gantt-view .gantt-group .gantt-label>button {flex-wrap:wrap;gap:4px}
+#gantt-view.grouped {--gantt-label:clamp(105px,22cqi,165px)}
+#gantt-view .gantt-label,#gantt-view .gantt-head,#gantt-view .gantt-dates button,#gantt-view .gantt-track {
+  background:transparent;backdrop-filter:none;border:0;box-shadow:none
+}
+#gantt-view .gantt-head {top:calc(-1 * var(--timeline-pad));min-height:45px;border-bottom:1px solid var(--line)}
+#gantt-view .gantt-label {padding:0;gap:0}
+#gantt-view .gantt-head .gantt-label {font-weight:400;font-size:13px;color:var(--muted)}
+#gantt-view .gantt-dates small,#gantt-view .gantt-task-name small,#gantt-view .gantt-track:after {display:none}
+#gantt-view .gantt-dates button {min-height:22px;padding:0;color:var(--ink);min-width:0}
+#gantt-view .gantt-dates button b {background:none;color:inherit;font-size:14px;font-weight:500}
+#gantt-view .gantt-dates button:hover {background:var(--tint);border-radius:12px}
+#gantt-view :is(.gantt-dates,.gantt-track) {clip-path:inset(-6px 0 -6px var(--pan,0px))}
+#gantt-view .gantt-scroll.scrolled .gantt-head {
+  background:color-mix(in srgb,var(--paper) 78%,var(--glass));backdrop-filter:blur(22px)
+}
+#gantt-view .gantt-task-name {padding:2px 4px 2px 0;min-height:40px;justify-content:center}
+#gantt-view .gantt-task-name b {font-size:13px;line-height:1.55;font-weight:600;white-space:normal;overflow-wrap:anywhere}
+#gantt-view .gantt-selected .gantt-task-name,#gantt-view .gantt-task-name:hover {background:var(--tint);border-radius:12px}
+#gantt-view .gantt-task-label>:is(.check-button,.task-pin,.gantt-schedule) {position:absolute;opacity:0;pointer-events:none;right:auto;bottom:-12px;z-index:3;width:20px;height:20px;background:var(--paper);border-radius:50%}
+#gantt-view .gantt-task-label .check-button {left:0}
+#gantt-view .gantt-task-label .check-button.done {background:var(--completed-mark)}
+#gantt-view .gantt-task-label .task-pin {left:26px}
+#gantt-view .gantt-task-label .gantt-schedule {left:52px}
+#gantt-view .gantt-task-label:is(:hover,:focus-within)>:is(.check-button,.task-pin,.gantt-schedule) {opacity:1;pointer-events:auto}
+#gantt-view .gantt-track:before {content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,var(--muted) 1px,transparent 1.3px) 0 50% / calc(100% / var(--gantt-days)) 100%}
+#gantt-view .gantt-track .gantt-bar {
+  height:30px;top:calc(50% - 15px);border:0;background:none;padding:0;gap:0;box-shadow:none;opacity:1
+}
+#gantt-view .gantt-bar:not(:focus-visible) {outline:none}
+#gantt-view .gantt-bar>:not(i) {display:none}
+#gantt-view .gantt-bar i {pointer-events:none;flex:1;height:14px;margin:0 2px;border-radius:16px;background:var(--gantt-color)}
+#gantt-view .gantt-bar:hover i {filter:brightness(1.12)}
+#gantt-view .gantt-point {top:calc(50% - 14px)}
+#gantt-view .gantt-point>span {background:var(--gantt-color);border:none;box-shadow:none}
+#gantt-view .gantt-summary {height:5px;border-radius:10px}
 @media(max-width:1150px){
   .agenda,html.desktop-main .calendar-detail-open #task-detail {padding:14px}
-  .calendar-open .gantt-period {gap:8px}
-  .calendar-open .gantt-period strong {font-size:12px}
+  html.desktop-main .calendar-open:has(#gantt-view:not([hidden])) {--timeline-pad:14px}
   .calendar-open .gantt-toolbar {gap:6px}
   .calendar-open .gantt-scale button {padding-inline:14px}
-  html.desktop-main #gantt-view {--gantt-label:153px}
   .calendar-open .agenda-day small {display:none}
   .calendar-open .agenda-day {padding:6px}
 }
 @media(max-height:700px){
-  .calendar-open :is(.calendar-header,.gantt-heading) {padding:12px 0}
-  .calendar-open :is(.calendar-subbar,.gantt-toolbar) {padding-bottom:10px}
+  .calendar-open .calendar-header,#gantt-view .gantt-heading {padding:12px 0}
+  .calendar-open .calendar-subbar {padding-bottom:10px}
   .agenda-day {height:43px;padding-block:2px}
   .agenda-day strong {margin-top:0}
   .agenda-caption,.schedule-caption {margin-block:5px}
-}
-
-html.desktop-main .gantt-scroll {container-type:inline-size}
-html.desktop-main .calendar-open .gantt-head>.gantt-label {font-size:17px;font-weight:650}
-html.desktop-main .calendar-open .gantt-head>.gantt-label span {font-size:11px;font-weight:400}
-html.desktop-main .calendar-open .gantt-heading .forma-tool {margin-left:auto}
-html.desktop-main .calendar-open .calendar-navigation .forma-tool {margin-left:12px}
-html.desktop-main .calendar-open .gantt-scroll:not(.panned) .gantt-label {background:transparent;backdrop-filter:none}
-html.desktop-main .calendar-open .gantt-scroll:not(.panned) .gantt-head {background:var(--tint)}
-html.desktop-main .calendar-open .gantt-scroll:not(.panned) .gantt-selected .gantt-label {background:var(--lift);border-radius:12px}
-html.desktop-main .calendar-open .gantt-scroll.panned .gantt-label {background:var(--paper)}
-html.desktop-main .calendar-open .gantt-head {border-radius:0}
-html.desktop-main .calendar-open .gantt-heading {gap:10px}
-html.desktop-main .calendar-open .gantt-head .gantt-label {background:var(--paper)}
-html.desktop-main .calendar-open .gantt-group .gantt-label {background:color-mix(in srgb,var(--paper) 90%,var(--tint))}
-html.desktop-main .calendar-open .gantt-selected>.gantt-label {background:color-mix(in srgb,var(--paper) 91%,var(--ink))}
-html.desktop-main .calendar-open .gantt-task-label {gap:6px;padding-inline:10px}
-html.desktop-main .calendar-open .gantt-task-label .check-button {border-radius:50%}
-html.desktop-main .calendar-open .gantt-task-name>b {white-space:normal;overflow-wrap:anywhere;line-height:1.45;font-size:13px}
-html.desktop-main .calendar-open .gantt-task-label .task-pin:not(.is-task-pinned),
-html.desktop-main .calendar-open .gantt-task-label .gantt-schedule {position:absolute;right:6px;opacity:0;background:var(--paper);border-radius:50%}
-html.desktop-main .calendar-open .gantt-task-label .task-pin:not(.is-task-pinned) {right:34px}
-html.desktop-main .calendar-open .gantt-task-label:is(:hover,:focus-within) :is(.task-pin,.gantt-schedule) {opacity:1}
-html.desktop-main .calendar-open .gantt-task-label:not(:hover,:focus-within) :is(.task-pin:not(.is-task-pinned),.gantt-schedule) {pointer-events:none}
-html.desktop-main .calendar-open .gantt-selected>.gantt-task-label .gantt-task-name b {font-weight:700}
-html.desktop-main .calendar-open .gantt-dates button {padding:3px 0}
-html.desktop-main .calendar-open .gantt-dates small {font-size:10px}
-html.desktop-main .calendar-open .gantt-dates .gantt-lunar {white-space:nowrap}
-html.desktop-main .calendar-open .gantt-track .gantt-point {top:calc(50% - 14px)}
-html.desktop-main .calendar-open .gantt-track .gantt-bar-fill {top:7px;bottom:auto}
-@container (width < 620px){
-  html.desktop-main .calendar-open .gantt-task-name small {display:none}
-  html.desktop-main .calendar-open .gantt-dates .gantt-lunar {display:none}
-}
-@media(max-width:1150px) {
-  html.desktop-main .calendar-open .gantt-head>.gantt-label {font-size:15px}
-  html.desktop-main .calendar-open .gantt-table .gantt-dates button {min-width:0}
 }

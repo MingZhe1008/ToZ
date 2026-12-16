@@ -70,9 +70,16 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
     await click('[data-gantt=today]');
     await shot('gantt');
     assert.equal(await js('document.querySelector("[data-scale=week]").ariaPressed'),'true');
+    assert.ok(await js('!document.querySelector(".gantt-group").offsetWidth && !!document.querySelector(".gantt-bar i")'));
+    await click('.timeline-search');
+    await click('.timeline-group');
+    assert.ok(await js('document.querySelector(".gantt-group").offsetWidth>0'));
+    await click('.gantt-group button');
+    await click('.timeline-group');
     await input('#gantt-status','done','change');
     assert.equal(await js('document.querySelectorAll(".gantt-bar").length'),1);
     await input('#gantt-status','all','change');
+    await click('.timeline-search');
     await click('.gantt-bar');
     assert.ok(await js('document.querySelector(".gantt-bar").dataset.task===document.querySelector("#task-detail").dataset.task'));
     await click('[data-scale=month]');
