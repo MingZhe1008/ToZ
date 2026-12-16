@@ -13,6 +13,11 @@ export function initializeTask(task){
 
 function integrateTitlebar() {
   const bar = $('.desktop-titlebar');
+  // Remove redundant groups from keyboard navigation as well as the title bar.
+  bar.querySelectorAll('[data-menu]:not([data-menu="toz"])').forEach(button => button.remove());
+  // The shared renderer still updates this control's visibility state.
+  bar.querySelector('[data-action="toggle-widget"]').hidden = true;
+  if (window.toz.platform !== 'win32') return;
   const logo = bar.querySelector('[data-menu="toz"]');
   logo.prepend($('.app-brand > svg'));
   logo.title = 'ToZ 菜单 (F10)';
@@ -47,7 +52,7 @@ export function mount(actions) {
     <button class="nav-item" data-action="toggle-widget">${api.svg('layers')}桌面浮窗</button>
     <button class="nav-item" data-action="settings">${api.svg('settings')}设置</button>`);
   $('.app-brand').insertAdjacentHTML('beforeend',`<button class="forma-global" data-action="search" title="搜索任务与笔记" aria-label="搜索任务与笔记">${api.svg('search')}</button>`);
-  if (window.toz.platform === 'win32') integrateTitlebar();
+  if (window.toz.platform !== 'darwin') integrateTitlebar();
   $('.toolbar-add').before(...['search','moon'].map((icon,i)=>{
     const button=document.createElement('button');
     button.className='forma-tool';
@@ -360,6 +365,16 @@ function appearance(){
 }
 
 function settings(){
+  const trash = $('#settings-data [data-action="trash"]').closest('.setting-row');
+  $('#settings-data .setting-card').prepend(trash);
+  $('#guide-dialog .dialog-actions [data-close]').textContent = '知道了';
+  $('#native-about-actions').insertAdjacentHTML('beforebegin',`
+    <div class="setting-card">
+      <div class="setting-row">
+        <div><b>使用说明</b><small>任务、计划和桌面浮窗的操作帮助</small></div>
+        <button type="button" class="button secondary" data-action="guide">查看说明</button>
+      </div>
+    </div>`);
   const tabs=$('.settings-tabs');
   tabs.prepend($('#tab-startup'));
   $('#tab-startup').lastChild.textContent='通用';
@@ -380,6 +395,8 @@ function settings(){
     <div class="setting-row">搜索任务与笔记<kbd>${mod} + K</kbd></div>
     <div class="setting-row">添加待办<kbd>N</kbd></div>
     <div class="setting-row">设置<kbd>${mod} + ,</kbd></div>
+    ${window.toz.platform==='darwin'?'':'<div class="setting-row">ToZ 菜单<kbd>F10</kbd></div>'}
+    <div class="setting-row">唤回浮窗并恢复交互<kbd>${window.toz.platform==='darwin'?'⌥ + ⌘':'Ctrl + Alt'} + T</kbd></div>
     <div class="setting-row">调整列表顺序<kbd>Alt + ↑ / ↓</kbd></div></div></section>`);
   const open=$('#forma-open');
   open.value=localStorage.formaOpen||'single';

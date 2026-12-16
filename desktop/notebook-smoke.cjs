@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {dialog}=require('electron');
-module.exports=async function review({store,mainWindow,widgetWindow,broadcast,outputDirectory}){
+module.exports=async function review({store,mainWindow,widgetWindow,broadcast,outputDirectory,openSettingsWindow,getSettings}){
   const js=code=>mainWindow.webContents.executeJavaScript(code,true);
   const click=selector=>js(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const checks=[];
@@ -56,10 +56,13 @@ module.exports=async function review({store,mainWindow,widgetWindow,broadcast,ou
     check('cancel leaves preview open',await js("q('.notebook-dialog').open"));
     await click('.notebook-dialog .secondary');
     await click('[data-book=more]');await click('[data-context-command=note-delete]');
-    await click('[data-menu=task]');await click('[data-context-command=app-trash]');
-    await click('[data-restore=note]');
+    await openSettingsWindow('data');
+    const settings=getSettings();
+    await settings.webContents.executeJavaScript(`document.querySelector('#settings-data [data-action=trash]').click();
+      document.querySelector('[data-restore=note]').click()`);
     check('restore from trash',store.snapshot().tasks.find(t=>t.id===parent.id).notes.every(n=>!n.deletedAt));
-    await js("q('#trash-dialog').close();q('#toast').classList.remove('visible')");
+    settings.close();
+    await js("q('#toast').classList.remove('visible')");
     store.updateSettings({largeText:true});
     const light=store.snapshot();store.commit({...light,dark:false},light.version);broadcast();
     mainWindow.setSize(960,600);await capture('compact');
