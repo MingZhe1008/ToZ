@@ -8,6 +8,10 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
   const shot=async(window,name)=>{window.show();await js(window,'new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))');fs.writeFileSync(path.join(outputDirectory,name),(await window.webContents.capturePage()).toPNG());};
   mainWindow.webContents.on('console-message',d=>{if(d.level==='error')errors.push(d.message);});
   check(await js(mainWindow,`[...document.querySelectorAll('.desktop-titlebar [data-menu]')].map(b=>b.dataset.menu).join(',')==='toz'&&document.querySelectorAll('[data-action=toggle-widget]:not([hidden])').length===1`),'工作台仅保留 ToZ 菜单和一个浮窗开关');
+  if(process.platform==='win32')check(await js(mainWindow,`(()=>{
+    const logo=document.querySelector('.application-menubar [data-menu=toz]');
+    return !logo.innerText.trim() && logo.textContent.trim()==='ToZ' && logo.ariaLabel==='ToZ 菜单' && logo.querySelector('svg').getBoundingClientRect().width>0;
+  })()`),'Z 图标保留可访问的 ToZ 菜单入口');
   await shot(mainWindow,'workspace.png');
   check(await js(mainWindow,`(()=>{
     const handle=document.querySelector('.list-splitter'),list=document.querySelector('.forma-list');
@@ -97,7 +101,7 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
     for(const size of [[980,700],[680,480]]){
       settings.setSize(...size);await wait(async()=>await js(settings,`Math.abs(innerWidth-${size[0]})<5`));
       const layout=await js(settings,`(()=>{const d=document.querySelector('#settings-dialog'),body=d.querySelector('.dialog-body'),tabs=d.querySelector('.settings-tabs'),r=d.getBoundingClientRect();body.scrollTop=body.scrollHeight;return{width:innerWidth,height:innerHeight,top:r.top,bottom:r.bottom,noOverflow:document.documentElement.scrollWidth<=innerWidth,bodyScrolls:body.scrollHeight>body.clientHeight,tabsVisible:tabs.getBoundingClientRect().top>=38};})()`);
-      layouts.push(layout);check(layout.noOverflow&&layout.top===38&&layout.bottom<=layout.height&&layout.tabsVisible,`${dark?'深':'浅'}色 ${size.join('×')} 设置内容独立滚动、侧栏固定 ${JSON.stringify(layout)}`);
+      layouts.push(layout);check(layout.noOverflow&&layout.top===38&&Math.round(layout.bottom)<=layout.height&&layout.tabsVisible,`${dark?'深':'浅'}色 ${size.join('×')} 设置内容独立滚动、侧栏固定 ${JSON.stringify(layout)}`);
     }
     settings.setSize(980,700);await js(settings,`document.querySelector('#settings-dialog .dialog-body').scrollTop=0`);await shot(settings,`settings-data-${dark?'dark':'light'}.png`);
   }

@@ -61,8 +61,15 @@ function integrateTitlebar() {
   bar.querySelector('[data-action="toggle-widget"]').hidden = true;
   if (window.toz.platform !== 'win32') return;
   const logo = bar.querySelector('[data-menu="toz"]');
-  logo.prepend($('.app-brand > svg'));
-  logo.title = 'ToZ 菜单 (F10)';
+  const mark = $('.app-brand > svg');
+  mark.setAttribute('aria-hidden','true');
+  // The shared menu uses the trigger's textContent for its heading.
+  const name = document.createElement('span');
+  name.hidden = true;
+  name.textContent = logo.textContent;
+  logo.replaceChildren(mark,name);
+  logo.title = logo.ariaLabel = 'ToZ 菜单';
+  logo.setAttribute('aria-keyshortcuts','F10');
   bar.append($('.forma-global'));
   $('.app-window').prepend(bar);
   document.documentElement.classList.add('integrated-titlebar');
