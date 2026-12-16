@@ -1,79 +1,85 @@
 html.desktop {
   --wash:radial-gradient(ellipse 38% 70% at 0 81%,#ffb17d,transparent 94%),radial-gradient(ellipse 45% 55% at 80% 70%,#cbc6eb,transparent 94%),linear-gradient(113deg,#f2d8dd,#f5f2f3 44%,#e4dff8);
-  --glass:#ffffff58;--lift:#ffffffbf;--rim:#ffffff9c;--tint:#2c1e300e;
+  --shell:#ffffff47;--panel:#ffffff21;--edge:#ffffffdd;--glass:#ffffff58;--lift:#ffffffbf;--rim:#ffffff9c;--tint:#2c1e300e;
   --ink:#1c1b1e;--muted:#67616c;--line:#30233812;--contrast:white;
 }
 html.desktop[data-theme=dark] {
   --wash:radial-gradient(ellipse at bottom left,#854e38,transparent 55%),radial-gradient(ellipse at right,#4a426b,transparent 60%),#16151b;
-  --glass:#241f2c66;--lift:#423c4ac9;--rim:#ffffff16;--tint:#ffffff12;
+  --shell:#19151c55;--panel:#16151c44;--edge:#ffffff16;--glass:#241f2c66;--lift:#423c4ac9;--rim:#ffffff16;--tint:#ffffff12;
   --ink:#fafafa;--muted:#c5bec8;--line:#ffffff16;--contrast:#222124;
 }
-html.desktop.reduce-transparency {--wash:var(--paper);--glass:var(--paper);--lift:var(--sidebar-surface);--rim:var(--line)}
+html.desktop.reduce-transparency {--wash:var(--paper);--shell:var(--paper);--panel:transparent;--edge:var(--line);--glass:var(--paper);--lift:var(--sidebar-surface);--rim:var(--line)}
 html.desktop body,.desktop-settings #settings-dialog {background:var(--wash);color:var(--ink);font-family:"Segoe UI","Microsoft YaHei",sans-serif}
 html.desktop .desktop-titlebar {background:var(--tint)}
-.desktop-main .client-stage {padding:14px 2vw 2vw}
+.desktop-main .client-stage {padding:clamp(12px,3vh,40px) 2.2vw;display:flex;justify-content:center}
 html.desktop-main .app-window {
-  background:var(--glass);border:1px solid var(--rim);border-radius:30px;overflow:hidden;
-  box-shadow:0 14px 54px #3a274811;--gap:clamp(14px,1.7vw,28px)
+  --side:clamp(212px,18vw,280px);--inset:clamp(18px,2.5vw,44px);
+  background:linear-gradient(to right,transparent var(--side),var(--panel) var(--side)),var(--shell);
+  border:1.5px solid var(--edge);border-radius:30px;overflow:hidden;max-width:1600px;
+  font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;
+  box-shadow:0 14px 54px #3a274811;--gap:20px
 }
 html.desktop-main:not(.mobile) .app-window:not(.calendar-open) {
-  grid-template-columns:clamp(180px,18vw,280px) minmax(0,1.17fr) minmax(305px,1fr);
+  grid-template-columns:calc(var(--side) + var(--inset) - var(--gap)) minmax(0,1.17fr) minmax(305px,1fr);
   grid-template-rows:auto auto auto minmax(0,1fr);gap:0 var(--gap);
-  padding:0 var(--gap) var(--gap) 0
+  padding:0 var(--inset) 27px 0
 }
-html.desktop-main .app-window .sidebar {grid-row:1/-1;background:transparent;padding:18px 14px;margin-bottom:calc(-1 * var(--gap));overflow:auto}
+html.desktop-main .app-window .sidebar {grid-row:1/-1;background:transparent;padding:24px 15px;margin-bottom:-27px;overflow:auto;backdrop-filter:none;border-right:1px solid var(--line)}
 html.desktop-main .sidebar .app-brand {font-size:28px;letter-spacing:-1px;gap:9px}
-html.desktop-main .sidebar .nav-item {border-radius:24px;font-size:14px;min-height:40px;padding-inline:14px}
+html.desktop-main .sidebar .nav-item {border-radius:24px;font-size:14px;min-height:44px;padding:11px 14px;gap:13px;font-weight:500}
 html.desktop-main .sidebar .nav-item.active {background:var(--tint);font-weight:650}
 
 html.desktop-main .sidebar .search-launch {border-radius:24px;background:var(--tint)}
 html.desktop-main .task-column:not([hidden]) {display:contents}
-html.desktop-main .day-heading {grid-area:1/2/2/4;display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:16px;padding:22px 240px 0 0;min-width:0}
-.day-heading #view-title {font-size:32px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.desktop-main .day-heading {grid-area:1/2/2/4;display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:20px;padding:27px 240px 0 0;min-width:0}
+.day-heading #view-title {font-size:32px;line-height:1.55;letter-spacing:-1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .day-heading .day-title-row {min-width:0}
-.day-heading .date-label {white-space:nowrap}
+html.desktop-main .day-heading .date-label {white-space:nowrap;font-size:13px;color:var(--muted)}
 html.desktop-main .progress-summary {display:none}
-html.desktop-main .column-toolbar {grid-area:1/2/2/4;justify-self:end;align-self:end;margin:0;height:44px}
-html.desktop-main .task-column .toolbar-add {background:var(--accent-ink);color:var(--contrast);border-radius:30px;padding:11px 18px;font-size:14px}
+html.desktop-main .column-toolbar {grid-area:1/2/2/4;justify-self:end;align-self:end;margin:0 0 3px;height:44px}
+html.desktop-main .task-column .toolbar-add {background:var(--accent-ink);color:var(--contrast);border-radius:30px;padding:11px 18px;font-size:14px;gap:6px;line-height:1.55;font-weight:500}
 .forma-tool {background:var(--tint);border-radius:50%;padding:11px;display:grid;place-items:center}
 .forma-tool svg {width:18px;height:18px}
-.forma-tabs {grid-area:2/2/3/4;display:flex;padding:4px;background:var(--tint);border-radius:32px;margin:20px 0;width:max-content}
-.forma-tabs button {padding:7px 27px;color:var(--muted);border-radius:30px;font-size:14px}
+.forma-tabs {grid-area:2/2/3/4;display:flex;padding:4px;background:var(--tint);border-radius:32px;margin:22px 0;width:max-content}
+.forma-tabs button {line-height:1.55;padding:7px 27px;color:var(--muted);border-radius:30px;font-size:14px}
 .forma-tabs [aria-pressed=true],html.desktop-main .task-row.selected {background:var(--lift);color:var(--ink);box-shadow:0 2px 7px #3023330b;font-weight:600}
 #progress-detail {grid-area:3/2/4/4}
 .forma-list {grid-area:4/2;min-width:0;display:flex;flex-direction:column}
-html.desktop-main .app-window:not(.calendar-open) #task-detail {grid-area:4/3;padding:20px}
+html.desktop-main .app-window:not(.calendar-open) #task-detail {grid-area:4/3;padding:21px;align-self:start;max-height:100%;min-height:0;height:auto;overflow:auto}
 html.desktop-main .app-window:not(.calendar-open) #task-detail,.app-window:not(.is-board) .forma-list,.lane,.ticket,html.desktop-settings .setting-card {
   background:var(--glass);border:1px solid var(--rim);box-shadow:0 3px 16px #231f2404;border-radius:20px;backdrop-filter:blur(18px)
 }
-.app-window:not(.is-board) .forma-list {padding:20px}
-html.desktop-main .task-column .list-controls {margin:0 0 8px;justify-content:flex-start;flex-wrap:wrap;gap:14px}
-html.desktop-main .task-column #list-label {display:block;font-size:20px;font-weight:650;color:var(--ink)}
+.app-window:not(.is-board) .forma-list {padding:21px;align-self:start;max-height:100%;min-height:0}
+html.desktop-main .task-column .list-controls {margin:0 0 15px;justify-content:flex-start;flex-wrap:wrap;gap:16px}
+html.desktop-main .task-column #list-label {display:block;font-size:20px;line-height:1.45;font-weight:700;color:var(--ink)}
 html.desktop-main .inline-search:not(.show) {display:none}
-html.desktop-main .task-column .task-row {min-height:72px;border-radius:14px;margin:0;padding:12px;gap:10px}
-html.desktop-main:not(.large-text) .task-column .task-title {font-size:16px;font-weight:600}
+html.desktop-main .task-column .task-row {min-height:0;border-radius:14px;margin:0;padding:15px 7px;gap:14px}
+html.desktop-main:not(.large-text) .task-column .task-title {font-size:16px;line-height:1.55;font-weight:600}
 html.desktop-main .task-row:not(.selected) {border-bottom:1px solid var(--line)}
 .is-board #task-detail,.is-board .list-controls:not(:has(.show)),.is-board #list-label {display:none!important}
 .is-board .forma-list {grid-column:2/4}
-.is-board #task-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:stretch;margin:0;padding:0;overflow:auto}
-.lane {padding:14px;min-width:0}
+.is-board #task-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;margin:0;padding:0;overflow:auto}
+.lane {padding:16px;min-width:0;border-radius:21px}
 .lane h3 {display:flex;align-items:center;gap:8px;font-size:17px;margin:0 0 16px}
 .lane h3 small {font-weight:400;color:var(--muted)}
 .lane h3 button {margin-left:auto}
-.ticket {background:var(--lift);border-radius:15px;margin-bottom:12px;cursor:grab;padding:14px}
+.ticket {background:var(--lift);border-radius:15px;margin-bottom:12px;cursor:grab;padding:17px}
 html.desktop-main .ticket .task-row {background:none;border:0;box-shadow:none;min-height:0;padding:0;align-items:flex-start;gap:7px}
 .ticket select,#forma-open {font-size:13px;border:0;border-radius:12px;padding:5px 8px;background:var(--tint);color:var(--ink)}
-.ticket select {margin-top:14px}
+.ticket select {background:transparent;padding:0;font-size:12px;color:var(--muted)}
 .ticket option,#forma-open option {background:var(--paper)}
 html.desktop-settings #settings-dialog .settings-layout,html.desktop-settings #settings-dialog :is(.settings-tabs,.dialog-body,.settings-panel) {background:transparent}
 .desktop-settings .settings-tabs h2 {font-size:26px;margin:8px 8px 20px}
 .desktop-settings .settings-tabs input {width:100%;border:0;margin:6px 0 14px}
 
 #settings-account {margin-top:30px}
-@media(max-width:1100px) {
-  .desktop-main .client-stage {padding:8px}
-  html.desktop-main .app-window .sidebar {padding:12px 8px}
-  .app-window:not(.is-board) .forma-list,html.desktop-main .app-window:not(.calendar-open) #task-detail,.lane,.ticket {padding:11px}
+@media(max-width:1150px) {
+  .desktop-main .client-stage {padding:10px}
+  html.desktop-main .app-window {--side:178px;--inset:15px;--gap:15px}
+  html.desktop-main .app-window .sidebar {padding:22px 8px}
+  .app-window:not(.is-board) .forma-list,html.desktop-main .app-window:not(.calendar-open) #task-detail {padding:15px}
+  .lane {padding:9px}
+  .ticket {padding:12px}
   .is-board #task-list {gap:8px}
 }
 
@@ -89,8 +95,8 @@ html.desktop-main #task-detail .detail-title {font-size:22px}
 html.desktop-main .detail-actions button {border-radius:24px}
 
 html.desktop-main[data-theme=dark] .task-column .toolbar-add {background:color-mix(in srgb,var(--accent-ink) 18%,white)}
-html.desktop-main .sidebar .nav-item.active {background:color-mix(in srgb,var(--accent-ink) 12%,var(--tint))}
-html.desktop-main .ticket progress {display:block;width:100%;height:6px;accent-color:#eb9c24;margin-top:10px}
+html.desktop-main[data-theme=light] .sidebar .nav-item.active {background:color-mix(in srgb,var(--accent-ink) 7%,transparent)}
+html.desktop-main .ticket progress {display:block;width:calc(100% - 30px);height:6px;margin:10px 0 0 30px;background:var(--tint)}
 
 html.desktop-settings .settings-layout .setting-row {background:transparent}
 .forma-colors {display:flex;gap:16px}
@@ -102,16 +108,14 @@ html.desktop.compact .sidebar .nav-item {min-height:32px;padding-block:5px}
 html.desktop.compact .task-column .task-row {min-height:52px;padding-block:5px}
 html.desktop.compact .setting-card .setting-row {min-height:54px;padding-block:8px}
 html.desktop.still * {transition:none!important;animation:none!important;scroll-behavior:auto!important}
-@media(max-height:820px) {
-  html.desktop-main .sidebar .nav-item {min-height:35px;padding-block:6px}
-}
 
-.forma-count {font-size:12px;color:var(--muted)}
+
+.forma-count {font-size:13px;color:var(--muted)}
 .is-board .forma-count {display:none}
 html.desktop-main .task-column .group-label.plain-todo {display:none}
 html.desktop-main .task-column .task-row:not(.selected) {border-radius:0}
 html.desktop-main .sidebar .nav-group:not(.projects)>.eyebrow {display:block;font-size:12px}
-html.desktop-main .sidebar .nav-group {gap:1px;margin:10px 0 4px}
+html.desktop-main .sidebar .nav-group {gap:2px;margin:12px 0 0}
 html.desktop-main .sidebar .search-launch {margin-bottom:0}
 html.desktop-main .app-window :is(#task-detail,#task-list) {scrollbar-color:var(--tint) transparent;scrollbar-width:thin}
 html.desktop-settings #settings-dialog {background:linear-gradient(120deg,#f7ddd6,#faf8fa 44%,#e7e3fa)}
@@ -136,7 +140,9 @@ html.desktop-settings .forma-themes button,html.desktop-settings .forma-themes #
 .forma-themes #forma-system:before {background:linear-gradient(112deg,white 48%,#24242b 49%)}
 .forma-themes:not(:has(#forma-system[aria-pressed=true])) .appearance-switch [aria-pressed=true],.forma-themes #forma-system[aria-pressed=true] {outline:1.5px solid var(--ink)}
 .forma-themes:not(:has(#forma-system[aria-pressed=true])) .appearance-switch [aria-pressed=true]:after,.forma-themes #forma-system[aria-pressed=true]:after {content:"　✓"}
-html.desktop-main .app-window :is(.calendar-column,.gantt-column) {background:var(--glass)}
+html.desktop-main .app-window.calendar-open {grid-template-columns:var(--side) minmax(0,1fr)}
+html.desktop-main .app-window :is(.calendar-column,.gantt-column) {background:transparent}
+html.desktop-main .app-window .calendar-board {border:1px solid var(--rim);border-radius:20px;background:var(--glass)}
 html.desktop-main .gantt-heading>.button,html.desktop-main .calendar-navigation>.button {border-radius:24px;padding:10px 17px}
 html.desktop-main .ticket:hover {box-shadow:0 5px 16px #3726330e}
 html.desktop-main .ticket .task-title {white-space:normal;overflow-wrap:anywhere}
@@ -147,4 +153,141 @@ html.desktop-settings .settings-tabs {overflow:auto}
   .forma-themes {gap:7px;padding:12px}
   .forma-themes button:before {height:52px}
   html.desktop-settings .setting-row {padding:12px;gap:8px}
+}
+
+/* The navigation gutter and the space between the two cards are independent. */
+html.desktop-main .app-window:not(.calendar-open) .sidebar {margin-right:calc(var(--inset) - var(--gap))}
+
+html.desktop-main .sidebar .app-brand {gap:9px;padding:0 12px;min-height:43px}
+html.desktop-main .app-brand>svg {fill:currentColor;stroke:none;width:34px;height:34px;flex:none}
+html.desktop-main .sidebar .local-pill {display:none}
+.forma-global {margin-left:auto;color:var(--muted);padding:5px;display:flex}
+.forma-global svg,.forma-plus svg {width:18px;height:18px}
+html.desktop-main .sidebar .search-launch:not(:focus-within):has(input:placeholder-shown) {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden;pointer-events:none}
+html.desktop-main .sidebar .sidebar-bottom {border:0;margin-top:auto;display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:0}
+html.desktop-main .sidebar-bottom>[data-action=toggle-widget],html.desktop-main .sidebar-bottom .local-status {grid-column:1/-1}
+html.desktop-main .sidebar-bottom .account-more,html.desktop-main #sidebar-account-detail {display:none}
+html.desktop-main .sidebar-bottom .sidebar-footer-actions {justify-self:end;max-width:95px;min-width:0;width:100%;justify-content:flex-end}
+html.desktop-main .sidebar-bottom #sidebar-account-name {font-size:12px;color:var(--muted)}
+@media(max-width:1150px) {
+  html.desktop-main .sidebar-bottom .account-caption {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  html.desktop-main .sidebar-bottom .account-launcher {width:auto}
+}
+html.desktop-main .sidebar-bottom .account-launcher {padding:4px;gap:6px}
+html.desktop-main .sidebar-bottom .local-status {font-size:11px;margin:2px 14px;padding:0;line-height:1.45}
+html.desktop-main .sidebar .nav-group {flex:none}
+html.desktop-main .sidebar .nav-item.active {box-shadow:none}
+html.desktop-main .sidebar .nav-item svg {color:inherit}
+html.desktop-main .sidebar .nav-item:not(.active) svg {opacity:1}
+html.desktop-main .sidebar .nav-item [data-icon] {color:inherit}
+@media(max-height:850px){
+  html.desktop-main:not(.compact) .sidebar .nav-item {min-height:38px;padding-block:8px}
+  html.desktop-main .sidebar .app-brand {margin-bottom:6px}
+}
+html.desktop-main .sidebar .nav-item svg {width:18px;height:18px;stroke-width:1.7}
+html.desktop-main .sidebar .nav-count {font-size:12px;color:inherit}
+html.desktop-main .sidebar .nav-item:not(.active) {color:var(--ink)}
+html.desktop-main .sidebar .eyebrow {padding:0 14px;margin:0 0 8px;color:var(--muted);font-size:12px;letter-spacing:0}
+html.desktop-main .sidebar .nav-group.projects .project-heading {margin:0 0 4px}
+html.desktop-main .sidebar .project-heading .eyebrow {margin:0}
+
+html.desktop-main .toolbar-actions {gap:10px}
+[data-theme=light] .forma-tool svg+svg,[data-theme=dark] .forma-tool:has(svg+svg) svg:first-child {display:none}
+html.desktop-main .task-column .toolbar-add svg {width:18px;height:18px}
+html.desktop-main .app-window .task-column .day-title-row {display:flex;flex:0 1 auto}
+html.desktop-main .app-window .task-column .date-label {flex:none}
+html.desktop-main .app-window .task-column .day-heading {justify-content:flex-end}
+html.desktop-main .forma-list .list-footer {display:none}
+html.desktop-main .forma-list #task-list {min-height:0;flex:1 1 auto;overflow:auto}
+html.desktop-main .app-window:not(.is-board) #task-list {padding:0 8px;margin:0 -8px}
+html.desktop-main .app-window:not(.is-board) .task-row.selected {padding-inline:15px;margin:0 -8px}
+html.desktop-main .task-column .task-row .task-meta {font-size:12px;line-height:1.55;margin-top:4px;color:var(--muted);font-weight:400}
+html.desktop-main .task-row .tag[data-project] {font-size:inherit;color:inherit}
+html.desktop-main .task-column .task-row .check-button,html.desktop-main .subtask .check-button {width:20px;height:20px;flex:0 0 20px;border-radius:50%;border:1.6px solid #938e97}
+html.desktop-main .task-column .task-row .check-button.done,html.desktop-main .subtask .check-button.done {background:#87828c;color:white;border-color:transparent}
+html.desktop-main .task-column .task-row .row-more {position:absolute;right:4px;opacity:0;background:var(--lift);border-radius:50%}
+html.desktop-main .task-column .task-row:is(:hover,:focus-within) .row-more {opacity:1}
+html.desktop-main .task-column .task-row {position:relative}
+html.desktop-main .task-column .task-row time,.ticket-footer time {font:13px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;white-space:nowrap;color:var(--muted);font-variant-numeric:tabular-nums}
+html.desktop-main .task-column .task-row time.amber,.ticket-footer time.amber {color:var(--amber)}
+html.desktop-main .task-column .group-label {font-size:13px;font-weight:400;margin:0;padding:18px 0 9px;color:var(--muted)}
+html.desktop-main .task-column .group-label span {display:none}
+.lane h3:before {content:"";height:8px;width:8px;border-radius:50%;background:#fa8d82;margin:0 4px}
+.lane[data-stage="1"] h3:before {background:#eaa326}
+.lane[data-stage="2"] h3:before {background:#57b288}
+.lane h3 {padding:2px 4px;margin-bottom:14px}
+.ticket-footer {display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:16px 0 0 30px}
+html.desktop-main .ticket .task-row {gap:10px}
+html.desktop-main .ticket .task-row .task-meta {margin-top:8px}
+html.desktop-main .ticket .task-row .check-button {margin-top:3px}
+html.desktop-main .task-column .ticket .task-row.selected {font-weight:400}
+
+/* Summary uses the glass sheet; notebook and history retain their own content. */
+html.desktop-main #task-detail:has(.forma-edit) .detail-toolbar {min-height:29px;margin:0;gap:5px;flex-wrap:wrap}
+html.desktop-main .detail-toolbar .detail-tabs {gap:12px;border:none}
+html.desktop-main .detail-toolbar .detail-tabs button {min-height:28px;font-size:13px;color:var(--muted);box-shadow:none;font-weight:400;padding:0}
+html.desktop-main .detail-toolbar .detail-tabs button[aria-selected=true] {color:var(--ink);font-weight:600}
+.forma-edit {padding:5px 10px;border-radius:30px;background:var(--lift);font-size:12px;box-shadow:0 2px 6px #241a3c09}
+html.desktop-main #task-detail:has(.forma-edit) .detail-title {font-size:22px;line-height:1.45;font-weight:700;margin:18px 0}
+.forma-meta {display:grid;grid-template-columns:88px minmax(0,1fr);gap:12px 6px;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:var(--reading)}
+.forma-meta small {color:var(--muted);font-size:13px}
+.forma-meta b {font-weight:400}
+.forma-meta b svg {display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:middle}
+.forma-meta .book-dot {display:inline-block;margin:0 7px 1px 0}
+.forma-meta>div,.forma-meta b {display:flex;align-items:center;min-width:0;flex-wrap:wrap}
+.forma-meta>div {justify-content:space-between;gap:4px}
+html.desktop-main .forma-meta .button {background:var(--lift);color:var(--ink);font-size:12px;padding:2px 8px;min-height:0;border:none;border-radius:18px;white-space:nowrap}
+.forma-meta .button svg {display:none}
+html.desktop-main .detail-head:has(.forma-meta)+#detail-content {padding-top:0}
+html.desktop-main #detail-content:has(.forma-note) .detail-section {padding:0;margin:0;border:none}
+html.desktop-main #detail-content:has(.forma-note) .section-heading,.forma-caption {display:flex;align-items:center;gap:10px;margin:0;padding:18px 0 9px;font-weight:600;font-size:13px;color:var(--ink)}
+.forma-plus {margin-left:auto;display:flex;padding:6px}
+
+.section-heading progress {height:6px;flex:1;min-width:0}
+html.desktop-main :is(.section-heading,.ticket) progress {appearance:none;border:0;border-radius:10px;overflow:hidden}
+html.desktop-main progress::-webkit-progress-bar {background:var(--tint)}
+html.desktop-main progress::-webkit-progress-value {background:#eb9c24;border-radius:10px}
+html.desktop-main #detail-content:has(.forma-note) .subtask {min-height:22px;padding:0;margin:0 0 12px;gap:10px;border:none}
+html.desktop-main #detail-content:has(.forma-note) .subtask-edit {height:22px;opacity:0}
+html.desktop-main #detail-content:has(.forma-note) .subtask:is(:focus-within,:hover) .subtask-edit {opacity:1}
+@media(max-height:850px) {
+  html.desktop-main #task-detail:has(.forma-edit) .detail-title {margin:12px 0}
+  html.desktop-main .forma-meta {gap:8px 6px;padding-bottom:12px}
+  html.desktop-main #detail-content:has(.forma-note) .section-heading,html.desktop-main .forma-caption {padding:10px 0 6px}
+  html.desktop-main #detail-content:has(.forma-note) .subtask {margin-bottom:8px}
+  html.desktop-main .forma-note {min-height:78px}
+}
+html.desktop-main #detail-content:has(.forma-note) #subtask-form:not(:focus-within):has(input:placeholder-shown),html.desktop-main #detail-content:has(.forma-note) #subtask-form:not(:focus-within)+.subtask-add-hint {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;pointer-events:none}
+.forma-note {display:flex;align-items:flex-start;justify-content:flex-start;width:100%;text-align:left;padding:11px 13px;min-height:90px;max-height:180px;overflow:auto;border-radius:11px;background:var(--tint);font-size:var(--reading);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;align-content:start}
+html.desktop-main #detail-content:has(.forma-note) .detail-actions {display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+html.desktop-main #detail-content:has(.forma-note) .detail-actions button {flex:1 0 auto;justify-content:center;background:var(--lift);color:var(--ink);border:none;border-radius:12px;padding:9px 10px;font-size:14px;font-weight:500}
+html.desktop-main .app-window :is(.forma-plus,.forma-edit,.forma-note,.forma-global,.forma-tool,.forma-tabs button):hover {background:var(--lift)}
+html.desktop-main .task-column .task-row.completed .task-title {color:var(--muted);text-decoration:line-through}
+html.desktop-main .task-column .task-row time {flex:none}
+html.desktop-main .app-window .sidebar .nav-item .nav-count:empty {display:none}
+html.desktop-main .app-window .task-row:last-child {border-bottom:0}
+html.desktop-main .app-window .task-column .task-row .task-title {overflow-wrap:anywhere}
+html.desktop-main .app-window .day-heading .date-label {word-spacing:4px}
+html.desktop-main .app-window .task-column .task-row .check-button.done svg {stroke-width:2.5}
+html.desktop-main .app-window .task-column .task-row .task-meta .tag:before {width:8px;height:8px}
+html.desktop-main .app-window .task-column .task-row .task-meta .tag {font-size:12px}
+html.desktop-main .app-window .task-column .task-row .task-meta .tag[data-project] {margin-right:0}
+html.desktop-main #detail-content:has(.forma-note) .detail-actions svg {width:16px;height:16px}
+
+.forma-meta .forma-dates {text-align:left;color:var(--muted);font-size:13px;padding:0}
+.forma-dates:after {content:"⌄";margin-left:5px}
+.forma-dates[aria-expanded=true]:after {content:"⌃"}
+.forma-meta .date-fields:not([hidden]) {grid-column:1/-1;display:block;padding:0;margin:0}
+.forma-meta .date-fields[hidden] {display:none}
+.forma-meta .field-row {min-height:30px;margin:0;font-size:13px}
+.forma-meta .field-row b {font-size:13px}
+.forma-meta .forma-dates:hover {color:var(--ink)}
+html.desktop-main #detail-content:has(.forma-note) .detail-actions {margin-bottom:0}
+html.desktop-main #detail-content:has(.forma-note) .detail-actions button {height:40px;background:var(--tint);box-shadow:0 2px 6px #241a3c09}
+html.desktop-main #detail-content:has(.forma-note) .detail-actions button:hover {background:var(--lift)}
+@media(min-height:900px) {
+  html.desktop-main .sidebar .nav-group {margin-top:26px}
+  html.desktop-main .sidebar .nav-group.projects {margin-top:22px}
+  html.desktop-main .app-window .sidebar .eyebrow {margin-bottom:12px}
+  html.desktop-main .app-window .sidebar .project-heading .eyebrow {margin-bottom:0}
 }

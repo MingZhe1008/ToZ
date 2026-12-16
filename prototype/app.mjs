@@ -355,6 +355,7 @@ function renderDetail() {
     <div class="task-facts"><div><small>首次开始</small><b title="${esc(dateText(task.started))}">${task.started?svg('lock')+short(task.started):'尚未开始'}</b></div>
     <div><small>计划完成</small><b title="${esc(dateText(task.plan))}">${task.plan?short(task.plan):'未排期'}</b></div></div>`;
   $('#task-detail').innerHTML=heading+notebook.layout(task,summary,history);
+  forma?.renderDetail(task,short);
   notebook.rendered();
 }
 function renderWidget() {

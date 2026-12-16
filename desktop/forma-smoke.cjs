@@ -1,10 +1,13 @@
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const {createTask}=require('../prototype/domain.mjs');
+const {addSubtask}=require('../prototype/lifecycle.mjs');
 const pause=()=>new Promise(resolve=>setTimeout(resolve,350));
 module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,outputDirectory})=>{
   const js=(code,w=mainWindow)=>w.webContents.executeJavaScript(code);
   const click=async(selector,w)=>{await js(`document.querySelector('${selector}').click()`,w);await pause();};
   const shot=async(name,w=mainWindow)=>{
+    // Wait for transient save or validation messages to clear before capturing.
+    for(let i=0;i<14 && await js('!!document.querySelector("#toast.visible")',w);i++)await pause();
     await pause();
     fs.writeFileSync(path.join(outputDirectory,name+'.png'),(await w.webContents.capturePage()).toPNG());
   };
@@ -13,6 +16,8 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
   assert.equal(state.tasks.length,0,'请使用新的隔离数据目录');
   const tasks=['整理本周设计评审意见','确认首页交互细节','预约周五的读书会','傍晚散步 30 分钟','归档项目资料'].map((title,i)=>createTask(title,today,['ToZ','个人','生活'][i%3]));
   tasks[1].started=today;
+  tasks[1].note='评审前对照设计稿检查关键状态，整理好需要团队确认的问题。';
+  for(const title of ['核对信息层级','补齐空状态和加载反馈','整理评审意见'])addSubtask(tasks[1],title);
   tasks[4].done=true;
   tasks[4].completedDate=today;
   state.tasks.push(...tasks);
@@ -24,12 +29,33 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
   assert.equal(await js('document.querySelector(".forma-tabs button:last-child").ariaPressed'),'true');
   await click('#task-list .task-title');
   await shot('list');
+  await click('.forma-global');
+  assert.ok(await js('document.activeElement.id==="global-search" && document.activeElement.offsetWidth>20'));
+  await click('#task-list .task-title');
+  await click('.forma-dates');
+  assert.ok(await js('document.querySelector(".forma-meta .date-fields").offsetHeight>0'));
+  await click('.forma-dates');
+  assert.equal(await js('document.querySelector(".forma-meta .date-fields").offsetHeight'),0);
+  await click('.forma-meta [data-action=reschedule]');
+  assert.ok(await js('document.querySelector("#reschedule-dialog").open'));
+  await js('document.querySelector("#reschedule-dialog").close()');
+  await click('.forma-note');
+  assert.ok(await js('document.querySelector("#new-dialog").open && document.activeElement.name==="note"'));
+  await js('document.querySelector("#new-dialog").close()');
+  await click(`.task-row[data-task="${tasks[1].id}"] .task-title`);
+  await click('#task-detail [data-action=subtask]');
+  await click('.forma-plus');
+  assert.ok(await js('document.activeElement.matches("#subtask-form input") && document.activeElement.offsetWidth>20'));
+  await js('document.activeElement.blur()');
+  await shot('detail-dark');
   await click('.forma-tool + .forma-tool');
   await shot('alternate');
+  await click('#task-detail [data-action=complete]');
+  assert.equal(store.snapshot().tasks.find(t=>t.id===tasks[1].id).done,false);
   await click('.forma-tabs button');
   await shot('board');
   await click('.forma-tool');
-  await js(`(()=>{const input=document.querySelector('#task-search');input.value='整理';input.dispatchEvent(new Event('input'));})()`);
+  await js(`(()=>{const input=document.querySelector('#task-search');input.value='本周设计';input.dispatchEvent(new Event('input'));})()`);
   assert.equal(await js('document.querySelectorAll(".ticket").length'),1);
   await click('.forma-tool');
   assert.equal(await js('document.querySelectorAll(".lane").length'),3);

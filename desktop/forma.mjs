@@ -3,6 +3,7 @@ const stages = ['待办','进行中','已完成'];
 const stage = task => task.done ? 2 : task.started ? 1 : 0;
 let board = false, current = [], api;
 let newStage=0;
+let expandedDates=null;
 export function showList(){board=false;}
 export function initializeTask(task){
   if(newStage===1)api.startTask(task);
@@ -29,12 +30,13 @@ export function mount(actions) {
   $('.sidebar-bottom').insertAdjacentHTML('afterbegin',`
     <button class="nav-item" data-action="toggle-widget">${api.svg('layers')}桌面浮窗</button>
     <button class="nav-item" data-action="settings">${api.svg('settings')}设置</button>`);
+  $('.app-brand').insertAdjacentHTML('beforeend',`<button class="forma-global" data-action="search" title="搜索任务与笔记" aria-label="搜索任务与笔记">${api.svg('search')}</button>`);
   $('.toolbar-add').before(...['search','moon'].map((icon,i)=>{
     const button=document.createElement('button');
     button.className='forma-tool';
     button.title=i?'切换主题':'搜索当前视图';
     button.ariaLabel=button.title;
-    button.innerHTML=api.svg(icon);
+    button.innerHTML=api.svg(icon)+(i?api.svg('sun'):'');
     button.onclick=()=>{
       if(i) $('.appearance-switch [data-action="theme-'+(document.documentElement.dataset.theme==='dark'?'light':'dark')+'"]').click();
       else {
@@ -107,6 +109,112 @@ function move(id,target) {
   if(stage(task)!==target)api.render();
 }
 
+// Reuse the original controls so keyboard navigation, drafts and task history
+// still go through the same handlers as in the standard desktop detail panel.
+export function renderDetail(task,short){
+  if(!$('.forma-tabs') || task.cancelled || $('.app-window.calendar-open'))return;
+  const root=$('#task-detail');
+  const toolbar=root.querySelector('.detail-toolbar');
+  const project=toolbar.firstElementChild;
+  const tabs=root.querySelector('.detail-tabs');
+  const content=root.querySelector('#detail-content');
+  const facts=root.querySelector('.task-facts');
+  const edit=document.createElement('button');
+  edit.dataset.action='edit';
+  edit.dataset.task=task.id;
+  edit.className='forma-edit';
+  edit.textContent='编辑';
+  toolbar.lastElementChild.prepend(edit);
+  project.replaceWith(tabs);
+  tabs.firstElementChild.textContent='任务详情';
+  if(content.getAttribute('aria-labelledby')!=='page-summary')return;
+
+  const meta=document.createElement('div');
+  meta.className='forma-meta';
+  function field(label,value,action){
+    const name=document.createElement('small');
+    name.textContent=label;
+    const entry=document.createElement('div');
+    entry.append(value);
+    const button=action && content.querySelector('[data-action="'+action+'"]');
+    if(button)entry.append(button);
+    meta.append(name,entry);
+  }
+  project.title=project.textContent;
+  project.replaceChildren(project.querySelector('i'),task.project);
+  field('所属清单',project);
+  const plan=facts.lastElementChild.querySelector('b');
+  if(task.planStart && task.planStart!==task.plan)plan.prepend(short(task.planStart)+' – ');
+  field('计划时间',plan,'reschedule');
+  const dates=content.querySelector('.date-fields');
+  const toggle=document.createElement('button');
+  toggle.className='forma-dates';
+  toggle.ariaLabel='查看计划开始、最初计划和当前计划';
+  toggle.title=toggle.ariaLabel;
+  toggle.textContent='计划时间';
+  const updateDates=()=>{
+    dates.hidden=expandedDates!==task.id;
+    toggle.ariaExpanded=String(!dates.hidden);
+  };
+  toggle.onclick=()=>{
+    expandedDates=dates.hidden?task.id:null;
+    updateDates();
+  };
+  updateDates();
+  meta.lastElementChild.previousElementSibling.replaceWith(toggle);
+  meta.append(dates);
+  const repeat=document.createElement('span');
+  repeat.textContent=content.querySelector('.repeat-detail b')?.textContent || (task.repeatId?'重复任务':'不重复');
+  field('重复安排',repeat);
+  const started=facts.firstElementChild.querySelector('b');
+  if(task.done && !task.started){
+    const row=document.createElement('div');
+    row.className='field-row';
+    row.append('首次开始',started);
+    dates.prepend(row);
+  }else field('首次开始',started,'start');
+  facts.replaceWith(meta);
+
+  const section=content.querySelector('.detail-section');
+  const heading=section.querySelector('.section-heading');
+  const subs=section.querySelectorAll('.subtask');
+  if(subs.length){
+    const progress=document.createElement('progress');
+    progress.max=subs.length;
+    progress.value=section.querySelectorAll('.subtask.is-done').length;
+    progress.ariaLabel='子任务进度';
+    heading.append(progress);
+  }
+  const input=section.querySelector('#subtask-form input');
+  if(input){
+    const add=document.createElement('button');
+    add.className='forma-plus';
+    add.ariaLabel='添加子任务';
+    add.innerHTML=api.svg('plus');
+    add.onclick=()=>input.focus();
+    heading.append(add);
+  }
+  const note=edit.cloneNode();
+  note.className='forma-note';
+  note.ariaLabel='编辑任务补充说明';
+  note.textContent=task.note||'记录想法或进展…';
+  note.onclick=()=>queueMicrotask(()=>$('#new-form textarea').focus());
+  const caption=document.createElement('h3');
+  caption.className='forma-caption';
+  caption.textContent='任务笔记';
+  content.querySelector('.detail-note')?.remove();
+  const actions=content.querySelector('.detail-actions');
+  if(!task.done){
+    actions.replaceChildren();
+    const finish=edit.cloneNode();
+    finish.className='button secondary';
+    finish.dataset.action='complete';
+    finish.innerHTML=api.svg('check')+'标记完成';
+    actions.append(finish);
+  }
+  section.after(caption,note,actions);
+}
+
 export function renderBoard(view,tasks) {
   if(!$('.forma-tabs'))return;
   current=tasks;
@@ -123,9 +231,21 @@ export function renderBoard(view,tasks) {
   $('.forma-tabs').firstElementChild.ariaPressed=String(active);
   $('.forma-tabs').lastElementChild.ariaPressed=String(!active);
   $('.app-window').classList.toggle('is-board',active);
-  if(!active)return;
   const list=$('#task-list');
   const rows=new Map([...list.querySelectorAll('.task-row')].map(row=>[row.dataset.task,row]));
+  for(const task of tasks){
+    const row=rows.get(task.id);
+    if(!row || !task.plan)continue;
+    let time=row.querySelector('.task-meta time');
+    if(!time){
+      time=document.createElement('time');
+      time.dateTime=task.plan;
+      time.title='计划完成：'+task.plan;
+      time.textContent=Number(task.plan.slice(5,7))+'/'+Number(task.plan.slice(8));
+    }
+    row.querySelector('.row-more').before(time);
+  }
+  if(!active)return;
   list.innerHTML=stages.map((label,i)=>`<section class="lane" data-stage="${i}"><h3>${label} <small>${tasks.filter(t=>stage(t)===i).length}</small><button data-action="new" aria-label="添加到${label}" title="添加到${label}">＋</button></h3></section>`).join('');
   for(const task of tasks){
     const row=rows.get(task.id);
@@ -144,7 +264,12 @@ export function renderBoard(view,tasks) {
       option.disabled=i===0 && !!task.started;
       select.add(option);
     });
-    card.append(row,select);
+    const footer=document.createElement('div');
+    footer.className='ticket-footer';
+    footer.append(select);
+    const date=row.querySelector(':scope > time');
+    if(date)footer.append(date);
+    card.append(row);
     const subs=task.subtasks.filter(s=>!s.deletedAt);
     if(subs.length){
       const progress=document.createElement('progress');
@@ -153,6 +278,7 @@ export function renderBoard(view,tasks) {
       progress.ariaLabel='子任务完成进度';
       card.append(progress);
     }
+    card.append(footer);
     list.children[index].append(card);
   }
 }

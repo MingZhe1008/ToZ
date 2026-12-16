@@ -60,6 +60,8 @@ module.exports=async({openSettingsWindow,getSettings,getMain,getWidget,getStore,
   await mainJS("document.querySelector('#save-status').classList.add('error');document.querySelector('#save-status').textContent='保存失败 · 请导出数据'");await cloud.sync();
   assert.match(await mainJS("document.querySelector('#save-status').textContent"),/保存失败/);
   await mainJS("document.querySelector('#save-status').classList.remove('error')");await cloud.sync();
+  // Drain the settings reads queued by the last sync before destroying this window.
+  await js('window.toz.settings().then(settings=>settings.version)');
   const {app}=require('electron');
   const firstReady=new Promise(resolve=>app.once('browser-window-created',(_event,created)=>created.webContents.once('dom-ready',()=>resolve(created.webContents.executeJavaScript("({email:document.querySelector('#cloud-account-name').textContent,loginHidden:document.querySelector('#cloud-login-form').hidden,signedVisible:!document.querySelector('#cloud-signed-in').hidden})")))));
   window.destroy();await openSettingsWindow('account');window=getSettings();const firstState=await Promise.race([firstReady,new Promise((_,reject)=>setTimeout(()=>reject(new Error('账号首帧检查超时')),5000))]);
