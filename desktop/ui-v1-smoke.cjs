@@ -36,7 +36,7 @@ module.exports=async function review({store,mainWindow,widgetWindow,getQuickAdd,
     await resize(mainWindow,1200,820);await shot(mainWindow,`client-${dark?'dark':'light'}.png`);await shot(widgetWindow,`widget-${dark?'dark':'light'}.png`);
   }
   await js(mainWindow,`document.querySelector('[data-action="settings"]').click()`);await wait(()=>getSettings()&&!getSettings().webContents.isLoading());await pause();
-  await js(getSettings(),`document.querySelector('[data-reading="largeText"]').click()`);await wait(()=>store.settings().largeText);
+  await js(getSettings(),`document.querySelector('#text-size').value='large';document.querySelector('#text-size').dispatchEvent(new Event('change'))`);await wait(()=>store.settings().largeText);
   await wait(async()=>await js(widgetWindow,`document.documentElement.classList.contains('large-text')`));
   check(await js(widgetWindow,`getComputedStyle(document.querySelector('#widget .task-title')).fontSize==='15px'`),'较大文字跨窗口同步至浮窗');
   await js(getSettings(),`document.querySelector('[data-reading="reduceTransparency"]').click()`);await wait(()=>store.settings().reduceTransparency);

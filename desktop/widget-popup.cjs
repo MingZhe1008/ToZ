@@ -3,7 +3,7 @@ const path=require('node:path');
 let current;
 
 // A separate surface keeps every command accessible even in the 68px mini window.
-async function showWidgetMenu(owner,items,dark,solid){
+async function showWidgetMenu(owner,items,dark,{reduceTransparency:solid,fontFamily,textSize}){
   if(current){current.destroy();return;}
   const bounds=owner.getBounds();
   const area=screen.getDisplayMatching(bounds).workArea;
@@ -39,7 +39,7 @@ async function showWidgetMenu(owner,items,dark,solid){
   try{
     await popup.loadFile(path.join(__dirname,'widget-popup.html'));
     if(popup.isDestroyed())return;
-    wc.send('menu',{dark,solid,items:items.map(({label,type,checked,enabled})=>({label,type,checked,enabled}))});
+    wc.send('menu',{dark,solid,fontFamily,textSize,items:items.map(({label,type,checked,enabled})=>({label,type,checked,enabled}))});
     popup.show();
   }catch(error){
     if(popup.isDestroyed())return;

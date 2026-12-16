@@ -1,0 +1,65 @@
+/* Keep layout measurements and icon sizes independent of the user's text size. */
+html.desktop.custom-font body,
+html.desktop.custom-font body :not(svg,svg *) {
+  font-family:var(--chosen-font),"Segoe UI","Microsoft YaHei",sans-serif!important
+}
+html.desktop[data-text-size=small] {--text-step:-1px;--reading:13px}
+html.desktop[data-text-size=large] {--text-step:2px;--reading:16px}
+html.desktop:is([data-text-size=small],[data-text-size=large]) {
+  & :is(.app-window,.sidebar .nav-item,.reading-preview p,.task-column .toolbar-add,.forma-tabs button,
+      .detail-note,.subtask,.forma-note,.agenda-day,.schedule-modes button,.gantt-scale button,
+      .setting-row,.settings-tabs button,.settings-panel input,.entry-access input,.quick-add-body input) {
+    font-size:calc(14px + var(--text-step))!important
+  }
+  & :is(.task-row .task-title,.reading-preview strong,.settings-panel h3,.widget-title) {
+    font-size:calc(16px + var(--text-step))!important
+  }
+  & :is(.context-menu button,.account-menu button,.widget-row .task-title,.ticket select,.widget-add,
+      .detail-tabs button,.forma-meta,.setting-row b,.setting-row select,.setting-row button,
+      .calendar-task-title,.gantt-task-name,.gantt-task-label,.dialog-actions button,
+      dialog label,dialog textarea,dialog select,.entry-access button,.font-settings button) {
+    font-size:calc(13px + var(--text-step))!important
+  }
+  & :is(.task-meta,.task-meta .tag,.task-row time,.ticket-footer time,.forma-count,.reading-preview small,
+      .setting-row small,.settings-intro,.settings-footnote,.agenda-caption small,.widget-date,.widget-project-filter select,
+      .widget-mini,.dialog-eyebrow,.form-hint,.date-trigger-value,.guide-item p,.search-launch input,.forma-hint) {
+    font-size:calc(12px + var(--text-step))!important
+  }
+  & :is(.detail-title,.dialog-top+h2) {font-size:calc(22px + var(--text-step))!important}
+  & :is(#view-title,.schedule-title,.gantt-heading h1) {font-size:calc(32px + var(--text-step))!important}
+}
+
+html.desktop-settings #settings-dialog .font-settings :is(#font-choice,#text-size) {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  width:min(45%,200px);min-width:105px;padding:8px 14px;margin:0;
+  color:var(--ink);background:var(--tint);border:1px solid var(--line);border-radius:22px
+}
+#font-choice span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#font-choice::after {content:"";width:6px;height:6px;flex:none;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg) translateY(-2px)}
+html.desktop-settings #settings-dialog .font-settings :is(#font-choice,#text-size):hover {background:var(--lift)}
+html.desktop-settings #font-picker:popover-open {
+  position:fixed;inset:auto;margin:0;display:flex;flex-direction:column;width:min(304px,calc(100vw - 16px));
+  padding:8px;overflow:hidden;background:var(--sheet);color:var(--ink);border:1px solid var(--rim);
+  border-radius:19px;box-shadow:var(--sheet-shadow);backdrop-filter:var(--sheet-blur);
+  font-size:calc(14px + var(--text-step,0px))
+}
+html.desktop-settings #font-picker .font-filter {
+  display:flex;align-items:center;gap:9px;margin:0 0 7px;padding:0 10px;flex:none;
+  background:var(--tint);border-radius:13px;border:1px solid var(--line)
+}
+#font-picker .font-filter:focus-within {outline:1px solid var(--sheet-focus)}
+#font-picker .font-filter svg {width:17px;height:17px;flex:none;color:var(--muted)}
+html.desktop-settings #settings-dialog #font-picker .font-filter input {
+  background:transparent;border:0;margin:0;min-width:0;width:100%;padding:9px 0;
+  outline:none;box-shadow:none;color:var(--ink);font:inherit
+}
+#font-list {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#font-list [role=option] {
+  padding:8px 10px;line-height:1.5;border-radius:13px;display:flex;align-items:center;gap:10px;cursor:pointer;
+  overflow-wrap:anywhere
+}
+#font-list [role=option]::before {content:"";width:16px;flex:none}
+#font-list [aria-selected=true]::before {content:"✓"}
+#font-list :is(.highlight,[role=option]:hover) {background:var(--tint)}
+#font-list:has([role=option]:hover) .highlight:not(:hover) {background:transparent}
+.font-status:not(:empty) {padding:10px 12px;color:var(--muted);font-size:13px}

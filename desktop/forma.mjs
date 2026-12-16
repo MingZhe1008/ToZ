@@ -1,4 +1,5 @@
 export {enterSchedule,renderAgenda,layoutTimeline} from './schedule.mjs';
+import {mountFontSettings} from './font-settings.mjs';
 const $ = selector => document.querySelector(selector);
 const stages = ['待办','进行中','已完成'];
 const stage = task => task.done ? 2 : task.started ? 1 : 0;
@@ -407,6 +408,7 @@ function appearance(){
 }
 
 function settings(){
+  mountFontSettings(api.toast);
   const trash = $('#settings-data [data-action="trash"]').closest('.setting-row');
   $('#settings-data .setting-card').prepend(trash);
   $('#guide-dialog .dialog-actions [data-close]').textContent = '知道了';

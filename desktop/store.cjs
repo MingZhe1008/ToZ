@@ -11,7 +11,7 @@ const {validatePlanRange,validateSubtaskPlan}=require('../prototype/domain.mjs')
 const {validateSeries,occurrenceDates,materializeSeries}=require('../prototype/recurrence.mjs');
 const {validDate:validRepeatDate,addDays}=require('../prototype/domain.mjs');
 
-const DEFAULT_SETTINGS = { widgetVisible: true, widgetPinned: false, closeToTray: true, startMinimized: false, widgetCollapsed: false, opacity: 88, reduceTransparency: false, largeText: false };
+const DEFAULT_SETTINGS = { widgetVisible: true, widgetPinned: false, closeToTray: true, startMinimized: false, widgetCollapsed: false, opacity: 88, reduceTransparency: false, largeText: false, fontFamily: '', textSize: 'normal' };
 const dateValid = value => value === null || value === undefined || (/^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value);
 function validateSnapshot(snapshot) {
   if (!snapshot || !Array.isArray(snapshot.tasks) || snapshot.tasks.length > 50000) throw new Error('无效的任务数据');
@@ -95,15 +95,27 @@ class Store {
   meta(key, fallback) { const row=this.db.prepare('SELECT value FROM meta WHERE key=?').get(key); return row ? JSON.parse(row.value) : fallback; }
   setMeta(key, value) { this.db.prepare('INSERT INTO meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, JSON.stringify(value)); }
   snapshot() { const tasks=this.db.prepare('SELECT data FROM tasks ORDER BY rowid DESC').all().map(row=>JSON.parse(row.data));return { schema: 1, version: this.meta('version', 0), tasks, preferences:preferences(this.meta('preferences',{}),projectList(this.meta('projects',null),tasks),tasks), recurrences:this.meta('recurrences',[]), projects:projectList(this.meta('projects',null),tasks), opacity: this.meta('opacity',88), dark: this.meta('dark',true), settings:this.settings() }; }
-  settings() { return { ...DEFAULT_SETTINGS, ...this.meta('settings', {}), opacity: this.meta('opacity', 88) }; }
+  settings() {
+    const saved=this.meta('settings',{});
+    const textSize=saved.textSize ?? (saved.largeText?'large':'normal');
+    return {...DEFAULT_SETTINGS,...saved,textSize,largeText:textSize==='large',opacity:this.meta('opacity',88)};
+  }
   updateSettings(patch) {
     const current=this.settings();
     for(const [key,value] of Object.entries(patch)) {
-      if (!(key in DEFAULT_SETTINGS)) throw new Error('未知设置');
+      if (!Object.hasOwn(DEFAULT_SETTINGS,key)) throw new Error('未知设置');
       if(key==='opacity') { if(!Number.isInteger(value)||value<35||value>95)throw new Error('透明度范围为 35–95'); }
+      else if(key==='fontFamily'){
+        if(typeof value!=='string'||value.length>160||/[\x00-\x1f\x7f]/.test(value))throw new Error('无效字体名称');
+      }
+      else if(key==='textSize'){
+        if(!['small','normal','large'].includes(value))throw new Error('无效文字大小');
+      }
       else if(typeof value!=='boolean') throw new Error('设置值类型错误');
       current[key]=value;
     }
+    if('largeText' in patch && !('textSize' in patch)) current.textSize=patch.largeText?'large':'normal';
+    current.largeText=current.textSize==='large';
     this.db.exec('BEGIN IMMEDIATE');
     try { this.setMeta('settings',current);this.setMeta('opacity',current.opacity);this.setMeta('version',this.meta('version',0)+1);this.db.exec('COMMIT'); } catch(e){this.db.exec('ROLLBACK');throw e;}
     return current;

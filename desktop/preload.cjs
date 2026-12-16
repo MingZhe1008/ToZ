@@ -1,4 +1,13 @@
 const { contextBridge, ipcRenderer } = require('electron');
+function applyText(settings){
+  if(!settings)return;
+  const root=document.documentElement;
+  root.dataset.textSize=settings.textSize;
+  root.classList.toggle('custom-font',!!settings.fontFamily);
+  if(settings.fontFamily)root.style.setProperty('--chosen-font',JSON.stringify(settings.fontFamily));
+  else root.style.removeProperty('--chosen-font');
+}
+ipcRenderer.on('toz:state',(_,snapshot)=>applyText(snapshot.settings));
 window.addEventListener('DOMContentLoaded', () => {
   if (!document.documentElement.classList.contains('desktop')) return;
   if (!document.documentElement.matches('.desktop-main,.desktop-settings')) {
@@ -16,7 +25,11 @@ contextBridge.exposeInMainWorld('toz', {
   platform: process.platform,
   surface: process.argv.includes('--toz-entry') ? 'entry' : process.argv.includes('--toz-settings') ? 'settings' : process.argv.includes('--toz-quick-add') ? 'quick-add' : process.argv.includes('--toz-widget') ? 'widget' : 'main',
   smoke: process.argv.includes('--toz-smoke'),
-  read: () => ipcRenderer.sendSync('toz:read'),
+  read: () => {
+    const result=ipcRenderer.sendSync('toz:read');
+    applyText(result.snapshot?.settings);
+    return result;
+  },
   noteEditor: active => ipcRenderer.sendSync('toz:note-editor',active),
   note: command => ipcRenderer.sendSync('toz:note',command),
   commit: (snapshot, version) => ipcRenderer.sendSync('toz:commit', {snapshot,version}),

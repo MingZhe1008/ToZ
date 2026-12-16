@@ -310,7 +310,7 @@ function handlers(){
           through:setIgnore,appearance:()=>openSettingsWindow('appearance'),
           settings:()=>openSettingsWindow('startup'),main:()=>showMain()
         });
-        await showWidgetMenu(widgetWindow,items,store.snapshot().dark,settings.reduceTransparency);
+        await showWidgetMenu(widgetWindow,items,store.snapshot().dark,settings);
         return true;
       }
       case 'close-quick-add':quickAddWindow?.close();return true;

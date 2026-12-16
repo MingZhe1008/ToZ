@@ -1,6 +1,11 @@
 const {ipcRenderer}=require('electron');
-ipcRenderer.once('menu',(_, {items,dark,solid})=>{
+ipcRenderer.once('menu',(_, {items,dark,solid,fontFamily,textSize})=>{
   const root=document.documentElement;
+  root.dataset.textSize=textSize;
+  if(fontFamily){
+    root.classList.add('custom-font');
+    root.style.setProperty('--chosen-font',JSON.stringify(fontFamily));
+  }
   root.dataset.theme=dark?'dark':'light';
   root.classList.toggle('reduce-transparency',!!solid);
   const menu=document.querySelector('.context-menu');

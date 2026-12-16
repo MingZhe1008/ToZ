@@ -82,7 +82,8 @@ module.exports=async({store,mainWindow,widgetWindow,getSettings,broadcast,output
   mainWindow.hide();await js(widgetWindow,`window.toz.command('open-settings',{tab:'appearance'})`);
   check(getSettings()===settings&&!mainWindow.isVisible(),'从浮窗打开设置复用窗口，不唤起主窗口');
   await wait(async()=>await js(settings,`!document.querySelector('#settings-appearance').hidden`));
-  await js(settings,`document.querySelector('[data-reading="largeText"]').click()`);await wait(()=>store.settings().largeText);
+  check(await js(settings,`document.querySelector('#font-choice').textContent==='默认'&&[...document.querySelector('#text-size').options].map(o=>o.value).join(',')==='small,normal,large'`),'外观提供默认字体和三档文字大小');
+  await js(settings,`document.querySelector('#text-size').value='large';document.querySelector('#text-size').dispatchEvent(new Event('change'))`);await wait(()=>store.settings().largeText);
   await wait(async()=>await js(widgetWindow,`document.documentElement.classList.contains('large-text')`));
   check(true,'独立设置的较大文字同步浮窗');
   await js(settings,`document.querySelector('[data-settings-tab="startup"]').click()`);
