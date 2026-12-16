@@ -132,7 +132,7 @@ Windows 托盘悬停提示不再固定为“ToZ · 离线待办”：未登录�
 
 运行 `dist/ToZ-Setup-1.2.0-x64.exe`。安装包包含运行时，离线使用不需要 Node.js、浏览器服务或网络；账号登录及多电脑同步需要网络。
 
-安装向导分为安装位置、使用习惯、准备就绪三步。首次安装默认“仅当前用户”、创建桌面和开始菜单快捷方式、自启动关闭；升级读取已有安装范围、目录和当前账户的自启动状态。支持浏览本机目录以及中文、空格路径；返回上一步保留选择。所有用户安装需要 Windows 管理员授权，取消授权可返回选择当前用户。快捷方式按所选范围创建；任务、外观和自启动按当前 Windows 账户独立保存。安装过程中显示细圆角灰色轨道、低饱和绿色填充、右侧阶段百分比；进度对应提取 / 校验 / 引擎完成 / 偏好保存节点，等待引擎时停在 30%，不按时间虚增；工作期间不能取消或关闭向导。
+安装向导分为安装位置、使用习惯、准备就绪三步。开发版采用一体式深色玻璃外观，顶部空白区可拖动，右上角提供最小化与关闭按钮，安装过程中禁用关闭。首次安装默认“仅当前用户”、创建桌面和开始菜单快捷方式、自启动关闭；升级读取已有安装范围、目录和当前账户的自启动状态。支持浏览本机目录以及中文、空格路径；返回上一步保留选择。所有用户安装需要 Windows 管理员授权，取消授权可返回选择当前用户。快捷方式按所选范围创建；任务、外观和自启动按当前 Windows 账户独立保存。安装过程中显示细圆角紫灰色轨道、薄荷绿填充、右侧阶段百分比；进度对应提取 / 校验 / 引擎完成 / 偏好保存节点，等待引擎时停在 30%，不按时间虚增；工作期间不能取消或关闭向导。
 
 完成页可直接启动 ToZ。Windows“设置 → 应用”中可卸载。卸载会移除程序、快捷方式和自启动入口，默认保留任务与备份。
 
@@ -222,7 +222,7 @@ npm run build:win
 
 若 Node 下载通道无法访问 GitHub，可以从 Electron 官方 release 下载与锁定版本对应的 Windows x64 ZIP，按 npm 包中的 `checksums.json` 校验 SHA-256 后放入 `node_modules/electron/dist`，并写入 `node_modules/electron/path.txt` 为 `electron.exe`。此前交付环境的运行时已按此方式校验；新克隆仓库不含 node_modules 或运行时，需自行安装。
 
-安装包先由 Electron / electron-builder / NSIS 生成安装引擎，再由 `scripts/build-installer-ui.ps1` 使用 Windows .NET Framework 4.x C# 编译器生成外层向导。`build/installer-ui.cs` 定义 WinForms 深色界面与引擎调用；manifest 使用 asInvoker 与系统 DPI 感知；`build/installer.nsh` 保留引擎快捷方式及卸载逻辑。外层内嵌安装引擎，提取到唯一临时目录并校验 SHA-256；选择所有用户时仅为引擎请求提升权限，外层负责当前账户的启动项。构建不需要额外的 WebView 或第二份 Electron。最终安装包替换内层安装包；删除仅适用于内层字节的 blockmap / latest.yml，当前没有自动更新功能。NSIS 卸载器仍使用原生界面。
+安装包先由 Electron / electron-builder / NSIS 生成安装引擎，再由 `scripts/build-installer-ui.ps1` 使用 Windows .NET Framework 4.x C# 编译器生成外层向导。`build/installer-ui.cs` 定义 WinForms 自绘渐变与半透明卡片与引擎调用；manifest 使用 asInvoker 与系统 DPI 感知；`build/installer.nsh` 保留引擎快捷方式及卸载逻辑。外层内嵌安装引擎，提取到唯一临时目录并校验 SHA-256；选择所有用户时仅为引擎请求提升权限，外层负责当前账户的启动项。构建不需要额外的 WebView 或第二份 Electron。最终安装包替换内层安装包；删除仅适用于内层字节的 blockmap / latest.yml，当前没有自动更新功能。NSIS 卸载器仍使用原生界面。
 
 `build/generate-installer-art.ps1` 生成引擎 / 卸载器品牌图；`desktop/main.cjs` 定义应用窗口、托盘和文件操作；`desktop/store.cjs` 定义 SQLite 事务与日期保护。安装界面隔离检查使用 `scripts/build-installer-ui.ps1 -Preview`，编译时禁用实际安装，不修改启动项。完整安装、UAC、升级及卸载须另在隔离系统中验证。
 
