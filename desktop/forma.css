@@ -22,7 +22,7 @@ html.desktop-main .app-window {
 html.desktop-main:not(.mobile) .app-window:not(.calendar-open) {
   grid-template-columns:calc(var(--side) + var(--inset) - var(--gap)) minmax(0,1.17fr) minmax(305px,1fr);
   grid-template-rows:auto auto auto minmax(0,1fr);gap:0 var(--gap);
-  padding:0 var(--inset) 27px 0
+  padding:var(--caption,0px) var(--inset) 27px 0
 }
 html.desktop-main .app-window .sidebar {grid-row:1/-1;background:transparent;padding:24px 15px;margin-bottom:-27px;overflow:auto;backdrop-filter:none;border-right:1px solid var(--line)}
 html.desktop-main .sidebar .app-brand {font-size:28px;letter-spacing:-1px;gap:9px}
@@ -294,3 +294,41 @@ html.desktop-main #detail-content:has(.forma-note) .detail-actions button:hover 
   html.desktop-main .app-window .sidebar .eyebrow {margin-bottom:12px}
   html.desktop-main .app-window .sidebar .project-heading .eyebrow {margin-bottom:0}
 }
+
+/* The native Windows caption buttons overlay the same glass as the workspace. */
+html.integrated-titlebar .showcase {height:100dvh}
+html.integrated-titlebar .client-stage {padding:0}
+html.integrated-titlebar.desktop-main .app-window {
+  --caption:max(56px,env(titlebar-area-height,46px));
+  position:relative;max-width:none;border:0;border-radius:0;box-shadow:none
+}
+html.integrated-titlebar .app-window .desktop-titlebar {
+  position:absolute;inset:0 0 auto;height:var(--caption);background:transparent;border:0;
+  padding:0 max(150px,calc(100vw - env(titlebar-area-width,100vw) + 10px)) 0 0;
+  gap:8px;align-items:center
+}
+html.integrated-titlebar .desktop-titlebar::before {
+  content:"";position:absolute;inset:0 auto 0 calc(var(--side) - 1px);border-left:1px solid var(--line)
+}
+html.integrated-titlebar .sidebar .app-brand {display:none}
+html.integrated-titlebar .app-window .sidebar {padding-top:0}
+html.integrated-titlebar .application-menubar {
+  display:grid;grid-template-columns:calc(var(--side) + var(--inset) - 12px) repeat(3,max-content);
+  justify-items:start;gap:0
+}
+html.integrated-titlebar .desktop-titlebar button[data-menu],
+html.integrated-titlebar .desktop-titlebar>button[data-action] {
+  color:var(--muted);font-size:13px;font-weight:500;line-height:1.4;border-radius:22px;padding:7px 13px
+}
+html.integrated-titlebar .desktop-titlebar .application-menubar [data-menu=toz] {
+  display:flex;align-items:center;gap:8px;margin-left:14px;padding:4px 10px;
+  font:750 25px/1.3 "Segoe UI",sans-serif;letter-spacing:-1px;color:var(--ink)
+}
+html.integrated-titlebar [data-menu=toz] svg {width:29px;height:29px;fill:currentColor;stroke:none}
+html.integrated-titlebar .desktop-titlebar>button.forma-global[data-action] {
+  position:absolute;left:calc(var(--side) - 52px);padding:6px;height:30px
+}
+html.integrated-titlebar .desktop-titlebar .forma-global svg {width:18px;height:18px}
+html.integrated-titlebar .desktop-titlebar button:is(:hover,[aria-expanded=true]) {color:var(--ink);background:var(--tint)}
+html.integrated-titlebar .app-window .day-heading {padding-top:9px}
+html.integrated-titlebar .app-window :is(.calendar-header,#gantt-view .gantt-heading) {padding-top:9px}

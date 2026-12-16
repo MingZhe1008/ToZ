@@ -11,6 +11,16 @@ export function initializeTask(task){
   if(newStage===2)api.toggleDone(task);
 }
 
+function integrateTitlebar() {
+  const bar = $('.desktop-titlebar');
+  const logo = bar.querySelector('[data-menu="toz"]');
+  logo.prepend($('.app-brand > svg'));
+  logo.title = 'ToZ 菜单 (F10)';
+  bar.append($('.forma-global'));
+  $('.app-window').prepend(bar);
+  document.documentElement.classList.add('integrated-titlebar');
+}
+
 export function mount(actions) {
   api = actions;
   const link = document.createElement('link');
@@ -37,6 +47,7 @@ export function mount(actions) {
     <button class="nav-item" data-action="toggle-widget">${api.svg('layers')}桌面浮窗</button>
     <button class="nav-item" data-action="settings">${api.svg('settings')}设置</button>`);
   $('.app-brand').insertAdjacentHTML('beforeend',`<button class="forma-global" data-action="search" title="搜索任务与笔记" aria-label="搜索任务与笔记">${api.svg('search')}</button>`);
+  if (window.toz.platform === 'win32') integrateTitlebar();
   $('.toolbar-add').before(...['search','moon'].map((icon,i)=>{
     const button=document.createElement('button');
     button.className='forma-tool';

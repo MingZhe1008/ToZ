@@ -42,15 +42,18 @@ function startupState(){return startup.state();}
 function showMain(command){if(!workspaceReady){openEntryWindow().catch(error=>dialog.showErrorBox('ToZ',error.message));return;}if(!mainWindow)return;if(mainWindow.isMinimized())mainWindow.restore();mainWindow.show();mainWindow.focus();if(command)mainWindow.webContents.send('toz:ui-command',command);}
 function windowChrome(dark,main=false){
   if(mac)return {titleBarStyle:'hidden',trafficLightPosition:{x:15,y:12},...(main?{vibrancy:'sidebar',visualEffectState:'active'}:{})};
-  return {titleBarStyle:'hidden',titleBarOverlay:main?{color:'#f2f2f7',symbolColor:'#1d1d1f',height:34}:titleBarTheme(dark)};
+  return {titleBarStyle:'hidden',titleBarOverlay:titleBarTheme(dark,main)};
 }
-function titleBarTheme(dark){return {color:dark?'#191a1c':'#f3f4f5',symbolColor:dark?'#f3f3f4':'#191a1c',height:38};}
+function titleBarTheme(dark,main=false){
+  const integrated=main&&process.platform==='win32';
+  return {color:integrated?'#00000000':dark?'#191a1c':'#f3f4f5',symbolColor:dark?'#f3f3f4':'#191a1c',height:integrated?46:38};
+}
 function applyTheme(){
   const dark=store.snapshot().dark;
   for(const window of [mainWindow,quickAddWindow,settingsWindow,entryWindow]){
     if(!window||window.isDestroyed())continue;
     window.setBackgroundColor(mac&&window===mainWindow?'#00000000':dark?'#202123':'#ffffff');
-    if(!mac)window.setTitleBarOverlay(titleBarTheme(dark));
+    if(!mac)window.setTitleBarOverlay(titleBarTheme(dark,window===mainWindow));
   }
 }
 function updateTrayStatus(state=cloud?.status()){if(tray&&!tray.isDestroyed())tray.setToolTip('ToZ · '+(state?.user?cloudPresentation(state).save:'离线使用'));}
