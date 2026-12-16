@@ -52,7 +52,7 @@ html.desktop #note-conflicts pre {
 }
 html.desktop .login-choice-option:has(input:checked) {border-color:var(--sheet-focus);background:var(--lift)}
 html.desktop select option {background:var(--paper);color:var(--ink)}
-html.desktop :is(.forma-tool,.forma-global,.icon-button,.button,.widget-add,.context-menu button,.application-menubar button,.settings-tabs button):enabled:active {
+html.desktop :is(.forma-tool,.forma-global,.icon-button,.button,.context-menu button,.application-menubar button,.settings-tabs button):enabled:active {
   box-shadow:inset 0 0 0 2px var(--sheet-focus)
 }
 html.desktop #subtask-form {background:var(--tint);border:1px solid var(--line);border-radius:15px}
@@ -62,7 +62,7 @@ html.desktop #subtask-form button {border-radius:50%}
   html.desktop:not(.still) button:enabled:not(.task-title,.task-select,.nav-item,[data-reorder-kind]):active {
     scale:.97
   }
-  html.desktop:not(.still) :is(.icon-button,.button,.widget-row,.widget-add,.settings-tabs button,.entry-access button) {
+  html.desktop:not(.still) :is(.icon-button,.button,.widget-row,.settings-tabs button,.entry-access button) {
     transition:background-color .16s,box-shadow .16s,scale .14s
   }
 }
@@ -108,10 +108,10 @@ html.desktop-widget #widget {
 }
 html.desktop-widget[data-theme=dark] #widget {--start:56 40 39;--middle:31 27 36;--end:52 45 70}
 html.desktop-widget.reduce-transparency #widget {background:var(--paper);backdrop-filter:none}
-html.desktop-widget #widget :is(.widget-add,.widget-tools button,#widget-project) {
+html.desktop-widget #widget :is(.widget-tools button,#widget-project) {
   border-radius:18px;background:var(--tint);color:var(--ink);border:1px solid var(--line)
 }
-html.desktop-widget #widget :is(.widget-add,.widget-tools button,#widget-project):hover {background:var(--lift)}
+html.desktop-widget #widget :is(.widget-tools button,#widget-project):hover {background:var(--lift)}
 html.desktop-widget #widget .widget-list {scrollbar-width:thin;scrollbar-color:var(--tint) transparent}
 html.desktop-widget #widget .check-button.done {background:#87828c;border-color:transparent;color:white}
 html.desktop-widget .context-menu {min-width:0;padding:4px;border-radius:14px}
@@ -180,7 +180,7 @@ html.desktop .forma-themes #forma-system[aria-pressed=true]::after {
   content:"";width:16px;height:16px;flex:none;background:currentColor;
   clip-path:polygon(6% 50%,14% 42%,39% 67%,86% 20%,94% 28%,39% 83%)
 }
-html.desktop :is(.context-icon,.settings-tabs button>span[data-icon],.nav-item>span[data-icon],.widget-add>span[data-icon],.toolbar-add>span[data-icon]) {
+html.desktop :is(.context-icon,.settings-tabs button>span[data-icon],.nav-item>span[data-icon],.toolbar-add>span[data-icon]) {
   display:inline-flex;align-items:center;justify-content:center;flex:none;line-height:0
 }
 
@@ -201,7 +201,7 @@ html.desktop-widget #widget {
   & progress {appearance:none;width:min(18vw,74px);height:5px}
   & progress::-webkit-progress-bar {background:var(--line);border-radius:8px}
   & progress::-webkit-progress-value {background:#469b80;border-radius:8px}
-  & .widget-list {padding:0 16px;overflow:auto;max-height:none;flex:1;min-height:0}
+  & .widget-list {padding:0 16px 14px;overflow:auto;max-height:none;flex:1;min-height:0}
   & .widget-heading {display:flex;align-items:center;gap:8px;margin:9px 3px 6px;font-size:13px;min-height:24px;color:var(--ink)}
   & .widget-heading::before {content:"";width:8px;height:8px;background:#ea8072;border-radius:50%}
   & .active .widget-heading::before {background:#e6a03f}
@@ -217,9 +217,6 @@ html.desktop-widget #widget {
   & .widget-row .task-meta {font-size:11.5px;gap:6px;margin-top:6px}
   & .task-meta .tag {margin-right:auto}
   & .task-meta .meta-sep {display:none}
-  & .widget-footer {border:0;margin:0;padding:9px 17px 16px}
-  & .widget-add {font-size:13px;padding:9px 13px;font-weight:600;border:0}
-  & .widget-warning {padding:0 17px 10px;color:var(--amber);font-size:12px}
   &.collapsed :is(.widget-title,.widget-date,.widget-content) {display:none}
   &.collapsed .widget-header {flex:1;padding:0 14px;min-height:0}
   &.collapsed .widget-mini {display:flex;align-items:center;gap:10px;min-width:0;flex:1}

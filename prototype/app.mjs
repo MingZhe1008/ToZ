@@ -400,9 +400,10 @@ function renderWidget() {
         <summary class="widget-heading"><strong>已完成</strong><small>${done}</small>${svg('expand')}</summary>
         ${daily.filter(t=>t.done).map(t=>taskRow(t,true)).join('')}</details>`
     : active.map(t=>taskRow(t,true)).join('')||`<div class="empty-state">${svg('checkCircle')}今天已安排妥当。</div>`;
-  const status=glassWidget
-    ? `<div role="status" class="widget-warning" ${saveError?'data-save-error="true"':'hidden'}>${saveError?'保存异常 · 请导出':''}</div>`
-    : `<div class="widget-bottom-label"><span>${svg('shield')}<span data-cloud-save-label ${saveError?'data-save-error="true"':''}>${saveError?'保存异常 · 请导出':''}</span></span><span>${pinned?'窗口已置顶':'窗口未置顶'}</span></div>`;
+  const footer=glassWidget
+    ? ''
+    : `<div class="widget-footer"><button class="widget-add" data-action="new">${svg('plus')}添加待办<kbd>N</kbd></button></div>
+      <div class="widget-bottom-label"><span>${svg('shield')}<span data-cloud-save-label ${saveError?'data-save-error="true"':''}>${saveError?'保存异常 · 请导出':''}</span></span><span>${pinned?'窗口已置顶':'窗口未置顶'}</span></div>`;
   $('#widget').innerHTML=`<div class="widget-header" title="${native?'拖动移动；双击展开或收缩':'拖动可在预览画布中移动'}"><div class="widget-title">${svg('sun')}今天</div>${glassWidget?date:''}
     <div class="widget-mini" id="widget-mini"></div><div class="widget-tools"><button class="icon-button" data-action="widget-menu" aria-label="浮窗选项" aria-haspopup="menu">${svg('more')}</button><button class="icon-button" data-action="collapse" aria-label="${collapsed?'展开':'折叠'}浮窗" aria-expanded="${!collapsed}">${svg(collapsed?'expand':'collapse')}</button></div></div>
     <div class="widget-content">${glassWidget?'':date}
@@ -410,13 +411,11 @@ function renderWidget() {
         <span class="widget-filter-count">${count}</span></div>
       ${glassWidget?'':`<div class="widget-progress"><div><span>${done} / ${daily.length} 已完成</span></div></div>`}
       <div class="widget-list">${list}</div>
-      <div class="widget-footer"><button class="widget-add" data-action="new">${svg('plus')}添加待办<kbd>N</kbd></button></div>
-      ${status}
+      ${footer}
     </div>`;
-  if(glassWidget)refreshCloudChrome();
   $('#widget .widget-list').scrollTop=listScrollTop;renderMiniWidget();
 }
-function render() { contextMenu?.close();const toggle=$('.desktop-titlebar [data-action="toggle-widget"]');toggle.setAttribute('aria-pressed',String(widgetVisible));toggle.setAttribute('aria-label',widgetVisible?'隐藏悬浮框':'显示悬浮框');applyAppearance(); renderList(); renderDetail(); renderWidget(); refreshNativeDates(); if(!glassWidget)refreshCloudChrome(); }
+function render() { contextMenu?.close();const toggle=$('.desktop-titlebar [data-action="toggle-widget"]');toggle.setAttribute('aria-pressed',String(widgetVisible));toggle.setAttribute('aria-label',widgetVisible?'隐藏悬浮框':'显示悬浮框');applyAppearance(); renderList(); renderDetail(); renderWidget(); refreshNativeDates(); refreshCloudChrome(); }
 function applyAppearance(){
   document.documentElement.dataset.theme=dark?'dark':'light';
   document.documentElement.style.colorScheme=dark?'dark':'light';

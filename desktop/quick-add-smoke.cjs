@@ -11,7 +11,7 @@ module.exports=async function quickAddSmoke({store,mainWindow,widgetWindow,getQu
   mainWindow.hide();
   const onShow=()=>mainShows++;mainWindow.on('show',onShow);
   const open=async()=>{
-    await js(widgetWindow,`document.querySelector('.widget-add').click()`);
+    await js(widgetWindow,`document.querySelector('#widget .widget-group.todo [data-action=new]').click()`);
     await waitFor(async()=>{const w=getQuickAdd();return w&&!w.isDestroyed()&&!w.webContents.isLoading()&&await js(w,`!!document.querySelector('#new-dialog[open]')`);});
     return getQuickAdd();
   };

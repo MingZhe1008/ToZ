@@ -7,11 +7,6 @@ export function refreshCloudChrome(state=api?.cloudStatus?.()){
   if(badge){badge.textContent=presentation.badge;badge.title=presentation.title;badge.hidden=false;}
   if(footer&&!footer.classList.contains('error')){footer.replaceChildren();const dot=document.createElement('span');dot.className='live-dot';footer.append(dot,document.createTextNode(presentation.save));footer.title=presentation.title;}
   document.querySelectorAll('[data-cloud-save-label]').forEach(label=>{if(!label.dataset.saveError){label.textContent=presentation.save;label.title=presentation.title;}});
-  const warning=document.querySelector('.widget-warning');
-  if(warning && !warning.dataset.saveError){
-    warning.hidden=!(state?.user&&(state.error||state.conflicts?.length));
-    warning.textContent=warning.hidden?'':'同步待处理';
-  }
   const note=document.querySelector('[data-cloud-footnote]');if(note)note.textContent=presentation.footnote;
   const signed=!!state?.user,email=state?.user?.identities?.[0]?.address||'',name=signed?state.user.nickname||email.split('@')[0]||'我的账号':'离线使用';
   if($('sidebar-account-name')){

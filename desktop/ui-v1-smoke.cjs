@@ -47,7 +47,7 @@ module.exports=async function review({store,mainWindow,widgetWindow,getQuickAdd,
   await shot(getSettings(),'settings-reading-dark.png');
   getSettings().close();await wait(()=>!getSettings());
   mainWindow.hide();let shows=0;const shown=()=>shows++;mainWindow.on('show',shown);
-  await js(widgetWindow,`document.querySelector('.widget-add').click()`);
+  await js(widgetWindow,`document.querySelector('#widget .widget-group.todo [data-action=new]').click()`);
   await wait(()=>getQuickAdd()&&!getQuickAdd().webContents.isLoading());const quick=getQuickAdd();await wait(async()=>await js(quick,`!!document.querySelector('#new-dialog[open]')`));
   check(!mainWindow.isVisible()&&shows===0,'浮窗新增使用独立窗口，不唤起主界面');
   check(await js(quick,`document.documentElement.classList.contains('large-text')&&document.documentElement.classList.contains('reduce-transparency')`),'独立新增读取同一阅读设置');
