@@ -288,6 +288,18 @@ html.desktop-main #task-detail:has(.forma-edit) .detail-title {font-size:22px;li
 .forma-meta>div,.forma-meta b {display:flex;align-items:center;min-width:0;flex-wrap:wrap}
 .forma-meta>div {justify-content:space-between;gap:4px}
 .forma-repeat {flex:1;overflow-wrap:anywhere}
+html.desktop-main #detail-content article[data-entry] {
+  margin-inline:-8px;padding-inline:8px;transition:background-color .16s
+}
+html.desktop-main #detail-content article[data-entry]:is(:hover,:focus-within) {
+  background:var(--tint);border-radius:12px;border-bottom-color:transparent
+}
+html.desktop-main #detail-content article[data-entry]:focus {
+  background:var(--lift);outline:none
+}
+html.desktop-main #detail-content article[data-entry]:focus-visible {
+  outline:1px solid var(--sheet-focus);outline-offset:-2px
+}
 html.desktop-main .forma-meta .button {background:var(--lift);color:var(--ink);font-size:12px;padding:2px 8px;min-height:0;border:none;border-radius:18px;white-space:nowrap}
 .forma-meta .button svg {display:none}
 html.desktop-main .detail-head:has(.forma-meta)+#detail-content {padding-top:0}
