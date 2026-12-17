@@ -42,18 +42,20 @@ html.desktop-settings #settings-dialog :is(input:not([type=checkbox],[type=range
 html.desktop :is(.widget-row,.task-row,.nav-item,.detail-tabs button,option):focus-visible {
   outline:1px solid var(--sheet-focus);outline-offset:-2px
 }
-html.desktop :is(#task-list .task-row,#widget .widget-row,#widget-mini) > .check-button {
+html.desktop :is(#task-list .task-row,#widget .widget-row,#widget-mini,#gantt-view .gantt-task-label) > .check-button,
+html.desktop #calendar-view .calendar-check {
+  opacity:1;
   position:relative;display:grid;place-items:center;width:18px;height:18px;flex:0 0 18px;padding:0;
   border-radius:50%;border:1.2px solid color-mix(in srgb,var(--muted) 72%,transparent);
   background:transparent;color:var(--muted);transition:background-color .16s,border-color .16s;
   &::before {content:"";position:absolute;inset:-7px}
-  &:not(.done)::after {
+  &:not(.done,[aria-pressed=true])::after {
     content:"";width:8px;height:4px;border:solid currentColor;border-width:0 0 1.5px 1.5px;
     transform:translateY(-1px) rotate(-45deg);opacity:0
   }
-  &:not(.done):hover {background:var(--tint);border-color:var(--muted)}
-  &:not(.done):hover::after {opacity:.75}
-  &.done {background:#797287;border-color:transparent;color:white}
+  &:not(.done,[aria-pressed=true]):hover {background:var(--tint);border-color:var(--muted)}
+  &:not(.done,[aria-pressed=true]):hover::after {opacity:.75}
+  &:is(.done,[aria-pressed=true]) {background:#797287;border-color:transparent;color:white}
   & svg {width:13px;height:13px;stroke-width:2.5}
 }
 html.desktop-widget #widget .widget-row.completed .task-title {color:var(--muted);text-decoration:line-through}

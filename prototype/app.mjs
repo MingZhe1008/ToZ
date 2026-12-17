@@ -162,7 +162,7 @@ const gantt=mountGantt({root:$('#gantt-view'),initialScale:forma?'week':'month',
   onSelect(task){selected=task.id;historyOnly=false;calendarDetailOpen=true;render();$('#task-detail [data-action="calendar-close-detail"]')?.focus({preventScroll:true});reportRenderer();},
   onNew(date,project){openNew(date);if(project)$('#new-form').elements.project.value=project;},
   onReschedule(task){openReschedule(task.id);},
-  onToggle(task){mutate(()=>toggleDone(task),task.done?'任务已重新打开':'任务已完成');}
+  onToggle(task){toggleWithFeedback(task,task.done?'任务已重新打开':'任务已完成','#gantt-view');}
 });
 
 function save() {
@@ -193,6 +193,15 @@ function save() {
 }
 function mutate(action, message) {
   try { action();if(tasks.find(t=>t.id===selected)?.deletedAt)selected=tasks.find(t=>!t.deletedAt&&!t.cancelled)?.id||null;if(view.startsWith('project:')&&!shownProjects().includes(view.slice(8)))view='all'; const ok = save(); render(); reportRenderer(); if (ok && message) toast(message); } catch(error) { toast(error.message); }
+}
+function toggleWithFeedback(task,message,scope){
+  const filling=desktop&&scope&&!task.done;
+  mutate(()=>toggleDone(task),message);
+  // Rendering replaces the controls. A multi-week task can have several visible segments.
+  if(!filling||!task.done||localStorage.formaMotion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  for(const button of $(scope).querySelectorAll(`:is([data-action="complete"],[data-gantt="complete"])[aria-pressed=true][data-task="${CSS.escape(task.id)}"]`)){
+    if(button.offsetWidth)button.animate([{backgroundColor:'transparent'},{}],160);
+  }
 }
 function ensureRecurrences(through=addDays(TODAY,45)){
   try{const added=materializeSeries(recurrences,tasks,through);if(!added.length)return false;tasks.unshift(...added);prefs.taskOrder=[...added.map(t=>t.id),...prefs.taskOrder];return save();}catch(error){toast(error.message);return false;}
@@ -605,14 +614,8 @@ document.addEventListener('click',async event=>{
     case 'calendar-expand':if(expandedDays.has(target.dataset.day))expandedDays.delete(target.dataset.day);else expandedDays.add(target.dataset.day);renderMonthGrid();$(`[data-action="calendar-expand"][data-day="${target.dataset.day}"]`)?.focus({preventScroll:true});break;
     case 'complete':{
       if(!task)break;
-      const filling=desktop&&!task.done&&target.matches('.check-button');
-      mutate(()=>toggleDone(task),task.done?'任务已重新打开，首次开始仍然保留':'任务已完成，足迹已保存');
-      // Rendering replaces the row, so animate only the newly completed control.
-      if(filling&&task.done&&localStorage.formaMotion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-        const root=glassWidget?$('#widget'):$('#task-list');
-        root.querySelector(`.check-button.done[data-action="complete"][data-task="${CSS.escape(task.id)}"]`)
-          ?.animate([{backgroundColor:'transparent'},{}],160);
-      }
+      const scope=target.matches('.calendar-check')?'#calendar-view':target.matches('.check-button')?(glassWidget?'#widget':'#task-list'):null;
+      toggleWithFeedback(task,task.done?'任务已重新打开，首次开始仍然保留':'任务已完成，足迹已保存',scope);
       break;
     }
     case 'start':if(task)mutate(()=>startTask(task),'已记录首次开始日期：'+dateText(TODAY));break;
