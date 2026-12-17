@@ -603,7 +603,18 @@ document.addEventListener('click',async event=>{
     case 'calendar-next':calendarMonth=shiftMonth(calendarMonth,1);renderCalendar();break;
     case 'calendar-today':calendarMonth=TODAY.slice(0,7);renderCalendar();break;
     case 'calendar-expand':if(expandedDays.has(target.dataset.day))expandedDays.delete(target.dataset.day);else expandedDays.add(target.dataset.day);renderMonthGrid();$(`[data-action="calendar-expand"][data-day="${target.dataset.day}"]`)?.focus({preventScroll:true});break;
-    case 'complete':if(task)mutate(()=>toggleDone(task),task.done?'任务已重新打开，首次开始仍然保留':'任务已完成，足迹已保存');break;
+    case 'complete':{
+      if(!task)break;
+      const filling=desktop&&!task.done&&target.matches('.check-button');
+      mutate(()=>toggleDone(task),task.done?'任务已重新打开，首次开始仍然保留':'任务已完成，足迹已保存');
+      // Rendering replaces the row, so animate only the newly completed control.
+      if(filling&&task.done&&localStorage.formaMotion!=='off'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const root=glassWidget?$('#widget'):$('#task-list');
+        root.querySelector(`.check-button.done[data-action="complete"][data-task="${CSS.escape(task.id)}"]`)
+          ?.animate([{backgroundColor:'transparent'},{}],160);
+      }
+      break;
+    }
     case 'start':if(task)mutate(()=>startTask(task),'已记录首次开始日期：'+dateText(TODAY));break;
     case 'reschedule':if(task)openReschedule(task.id);break;
     case 'subtask':if(task)mutate(()=>{const sub=task.subtasks.find(s=>s.id===target.dataset.subtask);if(!sub)return;sub.done=!sub.done;if(task.done&&!sub.done)toggleDone(task);task.events.push({id:uid(),type:'subtask',done:sub.done,date:TODAY,at:new Date().toISOString(),reason:`${sub.done?'完成':'重新打开'}：${sub.title}`});},'子任务已更新');break;

@@ -248,8 +248,6 @@ html.desktop-main .app-window:not(.is-board) .task-row:not(.selected):is(:hover,
 html.desktop-main .app-window:not(.is-board) .task-row {transition:background-color .16s}
 html.desktop-main .task-column .task-row .task-meta {font-size:12px;line-height:1.55;margin-top:4px;color:var(--muted);font-weight:400}
 html.desktop-main .task-row .tag[data-project] {font-size:inherit;color:inherit}
-html.desktop-main .task-column .task-row .check-button,html.desktop-main .subtask .check-button {width:20px;height:20px;flex:0 0 20px;border-radius:50%;border:1.6px solid #938e97}
-html.desktop-main .task-column .task-row .check-button.done,html.desktop-main .subtask .check-button.done {background:#87828c;color:white;border-color:transparent}
 html.desktop-main .task-column .task-row .row-more {
   flex:0 0 26px;margin-left:-6px;opacity:0;background:var(--tint);border-radius:50%;transition:opacity .16s
 }
@@ -267,7 +265,7 @@ html.desktop-main .task-column .group-label span {display:none}
 .ticket-footer {display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:16px 0 0 30px}
 html.desktop-main .ticket .task-row {gap:10px}
 html.desktop-main .ticket .task-row .task-meta {margin-top:8px}
-html.desktop-main .ticket .task-row .check-button {margin-top:3px}
+html.desktop-main .ticket .task-row > .check-button {margin-top:3px}
 html.desktop-main .task-column .ticket .task-row.selected {font-weight:400}
 
 /* Summary uses the glass sheet; notebook and history retain their own content. */
@@ -337,7 +335,6 @@ html.desktop-main .app-window .sidebar .nav-item .nav-count:empty {display:none}
 html.desktop-main .app-window .task-row:last-child {border-bottom:0}
 html.desktop-main .app-window .task-column .task-row .task-title {overflow-wrap:anywhere}
 html.desktop-main .app-window .day-heading .date-label {word-spacing:4px}
-html.desktop-main .app-window .task-column .task-row .check-button.done svg {stroke-width:2.5}
 html.desktop-main .app-window .task-column .task-row .task-meta .tag:before {width:8px;height:8px}
 html.desktop-main .app-window .task-column .task-row .task-meta .tag {font-size:12px}
 html.desktop-main .app-window .task-column .task-row .task-meta .tag[data-project] {margin-right:0}

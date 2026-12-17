@@ -42,7 +42,21 @@ html.desktop-settings #settings-dialog :is(input:not([type=checkbox],[type=range
 html.desktop :is(.widget-row,.task-row,.nav-item,.detail-tabs button,option):focus-visible {
   outline:1px solid var(--sheet-focus);outline-offset:-2px
 }
-html.desktop :is(.task-row,.widget-row) .check-button:not(.done):hover {background:var(--tint);border-color:var(--ink)}
+html.desktop :is(#task-list .task-row,#widget .widget-row,#widget-mini) > .check-button {
+  position:relative;display:grid;place-items:center;width:18px;height:18px;flex:0 0 18px;padding:0;
+  border-radius:50%;border:1.2px solid color-mix(in srgb,var(--muted) 72%,transparent);
+  background:transparent;color:var(--muted);transition:background-color .16s,border-color .16s;
+  &::before {content:"";position:absolute;inset:-7px}
+  &:not(.done)::after {
+    content:"";width:8px;height:4px;border:solid currentColor;border-width:0 0 1.5px 1.5px;
+    transform:translateY(-1px) rotate(-45deg);opacity:0
+  }
+  &:not(.done):hover {background:var(--tint);border-color:var(--muted)}
+  &:not(.done):hover::after {opacity:.75}
+  &.done {background:#797287;border-color:transparent;color:white}
+  & svg {width:13px;height:13px;stroke-width:2.5}
+}
+html.desktop-widget #widget .widget-row.completed .task-title {color:var(--muted);text-decoration:line-through}
 html.desktop :is(.detail-tabs,.dialog-actions,.widget-tools,.context-menu,.settings-tabs) button:focus-visible {
   outline:2px solid var(--sheet-focus);outline-offset:-2px
 }
@@ -127,7 +141,6 @@ html.desktop-widget #widget :is(.widget-tools button,#widget-project) {
 }
 html.desktop-widget #widget :is(.widget-tools button,#widget-project):hover {background:var(--lift)}
 html.desktop-widget #widget .widget-list {scrollbar-width:thin;scrollbar-color:var(--tint) transparent}
-html.desktop-widget #widget .check-button.done {background:#87828c;border-color:transparent;color:white}
 html.desktop-widget .context-menu {min-width:0;padding:4px;border-radius:14px}
 html.desktop-widget .context-menu>button {min-height:30px;font-size:12px;gap:5px;padding:6px;border-radius:10px}
 html.desktop-widget .context-menu-title {padding:6px}
@@ -226,7 +239,6 @@ html.desktop-widget #widget {
   & details:not([open]) summary svg {transform:rotate(-90deg)}
   & .widget-row {background:var(--card);border:1px solid var(--line);padding:11px 12px;gap:10px;margin:0 0 8px;min-height:0;border-radius:15px}
   & .widget-row:is(:hover,:focus-within) {background:var(--hover)}
-  & :is(.widget-row,.widget-mini)>.check-button:not(.done) {border-color:color-mix(in srgb,var(--muted) 75%,transparent)}
   & .widget-row .task-title {font-size:14px;font-weight:600;line-height:1.45}
   & .widget-row .task-meta {font-size:11.5px;gap:6px;margin-top:6px}
   & .task-meta .tag {margin-right:auto}
