@@ -80,13 +80,14 @@ html.desktop-main .app-window:not(.calendar-open) #task-detail,.app-window:not(.
 }
 .app-window:not(.is-board) .forma-list {padding:21px;align-self:start;max-height:100%;min-height:0}
 html.desktop-main .task-column .list-controls {margin:0 0 15px;justify-content:flex-start;flex-wrap:wrap;gap:16px}
+html.desktop-main .task-column .list-controls:has(+ #task-list:empty) {margin-bottom:0}
 html.desktop-main .task-column #list-label {display:block;font-size:20px;line-height:1.45;font-weight:700;color:var(--ink)}
 html.desktop-main .inline-search:not(.show) {display:none}
 html.desktop-main .task-column .task-row {min-height:0;border-radius:14px;margin:0;padding:15px 7px;gap:14px}
 html.desktop-main:not(.large-text) .task-column .task-title {font-size:16px;line-height:1.55;font-weight:600}
 html.desktop-main .task-row:not(.selected) {border-bottom:1px solid var(--line)}
 .is-board #task-detail,.is-board .list-controls:not(:has(.show)),.is-board #list-label {display:none!important}
-.is-board .forma-list {grid-column:2/4}
+.is-board .forma-list,.app-window:has(#task-detail[hidden]) .forma-list {grid-column:2/4}
 .is-board #task-list {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch;margin:0;padding:0;overflow:auto}
 .lane {padding:16px;min-width:0;border-radius:21px}
 .lane h3 {display:flex;align-items:center;gap:8px;font-size:17px;margin:0 0 16px}
@@ -140,6 +141,7 @@ html.desktop.still * {transition:none!important;animation:none!important;scroll-
 
 
 .forma-count {display:flex;align-items:center;gap:9px;margin-left:auto;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.forma-count .text-button {font:inherit;color:var(--ink)}
 .forma-count progress {appearance:none;width:clamp(48px,6vw,96px);height:5px;border:none;border-radius:5px;overflow:hidden}
 .forma-count b {font-weight:600;color:var(--ink)}
 .ticket.drop-before {box-shadow:0 -3px var(--muted)}

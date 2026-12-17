@@ -28,6 +28,7 @@ export function mountFontSettings(toast) {
       <div id="font-list" role="listbox" aria-label="界面字体"></div>
       <div class="font-status" role="status"></div>
     </div>`);
+  panel.querySelector('.reading-preview').innerHTML='<strong>ToZ</strong><p>任务清单</p><small>10 月 22 日</small>';
   panel.querySelector('.reading-preview + .settings-footnote').textContent='字体仅在本机使用。缺少的字符由系统字体补全。';
   const trigger = $('#font-choice'), size = $('#text-size'), picker = $('#font-picker');
   const input = picker.querySelector('input'), list = $('#font-list'), status = picker.querySelector('.font-status');

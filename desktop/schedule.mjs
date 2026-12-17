@@ -74,9 +74,14 @@ export function layoutTimeline(root,period,scale,groups,resetGroups){
     button.title=[task.title,task.project,dates,task.done?'已完成':task.started?'进行中':'待办'].filter(Boolean).join(' · ');
   }
   const done=tasks.filter(task=>task.done).length;
-  root.querySelector('.timeline-caption small').textContent=(tasks.length-done)+' 项待办　·　'+done+' 项已完成';
-  root.querySelector('.timeline-search').classList.toggle('filtered',!!root.querySelector('#gantt-search').value ||
-    root.querySelector('#gantt-status').value!=='all'||root.querySelector('#gantt-project').value!=='');
+  const filtered=!!root.querySelector('#gantt-search').value.trim() ||
+    root.querySelector('#gantt-status').value!=='all'||root.querySelector('#gantt-project').value!=='';
+  root.querySelector('.timeline-search').classList.toggle('filtered',filtered);
+  root.querySelector('.timeline-caption small').textContent=tasks.length
+    ? (tasks.length-done)+' 项待办　·　'+done+' 项已完成'
+    : filtered?'没有匹配的任务':'暂无任务';
+  root.querySelector('.gantt-empty')?.remove();
+  root.querySelector('.gantt-footer').hidden=!tasks.length;
   for(const bar of root.querySelectorAll('.gantt-bar')){
     // The shared renderer has already clipped each range to the displayed period.
     const days=Math.round(parseFloat(bar.style.width)*period.count/100);

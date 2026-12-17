@@ -290,7 +290,8 @@ function renderList() {
     if (current.length) html += `<div class="group-label">待办 · ${current.length}<span></span></div>${current.map(t=>taskRow(t)).join('')}`;
   } else html += active.map(t=>taskRow(t)).join('');
   if (completed.length) html += `<div class="group-label">${view === 'today' ? '今日已完成' : '已完成'} · ${completed.length}<span></span></div>${completed.map(t=>taskRow(t)).join('')}`;
-  $('#task-list').innerHTML = html || `<div class="empty-state">${svg('leaf')}${query ? '<span>没有找到匹配的任务</span><button class="text-button" data-action="clear-search">清除搜索</button>' : '这里暂时没有任务<br>给接下来的日子留一点空白。'}</div>`;
+  if (!html && !forma) html = `<div class="empty-state">${svg('leaf')}${query ? '<span>没有找到匹配的任务</span><button class="text-button" data-action="clear-search">清除搜索</button>' : '这里暂时没有任务<br>给接下来的日子留一点空白。'}</div>`;
+  $('#task-list').innerHTML = html;
   $('#today-count').textContent = todayTasks(tasks).filter(t=>!t.done).length;
   $('#upcoming-count').textContent = upcomingTasks(tasks).length;
   renderProjects();
@@ -302,8 +303,8 @@ function renderList() {
   $('#calendar-view').hidden = !isCalendar;
   $('#gantt-view').hidden=!isGantt;
   $('.task-column').hidden = isWide;
-  $('#task-detail').hidden = isWide && !calendarDetailOpen;
-  forma?.renderBoard(view,list,presentation.raw);
+  $('#task-detail').hidden = isWide ? !calendarDetailOpen : !!forma && !selected;
+  forma?.renderBoard(view,list,presentation.raw,query.trim());
   if (isCalendar) renderCalendar();
   if(isGantt)gantt.render();
   const first=forma?.enterSchedule(view,selected);
@@ -352,7 +353,15 @@ function repeatDetail(task){const series=recurrences.find(s=>s.id===task.repeatI
 function renderDetail() {
   if(notebook.editing())return;
   const task = tasks.find(t=>t.id===selected);
-  if (!task||task.deletedAt) { $('#task-detail').removeAttribute('data-task');$('#task-detail').innerHTML = '<div class="empty-state">选择一个任务，看看它的故事。</div>'; return; }
+  if (!task||task.deletedAt) {
+    const detail = $('#task-detail');
+    detail.removeAttribute('data-task');
+    if (forma) {
+      detail.hidden = true;
+      detail.replaceChildren();
+    } else detail.innerHTML = '<div class="empty-state">选择一个任务，看看它的故事。</div>';
+    return;
+  }
   $('#task-detail').dataset.task=task.id;
   const days = duration(task), count = postponements(task).length, subs = visibleSubtasks(task);
   const events = task.events.filter(e=>!historyOnly || e.type==='later').slice().reverse();

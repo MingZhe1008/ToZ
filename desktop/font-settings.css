@@ -29,6 +29,8 @@ html.desktop:is([data-text-size=small],[data-text-size=large]) {
   & :is(#view-title,.schedule-title,.gantt-heading h1) {font-size:calc(32px + var(--text-step))!important}
 }
 
+html.desktop-settings .reading-preview {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px}
+html.desktop-settings .reading-preview > * {margin:0}
 html.desktop-settings #settings-dialog .font-settings :is(#font-choice,#text-size) {
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   width:min(45%,200px);min-width:105px;padding:8px 14px;margin:0;

@@ -233,7 +233,7 @@ export function mount(actions) {
     return button;
   }));
   $('.day-heading').after($('.column-toolbar'));
-  $('#list-label').insertAdjacentHTML('afterend','<small class="forma-count"><span></span><progress max="100" aria-label="任务完成进度"></progress><b></b></small>');
+  $('#list-label').insertAdjacentHTML('afterend','<small class="forma-count"></small>');
   $('.column-toolbar').insertAdjacentHTML('afterend','<div class="forma-tabs" role="group" aria-label="任务视图"><button>看板</button><button>列表</button></div>');
   $('.forma-tabs').onclick=e=>{
     if(!e.target.matches('button'))return;
@@ -441,7 +441,7 @@ export function renderDetail(task,short){
   section.after(caption,note,actions);
 }
 
-export function renderBoard(view,tasks,raw) {
+export function renderBoard(view,tasks,raw,query) {
   if(!$('.forma-tabs'))return;
   current=tasks;
   if(view==='today' && tasks.some(t=>!t.done) && !tasks.some(t=>t.top&&!t.done)){
@@ -449,11 +449,14 @@ export function renderBoard(view,tasks,raw) {
   }
   const projects=$('#project-nav .eyebrow');
   if(projects)projects.textContent='我的清单';
-  const done=raw.filter(task=>task.done).length;
-  const percent=raw.length?Math.round(done/raw.length*100):0;
-  $('.forma-count span').textContent=done+' / '+raw.length+' 已完成';
-  $('.forma-count progress').value=percent;
-  $('.forma-count b').textContent=percent+'%';
+  const count=$('.forma-count');
+  if(raw.length){
+    const done=raw.filter(task=>task.done).length;
+    const percent=Math.round(done/raw.length*100);
+    count.innerHTML=`<span>${done} / ${raw.length} 已完成</span><progress max="100" value="${percent}" aria-label="任务完成进度"></progress><b>${percent}%</b>`;
+  }else{
+    count.innerHTML=query?'没有匹配的任务<button class="text-button" data-action="clear-search">清除搜索</button>':'暂无任务';
+  }
   const available=!['calendar','gantt','done'].includes(view);
   const active=available && board;
   $('.forma-tabs').hidden=!available;
@@ -538,7 +541,6 @@ function appearance(){
     const card=row.parentElement;
     const heading=$('#settings-appearance h3');
     heading.textContent='外观';
-    heading.nextElementSibling.remove();
     row.className='setting-card forma-themes';
     card.before(row);
     row.firstElementChild.innerHTML='<b>主题模式</b><small>选择界面的明暗，或随系统自动切换。</small>';
@@ -574,6 +576,7 @@ function appearance(){
 
 function settings(){
   mountNavigationSplitter(true);
+  for(const intro of document.querySelectorAll('.settings-panel > h3 + .settings-intro:not(#native-version)'))intro.remove();
   mountFontSettings(api.toast);
   const trash = $('#settings-data [data-action="trash"]').closest('.setting-row');
   $('#settings-data .setting-card').prepend(trash);
