@@ -58,6 +58,20 @@ html.desktop :is(.forma-tool,.forma-global,.icon-button,.button,.context-menu bu
 html.desktop #subtask-form {background:var(--tint);border:1px solid var(--line);border-radius:15px}
 html.desktop #subtask-form:focus-within {outline:none;border-color:var(--sheet-focus);box-shadow:0 0 0 3px var(--tint)}
 html.desktop #subtask-form button {border-radius:50%}
+html.desktop :is(#detail-content,#task-list .inline-subtasks,#widget .inline-subtasks) .subtask {
+  min-height:42px;align-items:center;padding:4px 0;margin:0;gap:11px;border:none;
+  & .check-button {
+    position:relative;width:15px;height:15px;flex:0 0 15px;margin:0;padding:0;
+    border:1px solid color-mix(in srgb,var(--muted) 72%,transparent);border-radius:4.5px;
+    background:var(--tint);transition:background-color .16s,border-color .16s
+  }
+  & .check-button::before {content:"";position:absolute;inset:-7px}
+  & .check-button:hover {border-color:var(--ink);background:var(--lift)}
+  & .check-button.done {background:var(--muted);border-color:transparent;color:var(--paper)}
+  & .check-button svg {width:11px;height:11px;stroke-width:2.5}
+  &.is-done .subtask-name {color:var(--muted);text-decoration:line-through}
+  @media(max-height:850px) {min-height:36px}
+}
 @media (prefers-reduced-motion:no-preference) {
   html.desktop:not(.still) button:enabled:not(.task-title,.task-select,.nav-item,[data-reorder-kind]):active {
     scale:.97

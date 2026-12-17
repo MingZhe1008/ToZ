@@ -312,24 +312,12 @@ html.desktop-main #detail-content:has(.forma-note) .section-heading,.forma-capti
 html.desktop-main :is(.section-heading,.ticket) progress {appearance:none;border:0;border-radius:10px;overflow:hidden}
 html.desktop-main progress::-webkit-progress-bar {background:var(--tint)}
 html.desktop-main progress::-webkit-progress-value {background:#eb9c24;border-radius:10px}
-html.desktop-main #detail-content:has(.forma-note) .subtask {min-height:42px;align-items:center;padding:4px 0;margin:0;gap:11px;border:none}
-html.desktop-main #detail-content .subtask .check-button {
-  position:relative;width:15px;height:15px;flex:0 0 15px;margin:0;padding:0;
-  border:1px solid color-mix(in srgb,var(--muted) 72%,transparent);border-radius:4.5px;
-  background:var(--tint);transition:background-color .16s,border-color .16s
-}
-html.desktop-main #detail-content .subtask .check-button::before {content:"";position:absolute;inset:-7px}
-html.desktop-main #detail-content .subtask .check-button:hover {border-color:var(--ink);background:var(--lift)}
-html.desktop-main #detail-content .subtask .check-button.done {background:var(--muted);border-color:transparent;color:var(--paper)}
-html.desktop-main #detail-content .subtask .check-button svg {width:11px;height:11px;stroke-width:2.5}
-html.desktop-main #detail-content .subtask.is-done .subtask-name {color:var(--muted);text-decoration:line-through}
 html.desktop-main #detail-content:has(.forma-note) .subtask-edit {height:22px;opacity:0}
 html.desktop-main #detail-content:has(.forma-note) .subtask:is(:focus-within,:hover) .subtask-edit {opacity:1}
 @media(max-height:850px) {
   html.desktop-main #task-detail:has(.forma-edit) .detail-title {margin:12px 0}
   html.desktop-main .forma-meta {gap:8px 6px;padding-bottom:12px}
   html.desktop-main #detail-content:has(.forma-note) .section-heading,html.desktop-main .forma-caption {padding:10px 0 6px}
-  html.desktop-main #detail-content:has(.forma-note) .subtask {min-height:36px}
   html.desktop-main .forma-note {min-height:78px}
 }
 html.desktop-main #detail-content:has(.forma-note) #subtask-form:not(:focus-within):has(input:placeholder-shown) {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;pointer-events:none}
