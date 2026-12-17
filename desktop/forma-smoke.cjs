@@ -39,8 +39,8 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
       await pause();
     };
     await click('[data-view=calendar]');
-    await click('.legend-toggle');
-    assert.ok(await js('document.querySelector(".calendar-legend").offsetWidth>0'));
+    assert.ok(await js('!document.querySelector(".legend-toggle,.calendar-legend,.agenda-caption button")'));
+    assert.ok(await js('document.querySelector(".calendar-bottom").hidden'));
     await shot('calendar-dark');
     const position=await js(`(()=>{
       const scroll=document.querySelector('.calendar-scroll');
@@ -54,8 +54,8 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
       })];
     })()`);
     assert.ok(position.length===3 && position[0]>0 && position.every(y=>Math.abs(y-position[0])<1),JSON.stringify(position));
-    await click('.legend-toggle');
     await click('[data-view=gantt]');
+    assert.ok(await js('!document.querySelector(".gantt-footer-note") && document.querySelector("#gantt-count").offsetWidth>0'));
     assert.ok(await js('document.querySelector(".gantt-dates [data-day]").title.includes("星期") && document.querySelector(".gantt-task-name").title.includes("·")'));
     await shot('gantt-dark');
     await click('.gantt-heading .forma-tool');
@@ -67,14 +67,19 @@ module.exports=async({store,mainWindow,broadcast,openSettingsWindow,getSettings,
     assert.equal(await js('document.querySelectorAll(".agenda-list .calendar-task").length'),1);
     await click('.agenda-list .calendar-task-title');
     assert.equal(await js('document.querySelector(".detail-title").textContent'),tasks[2].title);
+    await input('#calendar-search','无匹配示例');
+    assert.equal(await js('document.querySelector(".schedule-caption small").textContent'),'没有匹配的任务');
+    assert.ok(await js('document.querySelector(".agenda-caption").hidden && document.querySelector("#task-detail").hidden'));
     await input('#calendar-search','');
     await click('.schedule-modes button:last-child');
+    assert.ok(await js('document.querySelector("#calendar-result-count").offsetWidth>0 && !document.querySelector("#calendar-result-count + span,.day-add")'));
     await shot('spans');
     await click('.calendar-span .calendar-task-title');
     await click('#task-detail [data-action=calendar-close-detail]');
     await click('.schedule-modes button:first-child');
     await click('.agenda-day:not([aria-current])');
-    await click('.agenda-caption button');
+    assert.ok(await js('document.querySelector(".agenda-caption").textContent.includes("暂无任务")'));
+    await click('.calendar-new');
     assert.ok(await js('document.querySelector("#new-form").elements.date.value===document.querySelector(".agenda-day[aria-pressed=true]").dataset.date'));
     await js('document.querySelector("#new-dialog").close()');
     await click('[data-action=calendar-next]');

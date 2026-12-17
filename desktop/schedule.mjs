@@ -1,8 +1,7 @@
 import {lunarDay} from '../prototype/lunar.mjs';
 
 const $=selector=>document.querySelector(selector);
-let legendOpen=false;
-let previousView,day,expanded=false,returningToday=false;
+let previousView,day,expanded=false,returningToday=false,previousSearch='';
 
 function addThemeButton(add){
   const original=$('.task-column .forma-tool + .forma-tool');
@@ -21,6 +20,7 @@ export function layoutTimeline(root,period,scale,groups,resetGroups){
     const add=root.querySelector('.gantt-heading .primary');
     addThemeButton(add);
     add.lastChild.textContent='添加待办';
+    root.querySelector('.gantt-footer-note')?.remove();
     const date=$('#date-label').cloneNode(true);
     date.removeAttribute('id');
     root.querySelector('.gantt-heading h1').after(date);
@@ -108,9 +108,16 @@ export function renderAgenda(weeks,month,today,taskMarkup,select){
   const scroll=root.querySelector('.calendar-scroll');
   const changeMonth=day && !day.startsWith(month);
   const board=root.querySelector('.calendar-board');
+  const add=root.querySelector('.calendar-new');
+  const footer=root.querySelector('.calendar-bottom');
+  const count=root.querySelector('#calendar-result-count');
+  const search=root.querySelector('#calendar-search').value.trim();
+  const empty=search?'没有匹配的任务':'暂无任务';
   let agenda=root.querySelector('.agenda');
   if(!agenda){
-    addThemeButton(root.querySelector('.calendar-new'));
+    addThemeButton(add);
+    add.lastChild.textContent='添加待办';
+    footer.replaceChildren(count);
     agenda=document.createElement('section');
     agenda.className='agenda';
     board.before(agenda);
@@ -135,8 +142,9 @@ export function renderAgenda(weeks,month,today,taskMarkup,select){
   function updateMode(){
     agenda.hidden=expanded;
     board.hidden=!expanded;
+    footer.hidden=!expanded;
     root.classList.toggle('expanded-month',expanded);
-    root.querySelector('.calendar-new').dataset.newDate=expanded?'':day;
+    add.dataset.newDate=expanded?'':day;
     root.querySelectorAll('.schedule-modes button').forEach((b,i)=>b.ariaPressed=String(Boolean(i)===expanded));
   }
   if(returningToday || !day?.startsWith(month))day=today.startsWith(month)?today:month+'-01';
@@ -151,16 +159,18 @@ export function renderAgenda(weeks,month,today,taskMarkup,select){
   }).join('')).join('');
   const unique=new Map([...entries.values()].flat().map(task=>[task.id,task]));
   const done=[...unique.values()].filter(task=>task.done).length;
-  agenda.innerHTML=`<h2 class="schedule-caption">月视图<small>${unique.size-done} 项待办　·　${done} 项已完成</small></h2>
+  const summary=unique.size?`${unique.size-done} 项待办　·　${done} 项已完成`:empty;
+  count.textContent=unique.size?`本月 ${unique.size} 项`:'本月'+empty;
+  agenda.innerHTML=`<h2 class="schedule-caption">月视图<small>${summary}</small></h2>
     <div class="agenda-grid">${[...'一二三四五六日'].map(d=>'<span>'+d+'</span>').join('')}${cells}</div>
-    <div class="agenda-caption"><span></span><button data-action="new" aria-label="所选日期添加待办">添加待办</button></div>
+    <div class="agenda-caption" ${unique.size?'':'hidden'}></div>
     <div class="agenda-list"></div>`;
   function showDay(){
     const tasks=entries.get(day)||[];
-    agenda.querySelector('.agenda-caption span').textContent=Number(day.slice(5,7))+' 月 '+Number(day.slice(8))+' 日 · '+tasks.length+' 项';
-    agenda.querySelector('.agenda-caption button').dataset.newDate=day;
-    root.querySelector('.calendar-new').dataset.newDate=day;
-    agenda.querySelector('.agenda-list').innerHTML=tasks.map(t=>taskMarkup(t,day)).join('')||'<p>当天没有匹配事项</p>';
+    const label=tasks.length?tasks.length+' 项':empty;
+    agenda.querySelector('.agenda-caption').textContent=Number(day.slice(5,7))+' 月 '+Number(day.slice(8))+' 日 · '+label;
+    add.dataset.newDate=day;
+    agenda.querySelector('.agenda-list').innerHTML=tasks.map(t=>taskMarkup(t,day)).join('');
   }
   agenda.onclick=event=>{
     const task=event.target.closest('.calendar-task-title');
@@ -183,8 +193,9 @@ export function renderAgenda(weeks,month,today,taskMarkup,select){
   };
   showDay();
   updateMode();
-  if(previousView==='calendar' && (changeMonth || returningToday || document.activeElement.id==='calendar-search')){
+  if(previousView==='calendar' && (changeMonth || returningToday || search!==previousSearch)){
     select(expanded?null:agenda.querySelector('.calendar-task-title')?.dataset.task);
   }
+  previousSearch=search;
   returningToday=false;
 }

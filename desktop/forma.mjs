@@ -389,9 +389,18 @@ export function renderDetail(task,short){
   updateDates();
   meta.lastElementChild.previousElementSibling.replaceWith(toggle);
   meta.append(dates);
+  const rule=content.querySelector('.repeat-detail');
   const repeat=document.createElement('span');
-  repeat.textContent=content.querySelector('.repeat-detail b')?.textContent || (task.repeatId?'重复任务':'不重复');
-  field('重复安排',repeat);
+  repeat.className='forma-repeat';
+  repeat.textContent=rule?.querySelector('b').textContent || (task.repeatId?'重复任务':'不重复');
+  if(rule){
+    const status=rule.querySelector('small');
+    if(status.textContent)repeat.append(' ',status);
+    const stop=rule.querySelector('[data-action="stop-repeat"]');
+    if(stop)stop.className='button secondary';
+  }
+  field('重复安排',repeat,'stop-repeat');
+  rule?.remove();
   const started=facts.firstElementChild.querySelector('b');
   if(task.done && !task.started){
     const row=document.createElement('div');
@@ -410,9 +419,11 @@ export function renderDetail(task,short){
     progress.value=section.querySelectorAll('.subtask.is-done').length;
     progress.ariaLabel='子任务进度';
     heading.append(progress);
-  }
+  }else if(task.done)section.remove();
+  else heading.querySelector('small').remove();
   const input=section.querySelector('#subtask-form input');
   if(input){
+    section.querySelector('.subtask-add-hint').remove();
     const add=document.createElement('button');
     add.className='forma-plus';
     add.ariaLabel='添加子任务';
@@ -422,13 +433,14 @@ export function renderDetail(task,short){
   }
   const note=edit.cloneNode();
   note.className='forma-note';
-  note.ariaLabel='编辑任务补充说明';
-  note.textContent=task.note||'记录想法或进展…';
+  note.ariaLabel=task.note?'编辑任务说明':'添加任务说明';
+  note.textContent=task.note||'添加任务说明';
   note.onclick=()=>queueMicrotask(()=>$('#new-form textarea').focus());
-  const caption=document.createElement('h3');
-  caption.className='forma-caption';
-  caption.textContent='任务笔记';
-  content.querySelector('.detail-note')?.remove();
+  const caption=content.querySelector('.detail-note');
+  if(caption){
+    caption.className='forma-caption';
+    caption.textContent='任务说明';
+  }else note.classList.add('empty');
   const actions=content.querySelector('.detail-actions');
   if(!task.done){
     actions.replaceChildren();
@@ -438,7 +450,8 @@ export function renderDetail(task,short){
     finish.innerHTML=api.svg('check')+'标记完成';
     actions.append(finish);
   }
-  section.after(caption,note,actions);
+  if(caption)content.append(caption);
+  content.append(note,actions);
 }
 
 export function renderBoard(view,tasks,raw,query) {
@@ -450,10 +463,14 @@ export function renderBoard(view,tasks,raw,query) {
   const projects=$('#project-nav .eyebrow');
   if(projects)projects.textContent='我的清单';
   const count=$('.forma-count');
-  if(raw.length){
+  count.removeAttribute('title');
+  if(raw.length && view==='done'){
+    count.textContent='共 '+raw.length+' 项';
+  }else if(raw.length){
     const done=raw.filter(task=>task.done).length;
     const percent=Math.round(done/raw.length*100);
     count.innerHTML=`<span>${done} / ${raw.length} 已完成</span><progress max="100" value="${percent}" aria-label="任务完成进度"></progress><b>${percent}%</b>`;
+    if(raw.length>tasks.length)count.title='含已收起的 '+(raw.length-tasks.length)+' 期';
   }else{
     count.innerHTML=query?'没有匹配的任务<button class="text-button" data-action="clear-search">清除搜索</button>':'暂无任务';
   }
@@ -543,7 +560,8 @@ function appearance(){
     heading.textContent='外观';
     row.className='setting-card forma-themes';
     card.before(row);
-    row.firstElementChild.innerHTML='<b>主题模式</b><small>选择界面的明暗，或随系统自动切换。</small>';
+    row.firstElementChild.innerHTML='<b>主题模式</b>';
+    $('.opacity-setting p').remove();
     choice.insertAdjacentHTML('afterend','<button id="forma-system">跟随系统</button>');
     card.insertAdjacentHTML('afterbegin',`
       <div class="setting-row"><div><b>强调色</b><small>用于主要操作和选中状态</small></div><div class="forma-colors"></div></div>
@@ -580,14 +598,10 @@ function settings(){
   mountFontSettings(api.toast);
   const trash = $('#settings-data [data-action="trash"]').closest('.setting-row');
   $('#settings-data .setting-card').prepend(trash);
-  $('#guide-dialog .dialog-actions [data-close]').textContent = '知道了';
-  $('#native-about-actions').insertAdjacentHTML('beforebegin',`
-    <div class="setting-card">
-      <div class="setting-row">
-        <div><b>使用说明</b><small>任务、计划和桌面浮窗的操作帮助</small></div>
-        <button type="button" class="button secondary" data-action="guide">查看说明</button>
-      </div>
-    </div>`);
+  $('#settings-about h3').remove();
+  $('#settings-about .settings-footnote').remove();
+  $('#cloud-login-form [name=email]').removeAttribute('placeholder');
+  $('#cloud-signed-in .settings-footnote:not(#cloud-identities)').textContent='已绑定的邮箱均可登录此账号。';
   const tabs=$('.settings-tabs');
   tabs.prepend($('#tab-startup'));
   $('#tab-startup').lastChild.textContent='通用';
@@ -616,7 +630,7 @@ function settings(){
   open.value=localStorage.formaOpen||'single';
   open.onchange=()=>localStorage.formaOpen=open.value;
   open.closest('.setting-card').insertAdjacentHTML('afterbegin',`
-    <label class="setting-row"><div><b>滚轮操作</b><small>甘特图可在周和月之间切换</small></div><select id="forma-wheel"><option value="scroll">上下滚动</option><option value="zoom">缩放甘特图</option></select></label>
+    <label class="setting-row"><b>甘特图滚轮</b><select id="forma-wheel"><option value="scroll">上下滚动</option><option value="zoom">切换周 / 月</option></select></label>
     <div class="setting-row"><div><b>反向缩放</b><small>向上滚动切换到月视图</small></div><label class="native-switch"><input id="forma-reverse" type="checkbox" aria-label="反向缩放"><span></span></label></div>`);
   const wheel=$('#forma-wheel'),reverse=$('#forma-reverse');
   wheel.value=localStorage.formaWheel||'scroll';

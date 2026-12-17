@@ -5,7 +5,11 @@ const $=id=>document.getElementById(id);
 export function refreshCloudChrome(state=api?.cloudStatus?.()){
   const presentation=cloudPresentation(state),badge=document.querySelector('.local-pill'),footer=$('save-status');
   if(badge){badge.textContent=presentation.badge;badge.title=presentation.title;badge.hidden=false;}
-  if(footer&&!footer.classList.contains('error')){footer.replaceChildren();const dot=document.createElement('span');dot.className='live-dot';footer.append(dot,document.createTextNode(presentation.save));footer.title=presentation.title;}
+  if(footer&&!footer.classList.contains('error')){
+    const saved=window.tozForma&&!state?.user?'本机已保存':presentation.save;
+    const dot=document.createElement('span');dot.className='live-dot';
+    footer.replaceChildren(dot,document.createTextNode(saved));footer.title=presentation.title;
+  }
   document.querySelectorAll('[data-cloud-save-label]').forEach(label=>{if(!label.dataset.saveError){label.textContent=presentation.save;label.title=presentation.title;}});
   const note=document.querySelector('[data-cloud-footnote]');if(note)note.textContent=presentation.footnote;
   const signed=!!state?.user,email=state?.user?.identities?.[0]?.address||'',name=signed?state.user.nickname||email.split('@')[0]||'我的账号':'离线使用';

@@ -167,7 +167,7 @@ html.desktop #font-choice::after {
 }
 html.desktop :is([data-action=calendar-prev],[data-gantt=prev])::before {rotate:180deg}
 html.desktop [aria-expanded=true]>.gantt-chevron::before {rotate:90deg}
-html.desktop :is(.project-add-button,.agenda-caption button,#nickname-form .dialog-top button,[data-choice-cancel][aria-label])::before {
+html.desktop :is(.project-add-button,#nickname-form .dialog-top button,[data-choice-cancel][aria-label])::before {
   content:"";width:16px;height:16px;flex:none;background:currentColor;
   clip-path:polygon(45% 10%,55% 10%,55% 45%,90% 45%,90% 55%,55% 55%,55% 90%,45% 90%,45% 55%,10% 55%,10% 45%,45% 45%)
 }

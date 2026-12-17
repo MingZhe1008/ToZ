@@ -35,14 +35,14 @@ export function mountNotebook({snapshot,commit,escape:esc,icon,toast,refresh,sel
     return `${hits.length>1?'<div class="between"><small>命中 '+(index+1)+' / '+hits.length+'</small><button class="text-button" data-book="match">下一条匹配</button></div>':''}${add}
       ${!notes.length&&!task.cancelled&&window.toz?.cloudStatus?.()?.user&&!snapshot().tasks.some(t=>t.notes?.length)?'<small class="note-hint">首次同步笔记后，其他设备需更新 ToZ 才能继续同步。服务未升级时，修改会保存在本机。</small>':''}
       ${undo?.taskId===task.id?'<button class="text-button" data-book="undo">已移入回收站 · 撤销</button>':''}
-      ${!notes.length&&!task.cancelled?'<p class="note-hint">写下这件事的想法、决定或下一次要记得的细节。</p>':''}
+      ${!window.tozForma&&!notes.length&&!task.cancelled?'<p class="note-hint">写下这件事的想法、决定或下一次要记得的细节。</p>':''}
       ${notes.slice(0,limit).map((n,i)=>`<article data-entry="${n.id}" tabindex="-1">
         <div class="between"><time datetime="${n.createdAt}" title="${esc(new Date(n.createdAt).toLocaleString())}">${stamp(n.createdAt)}${n.createdAt!==n.updatedAt?` <span title="${esc(new Date(n.updatedAt).toLocaleString())}">· 已编辑</span>`:''}</time>
         <button class="icon-button" data-book="more" aria-haspopup="menu" aria-label="第 ${i+1} 条笔记更多操作">${icon('more')}</button></div>
         <p class="note-body">${esc(n.body)}</p><button class="text-button" data-book="expand" aria-expanded="false" hidden>展开全文</button>
       </article>`).join('')}
       ${notes.length>limit?'<button class="text-button" data-book="next">显示更多笔记</button>':''}
-      <button class="book-export" data-book="export" ${notes.length?'':'disabled title="保存第一条笔记后可导出"'}>${icon('external')}导出整本…</button>`;
+      ${window.tozForma&&!notes.length?'':`<button class="book-export" data-book="export" ${notes.length?'':'disabled title="保存第一条笔记后可导出"'}>${icon('external')}导出整本…</button>`}`;
   }
   function layout(task,summary,history){
     if(task.id!==owner){owner=task.id;tab='summary';limit=40;scroll.clear();}

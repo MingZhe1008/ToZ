@@ -48,7 +48,6 @@ html.desktop-main .task-column .toolbar-add {background:var(--accent-ink);color:
 .forma-tabs {grid-area:2/2/3/4;display:flex;padding:4px;background:var(--tint);border-radius:32px;margin:22px 0;width:max-content}
 .forma-tabs button {line-height:1.55;padding:7px 27px;color:var(--muted);border-radius:30px;font-size:14px}
 .forma-tabs [aria-pressed=true],html.desktop-main .task-row.selected {background:var(--lift);color:var(--ink);box-shadow:0 2px 7px #3023330b;font-weight:600}
-#progress-detail {grid-area:3/2/4/4}
 .pane-splitter {
   display:none;cursor:col-resize;touch-action:none;z-index:2;place-items:center;
   -webkit-app-region:no-drag
@@ -82,6 +81,8 @@ html.desktop-main .app-window:not(.calendar-open) #task-detail,.app-window:not(.
 html.desktop-main .task-column .list-controls {margin:0 0 15px;justify-content:flex-start;flex-wrap:wrap;gap:16px}
 html.desktop-main .task-column .list-controls:has(+ #task-list:empty) {margin-bottom:0}
 html.desktop-main .task-column #list-label {display:block;font-size:20px;line-height:1.45;font-weight:700;color:var(--ink)}
+html.desktop-main .task-column #list-label:empty {display:none}
+#list-label:empty + .forma-count {margin-left:0}
 html.desktop-main .inline-search:not(.show) {display:none}
 html.desktop-main .task-column .task-row {min-height:0;border-radius:14px;margin:0;padding:15px 7px;gap:14px}
 html.desktop-main:not(.large-text) .task-column .task-title {font-size:16px;line-height:1.55;font-weight:600}
@@ -171,7 +172,6 @@ html.desktop-settings #settings-dialog .setting-card {background:color-mix(in sr
 html.desktop-settings .settings-layout .setting-row select {width:auto;border-radius:24px;max-width:52%}
 .forma-themes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:20px;margin-bottom:18px}
 .forma-themes>div:first-child {grid-column:1/-1}
-.forma-themes small {display:block;font-size:12px;color:var(--muted);margin-top:6px}
 html.desktop-settings .forma-themes .appearance-switch {display:contents}
 html.desktop-settings .forma-themes button,html.desktop-settings .forma-themes #forma-system {text-align:left;font-size:13px;color:var(--ink);padding:9px;border-radius:14px;background:var(--tint);box-shadow:none}
 .forma-themes button:before {content:"";display:block;border-radius:8px;height:70px;margin-bottom:8px;background:linear-gradient(#535358 0 0) 46% 84% / 24% 15% no-repeat,linear-gradient(#ced2da 0 0) 90% 14% / 60% 10% no-repeat,linear-gradient(#eceff2 0 0) 6% 50% / 25% 80% no-repeat,white}
@@ -287,12 +287,14 @@ html.desktop-main #task-detail:has(.forma-edit) .detail-title {font-size:22px;li
 .lane h3 button svg {display:block;width:16px;height:16px}
 .forma-meta>div,.forma-meta b {display:flex;align-items:center;min-width:0;flex-wrap:wrap}
 .forma-meta>div {justify-content:space-between;gap:4px}
+.forma-repeat {flex:1;overflow-wrap:anywhere}
 html.desktop-main .forma-meta .button {background:var(--lift);color:var(--ink);font-size:12px;padding:2px 8px;min-height:0;border:none;border-radius:18px;white-space:nowrap}
 .forma-meta .button svg {display:none}
 html.desktop-main .detail-head:has(.forma-meta)+#detail-content {padding-top:0}
 html.desktop-main #detail-content:has(.forma-note) .detail-section {padding:0;margin:0;border:none}
 html.desktop-main #detail-content:has(.forma-note) .section-heading,.forma-caption {display:flex;align-items:center;gap:10px;margin:0;padding:18px 0 9px;font-weight:600;font-size:13px;color:var(--ink)}
 .forma-plus {margin-left:auto;display:flex;padding:6px}
+.detail-section:has(#subtask-form:focus-within,#subtask-form input:not(:placeholder-shown)) .forma-plus {visibility:hidden}
 
 .section-heading progress {height:6px;flex:1;min-width:0}
 html.desktop-main :is(.section-heading,.ticket) progress {appearance:none;border:0;border-radius:10px;overflow:hidden}
@@ -308,8 +310,14 @@ html.desktop-main #detail-content:has(.forma-note) .subtask:is(:focus-within,:ho
   html.desktop-main #detail-content:has(.forma-note) .subtask {margin-bottom:8px}
   html.desktop-main .forma-note {min-height:78px}
 }
-html.desktop-main #detail-content:has(.forma-note) #subtask-form:not(:focus-within):has(input:placeholder-shown),html.desktop-main #detail-content:has(.forma-note) #subtask-form:not(:focus-within)+.subtask-add-hint {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;pointer-events:none}
+html.desktop-main #detail-content:has(.forma-note) #subtask-form:not(:focus-within):has(input:placeholder-shown) {position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;pointer-events:none}
 .forma-note {display:flex;align-items:flex-start;justify-content:flex-start;width:100%;text-align:left;padding:11px 13px;min-height:90px;max-height:180px;overflow:auto;border-radius:11px;background:var(--tint);font-size:var(--reading);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;align-content:start}
+html.desktop-main .forma-note.empty {width:auto;min-height:32px;margin:8px 0 0 -8px;padding:6px 8px;color:var(--muted);background:transparent;font-size:13px}
+html.desktop-main .forma-note.empty:hover {background:var(--lift);color:var(--ink)}
+html.desktop :is(#trash-list .empty-state,#guide-dialog .guide-item p,#guide-dialog .prototype-note p) {color:var(--muted);font-size:13px}
+html.desktop #guide-dialog h2 {margin:0}
+html.desktop #guide-dialog .guide-item {margin:14px 0;padding:10px 14px}
+html.desktop #guide-dialog .guide-item b {color:var(--ink);font-size:14px}
 html.desktop-main #detail-content:has(.forma-note) .detail-actions {display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
 html.desktop-main #detail-content:has(.forma-note) .detail-actions button {flex:1 0 auto;justify-content:center;background:var(--lift);color:var(--ink);border:none;border-radius:12px;padding:9px 10px;font-size:14px;font-weight:500}
 html.desktop-main .app-window :is(.forma-plus,.forma-edit,.forma-note,.forma-global,.forma-tool,.forma-tabs button):hover {background:var(--lift)}

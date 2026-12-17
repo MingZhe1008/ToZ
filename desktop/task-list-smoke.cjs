@@ -16,16 +16,23 @@ module.exports=async function taskListSmoke({store,mainWindow,broadcast,outputDi
     state.recurrences.push(series);state.tasks.unshift(...[...instances].reverse(),ordinary);state.preferences.taskOrder=[...instances.map(t=>t.id).reverse(),ordinary.id,...state.preferences.taskOrder];
     store.commit(state,state.version);broadcast();await pause();
     const fixture=new Set([...instances.map(t=>t.id),ordinary.id]);
-    const read=()=>js(`({ids:[...document.querySelectorAll('#task-list .task-row')].map(el=>el.dataset.task),caption:document.querySelector('#progress-caption').textContent,percent:document.querySelector('#progress-percent').textContent,badge:document.querySelector('[data-view=${JSON.stringify('project:'+project)}] .nav-count').textContent,toggle:document.querySelector('[data-action="toggle-repeat-instances"][data-repeat=${JSON.stringify(series.id)}]')?.getAttribute('aria-expanded')})`);
+    const read=()=>js(`({
+      ids:[...document.querySelectorAll('#task-list .task-row')].map(el=>el.dataset.task),
+      caption:document.querySelector('.forma-count').textContent,
+      hint:document.querySelector('.forma-count').title,
+      percent:document.querySelector('.forma-count progress')?.value,
+      badge:document.querySelector('[data-view=${JSON.stringify('project:'+project)}] .nav-count').textContent,
+      toggle:document.querySelector('[data-action="toggle-repeat-instances"][data-repeat=${JSON.stringify(series.id)}]')?.getAttribute('aria-expanded')
+    })`);
     const toggle=async()=>{await js(`document.querySelector('[data-action="toggle-repeat-instances"][data-repeat=${JSON.stringify(series.id)}]').click()`);await pause();};
     const complete=async task=>{await js(`document.querySelector('#task-list .task-row[data-task=${JSON.stringify(task.id)}] [data-action="complete"]').click()`);await pause();};
     await navigate('project:'+project);let rendered=await read();
     check(rendered.ids.length===3&&rendered.ids.includes(first.id)&&rendered.ids.includes(history.id)&&rendered.ids.includes(ordinary.id)&&rendered.toggle==='false','分区默认仅一条未完成周期，同名普通任务与已完成历史保留');
-    check(rendered.badge==='2'&&rendered.caption.includes(`1 / ${instances.length+1}`)&&rendered.caption.includes(`已收起 ${instances.length-2}`),'分区计数按逻辑待办，进度仍按真实期次数量计算');
+    check(rendered.badge==='2'&&rendered.caption.includes(`1 / ${instances.length+1}`)&&rendered.hint.includes(`已收起的 ${instances.length-2} 期`),'分区计数按逻辑待办，进度仍按真实期次数量计算');
     const version=store.snapshot().version,percent=rendered.percent;
     await toggle();rendered=await read();
     check(instances.every(t=>rendered.ids.includes(t.id))&&rendered.ids.filter(id=>instances.some(t=>t.id===id))[0]===first.id&&rendered.toggle==='true','展开后可访问全部期次，待处理一期排在其余未完成期之前');
-    check(rendered.percent===percent&&rendered.badge==='2'&&!rendered.caption.includes('已收起')&&store.snapshot().version===version,'展开不改保存数据、实际进度或侧栏计数');
+    check(rendered.percent===percent&&rendered.badge==='2'&&!rendered.hint&&store.snapshot().version===version,'展开不改保存数据、实际进度或侧栏计数');
     await navigate('all');rendered=await read();
     check(rendered.ids.filter(id=>fixture.has(id)).length===3&&rendered.toggle==='false','全部任务也默认合并，展开状态与分区独立');
     await toggle();rendered=await read();check(instances.every(t=>rendered.ids.includes(t.id)),'全部任务可展开每个真实期次');await toggle();
