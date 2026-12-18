@@ -1,0 +1,58 @@
+// 复用 prototype/app.mjs 的 SVG 路径，独立加载时不初始化任务应用。
+const icons = {
+  book:'<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18m4-13h4m-4 4h3"/>',
+  pen:'<path d="M4 16v4h4L20 8l-4-4ZM13 7l4 4"/>',
+  gantt: '<path d="M5 4v16h16M8 7h7v3H8zm4 6h8v3h-8z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/>',
+  more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', close: '<path d="m6 6 12 12M6 18 18 6"/>', check: '<path d="m5 12 4 4L19 6"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
+  cursor: '<path d="m5 3 14 9-7 1-3 7-4-17Z"/>',
+  moon: '<path d="M20 15.5A9 9 0 0 1 8.5 4 9 9 0 1 0 20 15.5Z"/>',
+  calendar: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4m8-4v4M4 10h16M8 14h2m4 0h2m-8 3h2"/>',
+  layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
+  history: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2"/>',
+  checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  settings: '<path d="m10 3-.6 3-2.6 1.5-3-.5L2 10l2.3 2L4 15l-1 2 3 3 2.5-1 3 1 1.5 2 3-1 .5-3 2.5-2 2.5-.5V11l-2.5-1-1.5-3 .5-2-3-2-2 1-3-1Z"/><circle cx="12" cy="12" r="3"/>',
+  leaf: '<path d="M20 3c-1 9-1 17-10 17-7 0-9-9-3-12 4-2 8-1 13-5ZM4 22 15 11"/>',
+  shield: '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z"/><path d="m8 12 3 3 5-6"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+  arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+  pin: '<path d="m9 3 12 12-3 2-4-3-4 3-3-3 3-4-3-4 2-3ZM3 21l6-6"/>',
+  collapse: '<path d="m6 14 6-6 6 6"/>', expand: '<path d="m6 9 6 6 6-6"/>',
+  external: '<path d="M14 3h7v7m0-7L10 14M10 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>',
+  sliders: '<path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  play: '<path d="m8 4 12 8-12 8V4Z"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/>',
+  folder: '<path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>'
+};
+const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.layers}</svg>`;
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+Object.assign(icons, {
+  side:'<rect x="2.5" y="3.5" width="19" height="17" rx="4"/><path d="M9 4v16"/>',
+  listPanel:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M11 4v16M6 9h2m-2 3h2m-2 3h2"/>',
+  min:'<path d="M4 12h16"/>', max:'<rect x="4" y="4" width="16" height="16" rx="1.5"/>',
+  restore:'<rect x="4" y="8" width="12" height="12" rx="1.5"/><path d="M8 8V4h12v12h-4"/>',
+  star:'<path d="m12 2.7 3 6 6.7 1-4.9 4.7 1.2 6.7-6-3.2-6 3.2 1.2-6.7-4.9-4.7 6.7-1Z"/>',
+  focus:'<path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/>',
+  exit:'<path d="M4 9h5V4m11 5h-5V4M9 20v-5H4m11 5v-5h5"/>',
+  tag:'<path d="M3 4v8l9 9 9-9-9-9H4Z"/><circle cx="8" cy="8" r="1"/>',
+  image:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 5"/>',
+  note:'<path d="M19 14V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7l6-7ZM8 8h7M8 12h3m2 9v-5a2 2 0 0 1 2-2h4"/>',
+  person:'<circle cx="12" cy="7.5" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/>',
+  work:'<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V4h8v3M3 12q9 4 18 0m-9 0v3"/>',
+  copy:'<rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10q0 2 2 2h3"/>',
+  bold:'<path stroke-width="2.6" d="M7 4h6a4 4 0 0 1 0 8H7zm0 8h7a4 4 0 0 1 0 8H7Z"/>',
+  italic:'<path stroke-width="2" d="M11 4h8M5 20h8m2-16L9 20"/>',
+  underline:'<path d="M6 4v7a6 6 0 0 0 12 0V4M5 21h14"/>',
+  strikeThrough:'<path d="M17 7c-1-5-12-4-10 1l2 2M3 12h18M8 17c1 5 12 4 9-2l-5-3"/>',
+  insertUnorderedList:'<path d="M9 6h12M9 12h12M9 18h12M4 6h.2M4 12h.2M4 18h.2" stroke-width="2"/>',
+  insertOrderedList:'<path d="M10 6h11m-11 6h11m-11 6h11M3 5l1.6-1V9M3 14c2-2 4 0 2 2l-2 2h3"/>',
+  checklist:'<path d="M11 6h10m-10 6h10m-10 6h10M2 6l2 2 3-4M2 17l2 2 3-4"/>',
+  blockquote:'<path d="M10 6q-7 0-7 8v4h7v-7H5q1-3 5-3zm11 0q-7 0-7 8v4h7v-7h-5q1-3 5-3Z"/>',
+  undo:'<path d="m8 5-5 5 5 5M3 10h11q7 0 7 8"/>',
+  redo:'<path d="m16 5 5 5-5 5m5-5H10q-7 0-7 8"/>',
+  removeFormat:'<path d="M4 5h16m-7 0L8 19m-4 0h7m4-5 6 6m-6 0 6-6"/>'
+});

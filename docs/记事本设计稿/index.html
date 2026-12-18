@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN" class="desktop desktop-main integrated-titlebar" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; form-action 'none'">
+  <title>记事本 · ToZ 设计稿</title>
+  <link rel="icon" href="../../desktop/brand.svg">
+  <link rel="stylesheet" href="../../desktop/forma.css">
+  <link rel="stylesheet" href="notebook.css">
+  <script defer src="../../desktop/forma-hints.mjs"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="samples.js"></script>
+  <script defer src="rich-text.js"></script>
+  <script defer src="notebook.js"></script>
+</head>
+<body>
+  <main id="notebook" class="app-window">
+    <header class="desktop-titlebar">
+      <nav class="application-menubar">
+        <button data-menu="toz" data-act="app" title="ToZ 菜单" aria-label="ToZ 菜单" aria-keyshortcuts="F10"><span class="forma-mark"></span></button>
+      </nav>
+      <button class="sidebar-toggle" data-act="sidebar" aria-expanded="true" aria-label="隐藏侧边栏" title="显示或隐藏侧边栏" aria-keyshortcuts="Control+Shift+S" data-icon="side"></button>
+      <button class="forma-global" data-action="global" data-act="global" aria-label="搜索" title="搜索笔记" aria-keyshortcuts="Control+K" data-icon="search"></button>
+      <span id="window-title"></span>
+      <div class="caption">
+        <button data-act="minimize" data-icon="min" title="最小化" aria-label="最小化"></button>
+        <button data-act="maximize" data-icon="max" title="最大化" aria-label="最大化"></button>
+        <button data-act="close" data-icon="close" title="关闭" aria-label="关闭"></button>
+      </div>
+    </header>
+    <aside class="sidebar" aria-label="主导航">
+      <nav class="nav-group" id="navigation"></nav>
+      <div class="nav-group projects" id="projects"></div>
+      <div class="sidebar-bottom" id="account"></div>
+    </aside>
+    <div class="pane-splitter sidebar-splitter" tabindex="0" role="separator" aria-orientation="vertical" aria-label="调整主导航宽度"></div>
+    <section id="workspace">
+      <div class="heading">
+        <button class="tool" id="back" data-act="home" title="返回记事本" aria-label="返回记事本" data-icon="arrow" hidden></button>
+        <h1>记事本</h1>
+        <button data-act="spaces" id="space" aria-haspopup="menu"></button>
+        <span class="stretch"></span>
+        <button id="theme" class="forma-tool" data-act="theme"></button>
+        <button class="primary" data-act="new" title="新建笔记" aria-keyshortcuts="Control+N"><span data-icon="plus"></span>新建笔记</button>
+      </div>
+      <div id="panes">
+        <section id="library" class="surface" aria-label="笔记列表">
+          <div class="library-top">
+            <div class="tools">
+              <label class="field">
+                <span data-icon="search"></span>
+                <input id="search" autocomplete="off" aria-label="搜索笔记" placeholder="搜索笔记" aria-keyshortcuts="Control+Shift+F">
+                <button data-act="clear" title="清除搜索" aria-label="清除搜索" data-icon="close" hidden></button>
+              </label>
+              <button class="tool" data-act="sort" title="排序与筛选" aria-label="排序与筛选" data-icon="sliders"></button>
+            </div>
+            <div id="categories"></div>
+            <div id="folders"></div>
+            <div id="selection"></div>
+          </div>
+          <div id="notes" tabindex="-1" role="listbox" aria-label="笔记" aria-multiselectable="true"></div>
+          <div id="bin"></div>
+        </section>
+        <div class="pane-splitter list-divider" tabindex="0" role="separator" aria-orientation="vertical" aria-label="调整笔记列表宽度"></div>
+        <section id="editor" class="surface" aria-label="笔记编辑器">
+          <div id="actions"></div>
+          <div id="find" hidden>
+            <span data-icon="search"></span>
+            <input id="match" placeholder="在笔记中查找" aria-label="在笔记中查找">
+            <small id="matches"></small>
+            <button data-act="previous" title="上一处" aria-label="上一处" data-icon="collapse"></button>
+            <button data-act="next" title="下一处" aria-label="下一处" data-icon="expand"></button>
+            <button data-act="end-find" title="关闭查找" aria-label="关闭查找" data-icon="close"></button>
+          </div>
+          <div id="empty" hidden></div>
+          <div id="page">
+            <textarea id="title" rows="1" placeholder="标题" aria-label="笔记标题" spellcheck="false"></textarea>
+            <div id="meta"></div>
+            <div id="formats" role="toolbar" aria-label="文字格式"></div>
+            <div id="body" role="textbox" aria-label="笔记正文" aria-multiline="true" spellcheck="false" contenteditable="true"></div>
+          </div>
+          <footer id="foot"></footer>
+        </section>
+      </div>
+    </section>
+  </main>
+  <div id="menu" class="context-menu" role="menu" hidden></div>
+  <dialog aria-labelledby="dialog-title"><form novalidate></form></dialog>
+  <div class="toast" role="status" hidden></div>
+  <input hidden type="file" id="image" accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif">
+  <button hidden id="resume" data-act="resume"><span class="forma-mark"></span>返回 ToZ 记事本</button>
+</body>
+</html>
