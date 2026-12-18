@@ -62,6 +62,7 @@ const glassWidget = desktop && native.surface==='widget';
 const addingStarted = native?.surface==='quick-add' && new URLSearchParams(location.search).get('stage')==='active';
 const forma = window.tozForma ? await window.tozForma : null;
 let dataVersion = 0,profileEpoch;
+let standaloneBook;
 let projects = [...DEFAULT_PROJECTS];
 let editingTask = null, editingProject=null, projectRenames={};
 let prefs=preferences({},projects,[]);
@@ -313,6 +314,7 @@ function renderList() {
   $('#upcoming-count').textContent = upcomingTasks(tasks).length;
   renderProjects();
   document.querySelectorAll('[data-view]').forEach(b=>{ b.classList.toggle('active',b.dataset.view===view); if(b.dataset.view===view)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current'); });
+  standaloneBook?.refresh();
   const isCalendar = view === 'calendar', isGantt=view==='gantt',isWide=isCalendar||isGantt;
   if (!isWide) calendarDetailOpen = false;
   $('.app-window').classList.toggle('calendar-open', isWide);
@@ -752,6 +754,12 @@ forma?.mount({render,toast,mutate,startTask,toggleDone,svg,
     save();render();reportRenderer();
   }
 });
+if(forma&&native.platform==='win32'&&native.surface==='main'){
+  const {mountNotebook}=await import('../desktop/notebook/host.mjs');
+  standaloneBook=mountNotebook({svg,toast,getEpoch:()=>profileEpoch,toggleTheme(){
+    document.querySelector('.appearance-switch [data-action="theme-'+(dark?'light':'dark')+'"]').click();
+  }});
+}
 mountDatePickers();hydrateIcons();mountDesktopSettings(toast,{setReading:setReadingPreference});if(!saveError)ensureRecurrences();
 if(native)selected=viewTasks().items[0]?.id||null;
 render();
@@ -764,6 +772,7 @@ if(native){
   if(native.surface==='quick-add')openNew(new URLSearchParams(location.search).get('date')||undefined);
   reportRenderer();
   native.onProfile(snapshot=>{
+    standaloneBook?.dispose();
     notebook.reset();const profile=native.read();profileEpoch=profile.profileEpoch;migrationNotice(profile.migrated);
     document.querySelectorAll('dialog[open]:not(#settings-dialog)').forEach(dialog=>dialog.close());selected=null;view='today';
     snapshot??=native.read().snapshot;
@@ -775,6 +784,8 @@ if(native){
   });
   native.onState(snapshot=>{if(snapshot.version>dataVersion)applySnapshot(snapshot);if(native.surface==='settings')refreshDesktopSettings().catch(error=>toast(error.message));});
   native.onCommand(async command=>{if(!command)return;if(command.action==='review-draft'){notebook.leave();return;}if(notebook.editing()){toast('请先保存正在编辑的笔记');return;}
+    if(command.action==='review-book'){standaloneBook?.enter();return;}
+    if(['select','open-notes','edit','add-subtask','reschedule','gantt','calendar','today'].includes(command.action))standaloneBook?.leave();
     if(['select','add-subtask'].includes(command.action)||command.key==='select')forma?.showList();
     if(command.action==='mac-menu'&&native.platform==='darwin'){
       if($('dialog[open]')){toast('请先完成当前操作');return;}
@@ -868,6 +879,7 @@ function contextItems(entity){
 }
 function contextCommand(key,entity,value){
   if(notebook.editing()){notebook.leave();return;}
+  if(['app-today','app-calendar','app-gantt'].includes(key))standaloneBook?.leave();
   if(entity.kind==='note'){notebook.run(key,entity);return;}
   if(['app','widget','menubar'].includes(entity.kind)){
     if(['app-today','app-calendar','app-gantt'].includes(key)){view=key.slice(4);calendarDetailOpen=false;query='';$('#global-search').value='';$('#task-search').value='';render();}

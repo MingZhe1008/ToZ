@@ -295,3 +295,25 @@ dialog .primary.destructive { background:#ae3630; color:white }
 @media (prefers-reduced-motion:reduce) {
   #notebook,#notebook * { transition:none!important }
 }
+
+/* The main window already supplies the glass shell, title bar and navigation. */
+html.embedded body, .embedded #notebook { background:transparent }
+.embedded #notebook { --side:0px; --caption:0px }
+.embedded .desktop-titlebar { display:none }
+.embedded #workspace { padding-inline:var(--book-inset,2.5vw); padding-top:9px }
+.embedded #panes { --library-width:clamp(282px,var(--list,var(--book-list,29vw)),min(480px,100% - 420px)) }
+.embedded .heading h1 { white-space:nowrap }
+.embedded .heading .primary { white-space:nowrap }
+#save-failure {
+  display:flex; align-items:center; gap:10px; position:fixed; inset:50% auto auto 50%;
+  transform:translate(-50%,-50%); background:var(--sheet); border:1px solid var(--rim);
+  padding:20px; border-radius:20px; backdrop-filter:var(--sheet-blur); z-index:20;
+  width:min(94%,480px); box-shadow:var(--sheet-shadow); flex-wrap:wrap; justify-content:flex-end
+}
+#save-failure span { color:var(--danger); flex:0 0 100%; margin-bottom:6px }
+@media(max-height:752px){.embedded #workspace {padding-top:0}}
+@media(max-width:760px){
+  .embedded #notebook:not(.focus) #panes { --library-width:clamp(238px,var(--list,34vw),100% - 336px) }
+}
+.detached #window-title { -webkit-app-region:drag }
+.detached #notebook.pop #editor { margin-inline:auto }

@@ -627,6 +627,16 @@ function settings(){
     <div class="setting-row">唤回浮窗并恢复交互<kbd>${window.toz.platform==='darwin'?'⌥ + ⌘':'Ctrl + Alt'} + T</kbd></div>
     <div class="setting-row">调整列表顺序<kbd>Alt + ↑ / ↓</kbd></div></div></section>`);
   const open=$('#forma-open');
+  if(window.toz.platform==='win32'){
+    const backup=$('#settings-data [data-action="export"]').previousElementSibling;
+    backup.querySelector('b').textContent='导出任务备份';
+    backup.querySelector('small').textContent='包含任务、足迹、任务笔记和回收站。独立记事本仅存本机，不参与任务备份和云同步。';
+    $('#settings-keyboard').insertAdjacentHTML('beforeend',`<h4 class="settings-section-label">记事本</h4><div class="setting-card">
+      <div class="setting-row">新建笔记<kbd>Ctrl + N</kbd></div>
+      <div class="setting-row">查找正文<kbd>Ctrl + F</kbd></div>
+      <div class="setting-row">搜索当前空间<kbd>Ctrl + Shift + F</kbd></div>
+      <div class="setting-row">专注编辑<kbd>F11</kbd></div></div>`);
+  }
   open.value=localStorage.formaOpen||'single';
   open.onchange=()=>localStorage.formaOpen=open.value;
   open.closest('.setting-card').insertAdjacentHTML('afterbegin',`

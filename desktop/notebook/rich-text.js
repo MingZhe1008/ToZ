@@ -1,5 +1,5 @@
 // 单个窗口只有一个正文编辑器。复用节点切换笔记时调用 reset()。
-window.bindRichText = function bindRichText(root, { change, notify }) {
+window.bindRichText = function bindRichText(root, { change, notify, addImage }) {
   root.richEvents?.abort();
   const events = root.richEvents = new AbortController();
   const listen = (target, type, fn) => target.addEventListener(type, fn, { signal: events.signal });
@@ -115,7 +115,7 @@ window.bindRichText = function bindRichText(root, { change, notify }) {
       if (ticket === generation) notify('无法读取图片，请换一张重试');
       return;
     }
-    if (ticket === generation && !events.signal.aborted) execute('insertImage', preview.src, caret);
+    if (ticket === generation && !events.signal.aborted) execute('insertImage', addImage ? addImage(file,preview.src) : preview.src, caret);
   }
   listen(root, 'paste', event => {
     event.preventDefault();

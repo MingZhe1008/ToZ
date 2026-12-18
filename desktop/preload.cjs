@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('toz', {
   },
   noteEditor: active => ipcRenderer.sendSync('toz:note-editor',active),
   note: command => ipcRenderer.sendSync('toz:note',command),
+  notebook: command => ipcRenderer.sendSync('toz:notebook',command),
+  onBookLock: callback => { ipcRenderer.on('toz:book-lock',(_,locked)=>callback(locked)); },
   commit: (snapshot, version) => ipcRenderer.sendSync('toz:commit', {snapshot,version}),
   purge: (request, version) => ipcRenderer.sendSync('toz:purge', {request,version}),
   settings: () => ipcRenderer.invoke('toz:settings'),

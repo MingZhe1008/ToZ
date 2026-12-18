@@ -436,3 +436,11 @@ html.integrated-titlebar .desktop-titlebar .forma-global svg {width:18px;height:
 html.integrated-titlebar .desktop-titlebar button:is(:hover,[aria-expanded=true]) {color:var(--ink);background:var(--tint)}
 html.integrated-titlebar .app-window .day-heading {padding-top:9px}
 html.integrated-titlebar .app-window :is(.calendar-header,#gantt-view .gantt-heading) {padding-top:9px}
+
+/* The notebook shares the Windows chrome, sidebar and splitter with all task views. */
+#notebook-frame {border:0;position:absolute;top:var(--caption);left:var(--side);width:calc(100% - var(--side));height:calc(100% - var(--caption));background:transparent}
+html.desktop-main .app-window.notebook-open > :not(.desktop-titlebar,.sidebar,.sidebar-splitter,#notebook-frame) {display:none!important}
+html.desktop-main .app-window.notebook-open .sidebar {height:calc(100dvh - var(--caption));grid-row:1/-1}
+html.desktop-main .app-window.notebook-open.book-focus {--sidebar-progress:0;--side:0px;--sidebar-duration:0ms}
+html.desktop-main .app-window.book-focus :is(.sidebar,.sidebar-splitter,.sidebar-toggle,.forma-global,.search-launch) {display:none!important;visibility:hidden}
+#notebook-nav.active {background:var(--tint)}

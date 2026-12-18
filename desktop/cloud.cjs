@@ -47,9 +47,11 @@ class Cloud {
     if(this.running)await this.running;
     const result=await this.api('/account/nickname',{nickname},'PUT');this.user=result.user;this.saveSession();return this.status();
   }
-  async logout(){
+  async logout(beforeClear){
     if(this.running)throw new Error('正在同步，请稍后退出');
     try{await this.api('/auth/logout',{});}catch{/* Local logout remains available offline. */}
+    // A notebook write can fail while waiting for the remote sign-out.
+    beforeClear?.();
     fs.rmSync(this.filename,{force:true});this.user=null;this.token=null;this.conflict=null;this.lastError='';this.lastSync=null;this.switchProfile(null,false);return this.status();
   }
   sync(choice,resolution){

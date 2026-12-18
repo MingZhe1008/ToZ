@@ -20,7 +20,8 @@ const pinSettingsReview=process.argv.includes('--pin-settings-test');
 const macReview=process.argv.includes('--mac-ui-test');
 const notesReview=process.argv.includes('--notebook-test');
 const formaReview=process.argv.includes('--forma-test');
-const uiReview=formaReview||macReview||notesReview||process.argv.includes('--ui-v1-test')||systemReview||cloudReview||pinSettingsReview;
+const bookReview=process.argv.includes('--book-ui-test');
+const uiReview=bookReview||formaReview||macReview||notesReview||process.argv.includes('--ui-v1-test')||systemReview||cloudReview||pinSettingsReview;
 const smoke=process.argv.includes('--smoke-test')||uiReview;
 const dataArg=process.argv.find(a=>a.startsWith('--toz-data='));
 if(uiReview&&(!dataArg||!path.resolve(dataArg.slice(11)).startsWith(path.resolve('.runtime')+path.sep)))throw new Error('界面定向验收必须使用工作目录 .runtime 下的独立数据目录');
@@ -40,6 +41,29 @@ if(process.platform==='win32'){
   }
 }
 let noteEditor=false;
+let bookUnsaved=false;
+const bookWindows=new Set();
+function closeBooks(){
+  for(const window of bookWindows)if(!window.isDestroyed())window.destroy();
+  bookWindows.clear();
+}
+function enableBookWindows(){
+  const page=mainWindow.webContents;
+  page.setWindowOpenHandler(({url,frameName})=>{
+    if(!workspaceReady||url!=='about:blank'||!/^toz-book-\d+$/.test(frameName))return {action:'deny'};
+    return {action:'allow',overrideBrowserWindowOptions:{
+      ...windowChrome(store.snapshot().dark,true),icon:iconPath,minWidth:480,minHeight:420,
+      autoHideMenuBar:true,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}
+    }};
+  });
+  page.on('did-create-window',window=>{
+    bookWindows.add(window);
+    window.on('closed',()=>bookWindows.delete(window));
+    window.webContents.setWindowOpenHandler(()=>({action:'deny'}));
+    window.webContents.on('will-navigate',event=>event.preventDefault());
+    followWorkspaceZoom(window);
+  });
+}
 let mainWindow,widgetWindow,quickAddWindow,settingsWindow,entryWindow,tray,store,startup,cloud,quitting=false,widgetIgnore=false,workspaceReady=false;
 let desktopLayer;
 let restoringCloudSession=false;
@@ -64,6 +88,7 @@ function titleBarTheme(dark,main=false){
 }
 function applyTheme(){
   const dark=store.snapshot().dark;
+  for(const window of bookWindows)window.setTitleBarOverlay(titleBarTheme(dark,true));
   for(const window of [mainWindow,quickAddWindow,settingsWindow,entryWindow]){
     if(!window||window.isDestroyed())continue;
     window.setBackgroundColor(mac&&window===mainWindow?'#00000000':dark?'#202123':'#ffffff');
@@ -124,6 +149,7 @@ function createWindows(){
   mainWindow=new BrowserWindow({...fitBounds(store.meta('mainBounds',null),{width:Math.min(1200,primary.width-24),height:Math.min(820,primary.height-24)}),minWidth:960,minHeight:600,title:'ToZ',...windowChrome(false,true),icon:iconPath,backgroundColor:'#ffffff',show:false,autoHideMenuBar:true,webPreferences:common});
   widgetWindow=new BrowserWindow({...fitBounds(store.meta('widgetBounds',null),{x:primary.x+primary.width-356,y:primary.y+80,width:336,height:550}),minWidth:280,maxWidth:480,minHeight:64,maxHeight:900,frame:false,maximizable:false,transparent:true,backgroundColor:'#00000000',hasShadow:false,show:false,skipTaskbar:true,resizable:true,alwaysOnTop:store.settings().widgetPinned,icon:iconPath,webPreferences:{...common,additionalArguments:[...(common.additionalArguments||[]),'--toz-widget']}});
   secure(mainWindow);secure(widgetWindow);followWorkspaceZoom(widgetWindow);
+  if(process.platform==='win32')enableBookWindows();
   if(process.platform==='win32'&&!smoke){
     desktopLayer=createDesktopLayer(widgetWindow,{executable:app.isPackaged?path.join(process.resourcesPath,'native','toz-desktop-layer.exe'):undefined,onError:message=>{console.error(message);if(!quitting)dialog.showErrorBox('桌面浮窗控制失败',message);}});
     widgetWindow.on('closed',()=>{desktopLayer?.dispose();desktopLayer=null;});
@@ -135,7 +161,7 @@ function createWindows(){
   applyTheme();
   mainWindow.loadFile(path.join(__dirname,'..','prototype','index.html'));
   widgetWindow.loadFile(path.join(__dirname,'..','prototype','index.html'));
-  mainWindow.webContents.on('did-start-loading',()=>{noteEditor=false;});
+  mainWindow.webContents.on('did-navigate',()=>{noteEditor=false;bookUnsaved=false;closeBooks();});
   mainWindow.on('close',event=>{if(!quitting){event.preventDefault();if(requestDraftReview())return;if(store.settings().closeToTray)mainWindow.hide();else app.quit();}});
   widgetWindow.on('close',event=>{if(!quitting){event.preventDefault();store.updateSettings({widgetVisible:false});applyWidget();rebuildTray();}});
   let timer;
@@ -213,21 +239,47 @@ function setWidgetCollapsed(value){
 }
 function trusted(event){return [mainWindow,widgetWindow,quickAddWindow,settingsWindow,entryWindow].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender);}
 function editable(){if(!workspaceReady)throw new Error('请先登录账号或选择离线使用');if(cloud?.busyWrite)throw new Error('正在保存同步结果，请稍后重试');}
+function checkBookSaved(){
+  if(bookUnsaved)throw Error('请先在工作台处理未保存的笔记');
+}
 function switchProfile(id,importLocal){
+  checkBookSaved();
   const directory=id?path.join(app.getPath('userData'),'accounts',require('node:crypto').createHash('sha256').update(id).digest('hex')):app.getPath('userData');
   const old=store,next=openProfileStore(old,directory,{importLocal:!!id&&importLocal,restoreSession:restoringCloudSession});
-  store=next;old.close();
+  closeBooks();store=next;old.close();
   quickAddWindow?.close();
   for(const w of [mainWindow,widgetWindow,quickAddWindow,settingsWindow])if(w&&!w.isDestroyed())w.webContents.send('toz:profile');
   if(mainWindow)broadcast();
 }
 function requestDraftReview(){
+  if(bookUnsaved){
+    showMain({action:'review-book'});
+    return true;
+  }
   if(!noteEditor||!mainWindow||mainWindow.isDestroyed())return false;
   if(!smoke)showMain();
   mainWindow.webContents.send('toz:ui-command',{action:'review-draft'});
   return true;
 }
 function handlers(){
+  ipcMain.on('toz:notebook',(event,command)=>{
+    if(process.platform!=='win32'||!workspaceReady||event.sender!==mainWindow?.webContents||
+      event.senderFrame!==event.sender.mainFrame){
+      event.returnValue={ok:false,error:'请在当前工作台打开记事本'};
+      return;
+    }
+    if(command?.action==='unsaved'&&command.epoch===store.profileEpoch){
+      bookUnsaved=true;
+      event.returnValue={ok:true};
+      return;
+    }
+    const result=require('./notebook-store.cjs').notebookCommand(store,command);
+    if(command?.epoch===store.profileEpoch){
+      if(command.action==='write')bookUnsaved=!result.ok;
+      if(command.action==='read'&&result.ok&&command.discard===true)bookUnsaved=false;
+    }
+    event.returnValue=result;
+  });
   ipcMain.on('toz:note-editor',(event,active)=>{
     if(!trusted(event)||event.sender!==mainWindow?.webContents||active&&cloud?.authBusy){event.returnValue=false;return;}
     noteEditor=!!active;event.returnValue=true;
@@ -268,11 +320,13 @@ function handlers(){
     if(mutation&&cloud.authBusy)throw new Error('账号操作进行中，请稍后重试');
     if(['login','logout'].includes(action)&&requestDraftReview())throw Error('请先在工作台处理未保存的笔记，再切换账号');
     if(mutation)cloud.authBusy=true;
+    const switching=process.platform==='win32'&&['login','logout'].includes(action);
+    if(switching)mainWindow?.webContents.send('toz:book-lock',true);
     try{
     if(action==='status')return cloud.status();
     if(action==='code')return cloud.code(arg.email,arg.purpose);
     if(action==='bind')return await cloud.bind(arg.email,arg.code);
-    if(action==='logout'){const result=await cloud.logout();if(!smoke||entryReview)await returnToEntry();return result;}
+    if(action==='logout'){const result=await cloud.logout(checkBookSaved);if(!smoke||entryReview)await returnToEntry();return result;}
     if(action==='sync')return cloud.sync();
     if(action==='nickname')return await cloud.nickname(arg.nickname);
     const owner=BrowserWindow.getFocusedWindow()||entryWindow||mainWindow;
@@ -303,7 +357,10 @@ function handlers(){
     const result=await dialog.showMessageBox(owner,{type:'warning',buttons:['取消','确认处理冲突'],defaultId:0,cancelId:0,title:'解决同步冲突',message:arg.choice==='local'?'未单独指定的冲突项保留本机版本？':'未单独指定的冲突项保留云端版本？',detail:'已单独指定的笔记按各自选择处理。涉及分区、周期或父子关联时，可能需要采用完整版本。替换本机数据前保存安全副本，云端保留最近 30 个旧版本。'});
     if(result.response===1&&!require('node:util').isDeepStrictEqual(confirmedConflict,cloud.conflict))throw new Error('冲突数据已变化，请重新确认');
     return result.response===1?cloud.sync(arg.choice,arg.resolution):cloud.status();
-    }finally{if(mutation){cloud.authBusy=false;broadcast();if(cloud.user)cloud.sync();}}
+    }finally{
+      if(switching)mainWindow?.webContents.send('toz:book-lock',false);
+      if(mutation){cloud.authBusy=false;broadcast();if(cloud.user)cloud.sync();}
+    }
   });
   handle('toz:settings',()=>({...store.settings(),...startupState(),dataPath:store.directory,version:app.getVersion(),packaged:app.isPackaged,clickThrough:widgetIgnore}));
   handle('toz:configure',patch=>{
@@ -425,7 +482,7 @@ async function start(){
     const resultPath=path.resolve(smokeResult||'artifacts/ui-v1/result.json');fs.mkdirSync(path.dirname(resultPath),{recursive:true});
     try{
       await Promise.all([mainWindow,widgetWindow].map(w=>w.webContents.isLoading()?new Promise(resolve=>w.webContents.once('did-finish-load',resolve)):null));
-      const result=await require(formaReview?'./forma-smoke.cjs':macReview?'./mac-smoke.cjs':notesReview?'./notebook-smoke.cjs':pinSettingsReview?'./pin-settings-smoke.cjs':systemReview?'./ui-system-smoke.cjs':'./ui-v1-smoke.cjs')({store,mainWindow,widgetWindow,trayMenu,getQuickAdd:()=>quickAddWindow,getSettings:()=>settingsWindow,openSettingsWindow,broadcast,outputDirectory:path.dirname(resultPath)});
+      const result=await require(bookReview?'./independent-book-smoke.cjs':formaReview?'./forma-smoke.cjs':macReview?'./mac-smoke.cjs':notesReview?'./notebook-smoke.cjs':pinSettingsReview?'./pin-settings-smoke.cjs':systemReview?'./ui-system-smoke.cjs':'./ui-v1-smoke.cjs')({store,mainWindow,widgetWindow,trayMenu,getQuickAdd:()=>quickAddWindow,getSettings:()=>settingsWindow,openSettingsWindow,broadcast,outputDirectory:path.dirname(resultPath)});
       fs.writeFileSync(resultPath,JSON.stringify({version:app.getVersion(),ok:true,...result},null,2));app.quit();
     }catch(error){fs.writeFileSync(resultPath,JSON.stringify({version:app.getVersion(),ok:false,error:error.stack},null,2));app.exit(1);}
     return;
