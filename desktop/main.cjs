@@ -41,7 +41,7 @@ if(process.platform==='win32'){
   }
 }
 let noteEditor=false;
-let bookUnsaved=false;
+let bookUnsaved=false,bookBroadcast;
 const bookWindows=new Set();
 function closeBooks(){
   for(const window of bookWindows)if(!window.isDestroyed())window.destroy();
@@ -242,10 +242,17 @@ function editable(){if(!workspaceReady)throw new Error('请先登录账号或选
 function checkBookSaved(){
   if(bookUnsaved)throw Error('请先在工作台处理未保存的笔记');
 }
+function attachBook(profile){
+  if(process.platform==='win32')require('./notebook-sync.cjs').attachBook(profile,{
+    blocked:()=>bookUnsaved||quitting,
+    backupWarning:()=>{if(store===profile)mainWindow?.webContents.send('toz:ui-command',{action:'book-backup-failed'});},
+    notify:()=>{if(store===profile)mainWindow?.webContents.send('toz:book-state',profile.profileEpoch);}
+  });
+}
 function switchProfile(id,importLocal){
   checkBookSaved();
   const directory=id?path.join(app.getPath('userData'),'accounts',require('node:crypto').createHash('sha256').update(id).digest('hex')):app.getPath('userData');
-  const old=store,next=openProfileStore(old,directory,{importLocal:!!id&&importLocal,restoreSession:restoringCloudSession});
+  const old=store,next=openProfileStore(old,directory,{importLocal:!!id&&importLocal,restoreSession:restoringCloudSession,attachBook});
   closeBooks();store=next;old.close();
   quickAddWindow?.close();
   for(const w of [mainWindow,widgetWindow,quickAddWindow,settingsWindow])if(w&&!w.isDestroyed())w.webContents.send('toz:profile');
@@ -275,7 +282,13 @@ function handlers(){
     }
     const result=require('./notebook-store.cjs').notebookCommand(store,command);
     if(command?.epoch===store.profileEpoch){
-      if(command.action==='write')bookUnsaved=!result.ok;
+      if(command.action==='write'){
+        bookUnsaved=!result.ok;
+        if(!result.ok&&store.book&&command.version!==store.book.revision())result.stale=true;
+        if(result.ok&&cloud?.user&&!cloud.running&&!bookBroadcast){
+          bookBroadcast=setTimeout(()=>{bookBroadcast=null;if(!quitting)broadcast();},350);
+        }
+      }
       if(command.action==='read'&&result.ok&&command.discard===true)bookUnsaved=false;
     }
     event.returnValue=result;
@@ -287,7 +300,7 @@ function handlers(){
   ipcMain.on('toz:cloud-status',event=>{event.returnValue=trusted(event)?cloud?.status()||{user:null,busy:false,pending:false,error:'',lastSync:null,conflicts:[]}:null;});
   ipcMain.on('toz:read',event=>{event.returnValue=trusted(event)?{ok:true,profileEpoch:store.profileEpoch,snapshot:store.snapshot(),migrated:store.migrated}:{ok:false,error:'无效窗口'};});
   ipcMain.on('toz:note',(event,command)=>{
-    if(![mainWindow,settingsWindow].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender)){
+    if(store.book||![mainWindow,settingsWindow].some(w=>w&&!w.isDestroyed()&&w.webContents===event.sender)){
       event.returnValue={ok:false,error:'请在工作台操作笔记'};return;
     }
     try{
@@ -301,7 +314,7 @@ function handlers(){
   });
   const handle=(channel,fn)=>ipcMain.handle(channel,async(event,...args)=>{
     if(!trusted(event))throw new Error('无效窗口');
-    if(channel==='toz:command'&&args[0]==='export-notes'&&event.sender!==mainWindow?.webContents)throw Error('请从工作台导出笔记');
+    if(channel==='toz:command'&&args[0]==='export-notes'&&(store.book||event.sender!==mainWindow?.webContents))throw Error('请从工作台导出笔记');
     return fn(...args);});
   handle('toz:entry',action=>{
     if(!['offline','account'].includes(action))throw new Error('未知启动操作');
@@ -346,15 +359,16 @@ function handlers(){
     if(action==='login'){
       let importLocal=false;
       const local=store.snapshot();
-      if(local.tasks.length||local.recurrences.length){
-        if(!['keep','copy'].includes(arg.localDataChoice)||arg.localVersion!==local.version)return {...cloud.status(),needsLocalChoice:true,localVersion:local.version,taskCount:local.tasks.length,choiceChanged:arg.localDataChoice!==undefined};
+      const info=store.book?.summary();
+      if(local.tasks.length||local.recurrences.length||info?.count||info?.folders){
+        if(!['keep','copy'].includes(arg.localDataChoice)||arg.localVersion!==local.version||arg.bookVersion!==info?.version)return {...cloud.status(),needsLocalChoice:true,bookCount:info?.count,bookVersion:info?.version,localVersion:local.version,taskCount:local.tasks.length,choiceChanged:arg.localDataChoice!==undefined};
         importLocal=arg.localDataChoice==='copy';
       }
       return await cloud.login(arg.email,arg.code,importLocal);
     }
     if(!['local','cloud'].includes(arg.choice))throw new Error('无效冲突选择');
     const confirmedConflict=structuredClone(cloud.conflict);
-    const result=await dialog.showMessageBox(owner,{type:'warning',buttons:['取消','确认处理冲突'],defaultId:0,cancelId:0,title:'解决同步冲突',message:arg.choice==='local'?'未单独指定的冲突项保留本机版本？':'未单独指定的冲突项保留云端版本？',detail:'已单独指定的笔记按各自选择处理。涉及分区、周期或父子关联时，可能需要采用完整版本。替换本机数据前保存安全副本，云端保留最近 30 个旧版本。'});
+    const result=await dialog.showMessageBox(owner,{type:'warning',buttons:['取消','确认处理冲突'],defaultId:0,cancelId:0,title:'解决同步冲突',message:arg.choice==='local'?'未单独指定的冲突项保留本机版本？':'未单独指定的冲突项保留云端版本？',detail:(store.book?'':'已单独指定的笔记按各自选择处理。')+'涉及分区、周期或父子关联时，可能需要采用完整版本。替换本机数据前保存安全副本，云端保留最近 30 个旧版本。'});
     if(result.response===1&&!require('node:util').isDeepStrictEqual(confirmedConflict,cloud.conflict))throw new Error('冲突数据已变化，请重新确认');
     return result.response===1?cloud.sync(arg.choice,arg.resolution):cloud.status();
     }finally{
@@ -426,29 +440,52 @@ function handlers(){
         return true;
       }
       case 'export':{
-        const source=store,version=source.snapshot().version;
-        const choice=await dialog.showSaveDialog(owner,{title:arg?.taskId?'导出任务备份（含已删除笔记）':'导出完整备份',defaultPath:`ToZ-备份-${new Date().toLocaleDateString('sv-SE')}.json`,filters:[{name:'ToZ 备份',extensions:['json']}]});
+        const source=store,version=source.snapshot().version,bookVersion=source.book?.revision();
+        const choice=await dialog.showSaveDialog(owner,{title:arg?.taskId?'导出任务备份':'导出完整备份',defaultPath:`ToZ-备份-${new Date().toLocaleDateString('sv-SE')}.json`,filters:[{name:'ToZ 备份',extensions:['json']}]});
         if(choice.canceled)return false;
         const snapshot=store.snapshot();
-        if(store!==source||snapshot.version!==version)throw Error('数据已变化，请重新导出');
-        if(arg?.taskId){snapshot.tasks=snapshot.tasks.filter(t=>t.id===arg.taskId);snapshot.preferences.taskOrder=snapshot.tasks.map(t=>t.id);snapshot.recurrences=snapshot.recurrences.filter(s=>snapshot.tasks.some(t=>t.repeatId===s.id)).map(s=>({...s,active:false}));}fs.writeFileSync(choice.filePath,backupJSON({...snapshot,settings:store.settings(),exportedAt:new Date().toISOString()}));return true;
+        if(store!==source||snapshot.version!==version||bookVersion!==store.book?.revision())throw Error('数据已变化，请重新导出');
+        if(arg?.taskId){snapshot.tasks=snapshot.tasks.filter(t=>t.id===arg.taskId);snapshot.preferences.taskOrder=snapshot.tasks.map(t=>t.id);snapshot.recurrences=snapshot.recurrences.filter(s=>snapshot.tasks.some(t=>t.repeatId===s.id)).map(s=>({...s,active:false}));}
+        else if(store.book){checkBookSaved();snapshot.notebook=store.book.document();}
+        const tmp=choice.filePath+'.'+crypto.randomUUID()+'.tmp';
+        try{
+          fs.writeFileSync(tmp,backupJSON({...snapshot,settings:store.settings(),exportedAt:new Date().toISOString()}),{flag:'wx'});
+          fs.renameSync(tmp,choice.filePath);
+        }catch{throw Error('无法导出备份，请检查磁盘空间和目录权限');}
+        finally{fs.rmSync(tmp,{force:true});}
+        return true;
       }
       case 'import':{
         const importStore=store;
         const choice=await dialog.showOpenDialog(owner,{title:'恢复 ToZ / 导入原型数据',filters:[{name:'ToZ 备份',extensions:['json']}],properties:['openFile']});
         if(choice.canceled)return false;
-        const filename=choice.filePaths[0];if(fs.statSync(filename).size>50*1024*1024)throw new Error('备份超过 50 MB');
-        const snapshot=readBackup(fs.readFileSync(filename,'utf8')),current=store.snapshot();
-        const {validateSnapshot}=require('./store.cjs');if(snapshot.schema!==1)throw new Error('不支持此备份版本');validateSnapshot(snapshot);
-        const confirm=await dialog.showMessageBox(owner,{type:'question',buttons:['取消','恢复数据'],defaultId:0,cancelId:0,title:'恢复数据',message:`恢复 ${snapshot.tasks.length} 项任务及其全部历史？`,detail:restoreSummary(current.tasks,snapshot.tasks)+'将替换当前任务及全部笔记。恢复前会自动保存一份当前数据的安全副本。系统自启动等本机设置保持不变。'});
-        if(confirm.response!==1)return false;if(store.snapshot().version!==current.version)throw Error('数据已变化，请重新确认');if(store!==importStore)throw new Error('账号已切换，请重新选择要恢复的副本');editable();store.restore(snapshot);broadcast();return true;
+        if(store!==importStore)throw Error('账号已切换，请重新选择备份');
+        const filename=choice.filePaths[0],current=store.snapshot(),bookVersion=store.book?.revision();
+        if(fs.statSync(filename).size>(store.book?100:50)*1024*1024)throw Error('备份文件过大，请检查备份版本与大小');
+        let snapshot;
+        try{snapshot=readBackup(fs.readFileSync(filename,'utf8'),!!store.book);}
+        catch{throw Error('无法读取此备份，请检查文件内容和备份版本');}
+        const {notebook,...tasksOnly}=snapshot;
+        try{require('./store.cjs').validateSnapshot(tasksOnly);}
+        catch{throw Error('任务备份内容无效，请检查文件版本和数据完整性');}
+        if(notebook)store.book.validate(notebook);
+        const detail=store.book?(notebook?
+          '将替换全部任务和独立记事本，恢复 '+notebook.notes.length+' 条笔记、'+notebook.images.length+' 张图片及对应的文件夹和标签。':
+          '将替换任务，保留独立记事本。旧任务笔记会迁入个人空间。')+'登录后恢复的内容将参与同步。':
+          restoreSummary(current.tasks,snapshot.tasks)+'将替换当前任务及全部笔记。';
+        const confirm=await dialog.showMessageBox(owner,{type:'question',buttons:['取消','恢复数据'],defaultId:0,cancelId:0,title:'恢复数据',message:'恢复 '+snapshot.tasks.length+' 项任务及其全部历史？',detail:detail+'恢复前会自动保存当前数据的安全副本。本机设置保持不变。'});
+        if(confirm.response!==1)return false;
+        if(store!==importStore||store.snapshot().version!==current.version||bookVersion!==store.book?.revision())throw Error('数据已变化，请重新确认');
+        editable();checkBookSaved();
+        try{store.restore(snapshot);}catch{throw Error('无法恢复数据，请检查备份文件、磁盘空间和目录权限');}
+        broadcast();return true;
       }
       default:throw new Error('未知操作');
     }
   });
 }
 async function start(){
-  store=openClientStore(app.getPath('userData'));store.ensureRecurring();
+  store=openClientStore(app.getPath('userData'));attachBook(store);store.ensureRecurring();
   let cloudTestEnv;
   if(cloudReview){
     const mail=new Map(),service=require('../sync-server/server.cjs').createService({directory:path.join(app.getPath('userData'),'test-server'),pepper:'isolated-cloud-ui-test-secret-000000',sendMail:async(email,code)=>mail.set(email,code)});

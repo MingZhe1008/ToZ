@@ -8,12 +8,17 @@ function openNotebook(host) {
     urls.set(id,url);
     return url;
   }
-  for(const {id,data} of state.images){
-    stored.add(id);
-    uploads.set(id,data);
-    const [kind,bytes]=data.split(',');
-    attach(id,new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type:kind.slice(5,-7)}));
+  function loadImages(images){
+    stored.clear();
+    for(const {id,data} of images){
+      stored.add(id);
+      if(uploads.get(id)===data)continue;
+      uploads.set(id,data);
+      const [kind,bytes]=data.split(',');
+      attach(id,new Blob([Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))],{type:kind.slice(5,-7)}));
+    }
   }
+  loadImages(state.images);
   function addImage(file,data){
     const id=crypto.randomUUID();
     uploads.set(id,data);
@@ -53,16 +58,35 @@ function openNotebook(host) {
     }
   }
   const spaces=state.spaces.map((s,i)=>({...s,icon:['person','work','layers'][i]}));
-  const notes=state.notes.map(n=>{
+  const decode=n=>{
     const el=document.createElement('div');
     unpack(el,n.content);
     return {...n,content:el.innerHTML};
-  });
+  };
+  const notes=state.notes.map(decode);
   delete host.state;
-  let version=state.version;
+  let version=state.version,unsaved=false;
   const windows=new Map();
   const signature=n=>JSON.stringify([n.title,n.space,n.folder,n.edited,n.pinned,n.favorite,n.deleted,n.tags]);
   const saved=new Map(notes.map(n=>[n.id,{signature:signature(n),content:n.content}]));
+  function update(state){
+    if(unsaved||state.version===version)return;
+    loadImages(state.images);
+    const next=state.notes.map(decode);
+    const changed=new Set(saved.keys());
+    for(const n of next){
+      const old=saved.get(n.id);
+      if(old?.signature===signature(n)&&old.content===n.content)changed.delete(n.id);
+      else changed.add(n.id);
+    }
+    version=state.version;
+    session.nextId=state.nextId;
+    state.spaces.forEach((s,i)=>spaces[i].folders=s.folders);
+    notes.splice(0,notes.length,...next);
+    saved.clear();
+    for(const n of notes)saved.set(n.id,{signature:signature(n),content:n.content});
+    for(const win of windows.values())if(!win.closed)win.applyBookChanges?.(changed);
+  }
   function write() {
     const changes=[],refs=new Set(),removed=new Set(saved.keys());
     for(const n of notes){
@@ -78,7 +102,26 @@ function openNotebook(host) {
     const images=[...refs].filter(id=>!stored.has(id)).map(id=>({id,data:uploads.get(id)}));
     const reply=host.send({action:'write',version,changes,images,purge:[...removed],
       spaces:spaces.map(({name,folders})=>({name,folders}))});
+    // A keypress can reach the main process before the incoming revision's UI event.
+    // Keep those edits as new notes. Never replay a stale purge against another version.
+    if(reply.stale&&changes.length&&!removed.size&&changes.every(n=>!n.deleted)){
+      const fresh=host.send({action:'read'});
+      if(!fresh.ok)return fresh;
+      const copies=changes.map((n,i)=>({...n,id:fresh.nextId+i,
+        folder:fresh.spaces[n.space].folders.includes(n.folder)?n.folder:'',
+        title:(n.title||'无标题笔记')+'（冲突副本）'}));
+      const known=new Set(fresh.images.map(i=>i.id));
+      const extra=[...refs].filter(id=>!known.has(id)).map(id=>({id,data:uploads.get(id)}));
+      const retry=host.send({action:'write',version:fresh.version,spaces:fresh.spaces,changes:copies,purge:[],images:extra});
+      if(!retry.ok)return retry;
+      unsaved=false;
+      update({...fresh,version:retry.version,nextId:fresh.nextId+copies.length,
+        notes:[...fresh.notes,...copies],images:[...fresh.images,...extra]});
+      for(const win of windows.values())if(!win.closed)win.bookCopied?.();
+      return retry;
+    }
     if(reply.ok){
+      if(host.cloud?.user)host.cloud={...host.cloud,pending:true};
       version=reply.version;
       for(const id of removed)saved.delete(id);
       for(const n of notes)saved.set(n.id,{signature:signature(n),content:n.content});
@@ -95,6 +138,7 @@ function openNotebook(host) {
       result={ok:false,error:'本机保存中断，请保留当前窗口并检查记事本'};
       host.send({action:'unsaved'});
     }
+    unsaved=!result.ok;
     for(const win of windows.values())if(!win.closed)win.bookFailure?.(result.ok?'':result.error);
     return result.ok;
   }
@@ -103,5 +147,6 @@ function openNotebook(host) {
     for(const url of pictures.keys())URL.revokeObjectURL(url);
     windows.clear();
   }
-  return {notes,spaces,windows,host,nextId:state.nextId,now:Date.now,commit,close,addImage};
+  const session={notes,spaces,windows,host,nextId:state.nextId,now:Date.now,commit,close,addImage,update};
+  return session;
 }

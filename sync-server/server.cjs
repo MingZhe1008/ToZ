@@ -4,7 +4,8 @@ const path=require('node:path');
 const crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const {validateDocument}=require('../desktop/sync-model.cjs');
-const capabilities=['task-notes-v1'];
+const {validateBook,Invalid}=require('../desktop/notebook-model.cjs');
+const capabilities=['task-notes-v1','notebook-v1'];
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const failure=(status,message)=>Object.assign(new Error(message),{status});
 function emailOf(value){
@@ -21,6 +22,8 @@ function createService({directory,pepper,sendMail,trustProxy=false,now=Date.now}
     CREATE TABLE IF NOT EXISTS codes(email TEXT NOT NULL,purpose TEXT NOT NULL,owner TEXT NOT NULL,digest TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL,PRIMARY KEY(email,purpose,owner));
     CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,user_id TEXT NOT NULL,expires INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS notebook_accounts(user_id TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS books(user_id TEXT PRIMARY KEY,version INTEGER NOT NULL,data TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS book_revisions(user_id TEXT NOT NULL,version INTEGER NOT NULL,data TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user_id,version));
     CREATE TABLE IF NOT EXISTS documents(user_id TEXT PRIMARY KEY,version INTEGER NOT NULL,data TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS revisions(user_id TEXT NOT NULL,version INTEGER NOT NULL,data TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(user_id,version));
     CREATE TABLE IF NOT EXISTS limits(key TEXT PRIMARY KEY,count INTEGER NOT NULL,expires INTEGER NOT NULL);`);
@@ -96,6 +99,39 @@ function createService({directory,pepper,sendMail,trustProxy=false,now=Date.now}
       db.prepare('UPDATE users SET avatar=? WHERE id=?').run(avatar,id);return {user:userOf(id)};
     }
     if(req.method==='POST'&&url.pathname==='/auth/logout'){db.prepare('DELETE FROM sessions WHERE digest=?').run(session.digest);return {ok:true};}
+    if(url.pathname==='/sync/notebook'){
+      if(req.method==='GET'){
+        const version=db.prepare('SELECT version FROM books WHERE user_id=?').get(id)?.version||0;
+        if(url.searchParams.get('version')===String(version))return {version,unchanged:true};
+        const row=db.prepare('SELECT version,data FROM books WHERE user_id=?').get(id);
+        return row?{version:row.version,document:JSON.parse(row.data)}:{version:0,document:null};
+      }
+      if(req.method==='PUT'){
+        if(Object.keys(body).length!==2||!Number.isSafeInteger(body.version)||body.version<0||body.version>=Number.MAX_SAFE_INTEGER)
+          throw failure(400,'记事本版本或请求字段无效');
+        try{validateBook(body.document);}catch(e){
+          if(e instanceof Invalid)throw failure(400,e.message);
+          throw e;
+        }
+        db.exec('BEGIN IMMEDIATE');
+        try{
+          const current=db.prepare('SELECT version,data FROM books WHERE user_id=?').get(id);
+          if((current?.version||0)!==body.version)throw failure(409,'其他电脑已更新记事本，请重新同步');
+          if(current){
+            const previous=new Map(JSON.parse(current.data).images.map(i=>[i.id,i.data]));
+            for(const image of body.document.images){
+              if(previous.has(image.id)&&previous.get(image.id)!==image.data)throw failure(400,'图片内容变化时请分配新的图片编号');
+            }
+          }
+          const version=body.version+1;
+          db.prepare('INSERT INTO book_revisions SELECT user_id,version,data,? FROM books WHERE user_id=?').run(now(),id);
+          db.prepare('INSERT OR REPLACE INTO books VALUES(?,?,?)').run(id,version,JSON.stringify(body.document));
+          db.prepare('DELETE FROM book_revisions WHERE user_id=? AND version<?').run(id,version-30);
+          db.exec('COMMIT');
+          return {version};
+        }catch(e){db.exec('ROLLBACK');throw e;}
+      }
+    }
     const v2=url.pathname==='/sync/v2',sync=v2||url.pathname==='/sync';
     const requireCompatible=()=>{
       if(!v2&&db.prepare('SELECT 1 FROM notebook_accounts WHERE user_id=?').get(id))

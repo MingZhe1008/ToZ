@@ -2,7 +2,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const assert=require('node:assert/strict');
 const {BrowserWindow}=require('electron');
-module.exports=async({mainWindow,store,outputDirectory})=>{
+module.exports=async({mainWindow,widgetWindow,store,outputDirectory})=>{
   const page=mainWindow.webContents;
   const wait=(ms=250)=>new Promise(resolve=>setTimeout(resolve,ms));
   const host=code=>page.executeJavaScript(code,true);
@@ -64,6 +64,14 @@ module.exports=async({mainWindow,store,outputDirectory})=>{
   await act("theme");await wait(350);
   await check('document.documentElement.dataset.theme==="light"');
   assert.equal(await child.webContents.executeJavaScript("document.documentElement.dataset.theme"),"light");
+  const doc=store.book.document();
+  await store.book.sync(async()=>({version:1,document:doc}),[]);
+  doc.notes[0].title='来自另一台电脑';
+  await store.book.sync(async()=>({version:2,document:doc}),[]);
+  await wait(400);
+  await check('title.value==="来自另一台电脑" && body.querySelector("img")?.naturalWidth===64');
+  assert.equal(await child.webContents.executeJavaScript("title.value"),"来自另一台电脑");
+  await js('title.value="独立窗口编辑";onEdit()');
   child.close();
   await act("focus");await wait(2300);await shot('focus');
   assert.ok(await host("document.querySelector('.book-focus .sidebar').offsetWidth===0 && document.querySelector('#notebook-frame').getBoundingClientRect().x===0"));
@@ -100,10 +108,47 @@ module.exports=async({mainWindow,store,outputDirectory})=>{
   await js('host.send=original;$("#retry").click()');
   await check('$("#save-failure").hidden && title.value==="保留输入"');
   assert.deepEqual(store.snapshot().tasks,starting.tasks);
+  const stale=store.backupSnapshot();
+  const active=await js('currentNote().title');
+  stale.notebook.notes.find(n=>n.title===active).title='来自云端的新版';
+  const send=store.book.notify;
+  store.book.notify=()=>{};
+  try{store.restore(stale);}finally{store.book.notify=send;}
+  await js('title.value="同步瞬间输入";onEdit()');
+  await check('notes.some(n=>n.title==="同步瞬间输入（冲突副本）") && notes.some(n=>n.title==="来自云端的新版") && $("#save-failure").hidden');
+  send();await wait();
+  const {createTask,TODAY}=require('../prototype/domain.mjs');
+  const snapshot=store.snapshot();
+  snapshot.tasks.push(createTask('熟悉 RocketMQ 原理',TODAY,'个人','阅读消息存储与重试机制',TODAY));
+  const saved=store.commit(snapshot,snapshot.version);
+  for(const w of [mainWindow,widgetWindow])w.webContents.send('toz:state',saved);
+  await wait();
+  await host("document.querySelector('[data-view=all]').click()");
+  await wait();
+  await host("document.querySelector('#task-list .task-title').click()");
+  await wait();
+  assert.deepEqual(await host("Array.from(document.querySelectorAll('.detail-tabs [data-page]'),b=>b.dataset.page)"),['summary','history']);
+  assert.ok(await host("!document.querySelector('#page-notes,.notes-count,.note-hit,.note-add')"));
+  await shot('task');
+  for(const [w,selector] of [[mainWindow,'.task-row'],[widgetWindow,'.widget-row']]){
+    const result=await w.webContents.executeJavaScript(`(()=>{
+      const row=document.querySelector('${selector}[data-task]');
+      if(!row)return ['missing-row'];
+      row.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:100,clientY:160}));
+      const menu=document.querySelector('.context-menu:not(.context-submenu)');
+      const commands=Array.from(menu.querySelectorAll('[data-context-command]'),b=>b.dataset.contextCommand);
+      document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+      return commands;
+    })()`);
+    assert.ok(result.includes('edit-task')&&!result.includes('open-notes'),selector+' '+JSON.stringify(result));
+  }
+  await host("document.querySelector('#page-summary').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))");
+  assert.ok(await host("document.querySelector('#page-history').ariaSelected==='true'"));
   await host("document.querySelector('[data-action=settings].nav-item').click()");
   await wait(850);
   const settings=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('settings')||w.getTitle().includes('设置'));
   assert.ok(settings && await settings.webContents.executeJavaScript('document.querySelector("#settings-keyboard").textContent.includes("新建笔记")'),'settings');
+  assert.ok(await settings.webContents.executeJavaScript('document.querySelector("#settings-data").textContent.includes("图片、文件夹和标签")'));
   settings.close();
   assert.deepEqual(errors,[]);
   return {bookVersion:store.meta('book-v1').version};

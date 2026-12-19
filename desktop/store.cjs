@@ -131,6 +131,7 @@ class Store {
     input={...input,projects:projectList([...requestedProjects,...previousProjects.filter(name=>!requestedProjects.includes(name)&&!Object.hasOwn(input.projectRenames||{},name))],input.tasks)};
     input={...input,preferences:input.preferences??this.meta('preferences',{}),recurrences:input.recurrences??this.meta('recurrences',[])};
     validateSnapshot(input);
+    if(this.book&&input.tasks.some(t=>t.notes?.length))throw Error('请使用独立记事本');
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const current=this.snapshot();
@@ -201,13 +202,16 @@ class Store {
     const eventInsert=this.db.prepare('INSERT OR IGNORE INTO events(id,task_id,data) VALUES(?,?,?)');
     for(const task of [...tasks].reverse()) { upsert.run(task.id,task.started||null,task.initialPlan||null,JSON.stringify(task));for(const event of task.events)eventInsert.run(event.id,task.id,JSON.stringify(event)); }
   }
+  backupSnapshot(){
+    return {...this.snapshot(),...(this.book?{notebook:this.book.document()}:{}),settings:this.settings()};
+  }
   dailyBackup() {
     // JSON snapshots are generated after the transaction; they include all events and settings.
     try {
       const folder=path.join(this.directory,'backups');fs.mkdirSync(folder,{recursive:true});
       const today=new Date().toLocaleDateString('sv-SE');
       const name=path.join(folder,`ToZ-${today}.json`);
-      const temporary=name+'.tmp';fs.writeFileSync(temporary,backupJSON({...this.snapshot(),settings:this.settings()}));fs.renameSync(temporary,name);
+      const temporary=name+'.tmp';fs.writeFileSync(temporary,backupJSON(this.backupSnapshot()));fs.renameSync(temporary,name);
       const files=fs.readdirSync(folder).filter(n=>/^ToZ-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse();
       for(const file of files.slice(14))fs.unlinkSync(path.join(folder,file));
       this.backupError=null;
@@ -215,11 +219,19 @@ class Store {
   }
   restore(snapshot) {
     if(snapshot.schema!==1)throw new Error('不支持此备份版本');
-    validateSnapshot(snapshot);
+    const {notebook,...tasksOnly}=snapshot;
+    validateSnapshot(tasksOnly);
+    if(Object.hasOwn(snapshot,'notebook')){
+      if(!this.book)throw Error('请使用新版 Windows 客户端恢复记事本');
+      this.book.validate(notebook);
+    }
     const safety=path.join(this.directory,`before-restore-${Date.now()}.json`);
-    fs.writeFileSync(safety,backupJSON({...this.snapshot(),settings:this.settings()}));
+    fs.writeFileSync(safety,backupJSON(this.backupSnapshot()));
     this.db.exec('BEGIN IMMEDIATE');
-    try { this.db.exec('DELETE FROM events; DELETE FROM tasks;');this.writeTasks(snapshot.tasks);this.setMeta('recurrences',snapshot.recurrences||[]);this.setMeta('preferences',preferences(snapshot.preferences,projectList(snapshot.projects,snapshot.tasks),snapshot.tasks));this.setMeta('projects',projectList(snapshot.projects,snapshot.tasks));this.setMeta('dark',snapshot.dark!==false);this.setMeta('opacity',Math.max(35,Math.min(95,Number(snapshot.opacity)||82)));this.setMeta('version',this.meta('version',0)+1);this.db.exec('COMMIT'); }catch(e){this.db.exec('ROLLBACK');throw e;}
+    try {
+      const tasks=this.book?this.book.restore(snapshot.tasks,notebook):snapshot.tasks;
+      this.db.exec('DELETE FROM events; DELETE FROM tasks;');this.writeTasks(tasks);this.setMeta('recurrences',snapshot.recurrences||[]);this.setMeta('preferences',preferences(snapshot.preferences,projectList(snapshot.projects,snapshot.tasks),snapshot.tasks));this.setMeta('projects',projectList(snapshot.projects,snapshot.tasks));this.setMeta('dark',snapshot.dark!==false);this.setMeta('opacity',Math.max(35,Math.min(95,Number(snapshot.opacity)||82)));this.setMeta('version',this.meta('version',0)+1);this.db.exec('COMMIT'); }catch(e){this.db.exec('ROLLBACK');throw e;}
+    if(this.book&&(notebook||snapshot.tasks.some(t=>t.notes?.length))){this.dailyBackup();this.book.notify();}
     return this.snapshot();
   }
   applyCloud(document,expectedVersion){
@@ -233,6 +245,6 @@ class Store {
     // Normal commit still enforces the original immutable-history guards.
     return this.restore({...current,...document,preferences:localPreferences});
   }
-  close(){this.db.close();}
+  close(){this.book?.flush();this.db.close();}
 }
 module.exports={Store,validateSnapshot,DEFAULT_SETTINGS};

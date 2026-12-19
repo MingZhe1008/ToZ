@@ -1,4 +1,4 @@
-// Local Windows notebooks live in the active profile, outside the task sync document.
+// Local numeric IDs stay private. The sync adapter maps them onto stable UUIDs.
 const {isDeepStrictEqual}=require('node:util');
 const names=['个人空间','工作空间','项目空间'];
 const initial=()=>({version:0,nextId:1,spaces:names.map(name=>({name,folders:[]}))});
@@ -47,9 +47,10 @@ function validateNote(note,spaces){
   check(typeof pinned==='boolean' && typeof favorite==='boolean','置顶或收藏状态无效');
   labels(note.tags,'标签');
   // The renderer receives inert text and a closed set of formatting nodes, never arbitrary HTML.
-  const images=new Set(), pending=[content], visited=new WeakSet();
+  const images=new Set(), pending=[[content,0]], visited=new WeakSet();
   while(pending.length){
-    const block=pending.pop();
+    const [block,depth]=pending.pop();
+    check(depth<=256,"正文嵌套过深");
     check(Array.isArray(block)&&!visited.has(block),'正文格式无效');
     visited.add(block);
     for(const node of block){
@@ -58,7 +59,7 @@ function validateNote(note,spaces){
       if(node[0]==='img'){
         check(key(node[1]),'图片编号无效');
         images.add(node[1]);
-      }else pending.push(node[1]);
+      }else pending.push([node[1],depth+1]);
     }
   }
   return images;
@@ -144,6 +145,7 @@ function notebookCommand(store,command){
     try{
       const result=command.action==='read'?read(store):write(store,command);
       db.exec('COMMIT');
+      if(command.action==='write')store.book?.saved();
       return {ok:true,...result};
     }catch(error){db.exec('ROLLBACK');throw error;}
   }catch(error){
@@ -152,4 +154,4 @@ function notebookCommand(store,command){
     return {ok:false,error:'无法读写本机记事本，请检查磁盘空间和目录权限后重试'};
   }
 }
-module.exports={notebookCommand};
+module.exports={notebookCommand,initial,prepare,read,validateNote,spacesValid,validImage,check,key,record,Invalid};

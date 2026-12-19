@@ -1,4 +1,4 @@
-function chooseLocalData(taskCount,changed){
+function chooseLocalData(taskCount,changed,bookCount){
   let dialog=document.getElementById('login-data-choice');
   if(!dialog){
     dialog=document.createElement('dialog');dialog.id='login-data-choice';dialog.className='login-choice-dialog';dialog.setAttribute('aria-labelledby','login-choice-title');dialog.setAttribute('aria-describedby','login-choice-description');
@@ -8,16 +8,24 @@ function chooseLocalData(taskCount,changed){
     dialog.querySelector('form').addEventListener('change',()=>{dialog.querySelector('[data-choice-continue]').disabled=!dialog.querySelector('input:checked');});
     dialog.querySelector('form').addEventListener('submit',event=>{event.preventDefault();const choice=dialog.querySelector('input:checked')?.value;if(choice)dialog.close(choice);});
   }
+  if(bookCount!==undefined){
+    dialog.querySelector('h2').textContent='如何处理本机数据？';
+    const [keep,copy]=dialog.querySelectorAll('.login-choice-option');
+    keep.querySelector('b').textContent='保留在本机，进入账号';
+    keep.querySelector('small').textContent='离线任务和记事本单独保留，不上传到账号。';
+    copy.querySelector('b').textContent='复制任务和记事本到账号';
+    copy.querySelector('small').textContent='仅在首次建立账号副本时复制，包括图片、文件夹和标签，并参与云同步。';
+  }
   dialog.querySelector('form').reset();dialog.returnValue='';
   dialog.querySelectorAll('button,input').forEach(control=>control.disabled=false);dialog.querySelector('[data-choice-continue]').disabled=true;
-  dialog.querySelector('#login-choice-description').textContent=(changed?'本机数据已更新，请重新选择。':'')+`当前有 ${taskCount} 项离线任务。退出账号后，仍可选择离线使用并查看它们。`;
+  dialog.querySelector('#login-choice-description').textContent=(changed?'本机数据已更新，请重新选择。':'')+`当前有 ${taskCount} 项离线任务${bookCount===undefined?"":"、"+bookCount+" 条笔记"}。退出账号后，仍可选择离线使用并查看它们。`;
   return new Promise(resolve=>{dialog.addEventListener('close',()=>resolve(['keep','copy'].includes(dialog.returnValue)?dialog.returnValue:null),{once:true});dialog.showModal();dialog.querySelector('.login-choice-actions [data-choice-cancel]').focus();});
 }
 export async function loginWithDataChoice(api,credentials){
   let result=await api.cloud('login',credentials);
   while(result.needsLocalChoice){
-    const choice=await chooseLocalData(result.taskCount,result.choiceChanged);if(!choice)return null;
-    result=await api.cloud('login',{...credentials,localDataChoice:choice,localVersion:result.localVersion});
+    const choice=await chooseLocalData(result.taskCount,result.choiceChanged,result.bookCount);if(!choice)return null;
+    result=await api.cloud('login',{...credentials,localDataChoice:choice,localVersion:result.localVersion,bookVersion:result.bookVersion});
   }
   return result;
 }

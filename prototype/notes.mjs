@@ -29,6 +29,12 @@ export function changeNotes(task,{kind,id,body},now=new Date().toISOString()){
   return notes.sort(noteOrder);
 }
 export function backupJSON(snapshot){
+  // Legacy readers reject schema 3 instead of silently dropping images and folders.
+  if(snapshot.notebook){
+    const json=JSON.stringify({...snapshot,schema:3});
+    if(new TextEncoder().encode(json).length>100*1024*1024)throw Error('完整备份超过 100 MB');
+    return json;
+  }
   const data={...snapshot,schema:snapshot.tasks.some(t=>t.notes?.length)?2:1};
   let json=JSON.stringify(data,null,2);
   const size=s=>new TextEncoder().encode(s).length;
@@ -47,9 +53,10 @@ export function restoreSummary(current,incoming){
     ?'这份备份没有笔记，恢复后当前记事本将被清空。':'';
   return warning+'备份含 '+incoming.length+' 项任务，'+noteCounts(incoming)+'。当前有 '+current.length+' 项任务，'+noteCounts(current)+'。';
 }
-export function readBackup(text){
+export function readBackup(text,allowBook=false){
   const data=JSON.parse(text);
-  if(![1,2].includes(data?.schema))throw Error('不支持此备份版本');
+  if(allowBook&&data?.schema===3&&data.notebook)return {...data,schema:1};
+  if(![1,2].includes(data?.schema)||Object.hasOwn(data,'notebook'))throw Error('不支持此备份版本');
   return {...data,schema:1};
 }
 export function noteCounts(tasks){

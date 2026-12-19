@@ -212,7 +212,7 @@ export function mount(actions) {
   $('.sidebar-bottom').insertAdjacentHTML('afterbegin',`
     <button class="nav-item" data-action="toggle-widget">${api.svg('layers')}桌面浮窗</button>
     <button class="nav-item" data-action="settings">${api.svg('settings')}设置</button>`);
-  $('.app-brand').insertAdjacentHTML('beforeend',`<button class="forma-global" data-action="search" title="搜索任务与笔记" aria-label="搜索任务与笔记">${api.svg('search')}</button>`);
+  $('.app-brand').insertAdjacentHTML('beforeend',`<button class="forma-global" data-action="search" title="${window.toz.platform==='win32'?'搜索任务':'搜索任务与笔记'}" aria-label="${window.toz.platform==='win32'?'搜索任务':'搜索任务与笔记'}">${api.svg('search')}</button>`);
   if (window.toz.platform !== 'darwin') integrateTitlebar();
   mountSidebarToggle();
   $('.toolbar-add').before(...['search','moon'].map((icon,i)=>{
@@ -619,7 +619,7 @@ function settings(){
   $('#settings-data').insertAdjacentHTML('beforebegin',`<section id="settings-keyboard" class="settings-panel" role="tabpanel" aria-labelledby="tab-keyboard" hidden>
     <h3>键盘与鼠标</h3><div class="setting-card">
     <label class="setting-row"><b>打开任务</b><select id="forma-open"><option value="single">单击</option><option value="double">双击</option></select></label>
-    <div class="setting-row">搜索任务与笔记<kbd>${mod} + K</kbd></div>
+    <div class="setting-row">${window.toz.platform==='win32'?'搜索任务':'搜索任务与笔记'}<kbd>${mod} + K</kbd></div>
     <div class="setting-row">显示/隐藏侧边栏<kbd>${mod} + Shift + S</kbd></div>
     <div class="setting-row">添加待办<kbd>N</kbd></div>
     <div class="setting-row">设置<kbd>${mod} + ,</kbd></div>
@@ -629,8 +629,8 @@ function settings(){
   const open=$('#forma-open');
   if(window.toz.platform==='win32'){
     const backup=$('#settings-data [data-action="export"]').previousElementSibling;
-    backup.querySelector('b').textContent='导出任务备份';
-    backup.querySelector('small').textContent='包含任务、足迹、任务笔记和回收站。独立记事本仅存本机，不参与任务备份和云同步。';
+    backup.querySelector('b').textContent='导出完整备份';
+    backup.querySelector('small').textContent='包含任务、足迹、回收站及独立记事本的笔记、图片、文件夹和标签。';
     $('#settings-keyboard').insertAdjacentHTML('beforeend',`<h4 class="settings-section-label">记事本</h4><div class="setting-card">
       <div class="setting-row">新建笔记<kbd>Ctrl + N</kbd></div>
       <div class="setting-row">查找正文<kbd>Ctrl + F</kbd></div>

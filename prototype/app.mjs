@@ -57,6 +57,8 @@ const displayDate = date => date ? date.replaceAll('-', '.') : '尚未安排';
 const shortDate = date => date ? `${Number(date.slice(5,7))}/${Number(date.slice(8,10))} · ${lunarText(date)}` : '未安排';
 const taskIdAttr = task => `data-task="${esc(task.id)}"`;
 const native = window.toz;
+const taskNotebooks=native?.platform!=='win32';
+if(!taskNotebooks)document.querySelector('#global-search').placeholder='搜索任务';
 const desktop = ['win32','darwin','linux'].includes(native?.platform);
 const glassWidget = desktop && native.surface==='widget';
 const addingStarted = native?.surface==='quick-add' && new URLSearchParams(location.search).get('stage')==='active';
@@ -119,6 +121,7 @@ try {
   throw error;
 }
 const notebook=mountNotebook({
+  enabled:taskNotebooks,
   matches:task=>noteHits(task),snapshot:()=>({tasks,profileEpoch,version:dataVersion}),escape:esc,icon:svg,toast,refresh:render,
   selectTask(task){
     forma?.showList();
@@ -236,7 +239,7 @@ function toast(message) {
 }
 function hydrateIcons(root = document) { root.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = svg(el.dataset.icon)); }
 const names = { gantt:['甘特图','甘特图','从开始到完成，看清每一步。'], today: ['今天','今天，慢慢做好。','留一点专注，给真正重要的事。'], calendar: ['日历','把日子，慢慢填好。','按起止区间查看每天的安排。'], upcoming: ['即将到来','给未来，留好位置。','重复任务仅显示最近一期，未来安排一眼看清。'], all: ['全部任务','每一件事，都有位置。','有日期的计划，和还没排期的想法。'], delayed: ['延期记录','计划改变，痕迹还在。','每一次调整，都值得被理解。'], done: ['已完成','做过的事，都算数。','回头看看，你已经走了这么远。'] };
-const noteHits=task=>query.trim()?activeNotes(task).filter(n=>n.body.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())):[];
+const noteHits=task=>taskNotebooks&&query.trim()?activeNotes(task).filter(n=>n.body.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())):[];
 function viewTasks() {
   let result = tasks.filter(t=>!t.cancelled&&!t.deletedAt);
   if (view === 'today') result = todayTasks(tasks);
@@ -260,7 +263,7 @@ function taskMeta(task, widget = false) {
   const group=!widget&&!task.done?listSeriesGroups.get(task.repeatId):null;
   if(group&&group.tasks.length>1&&group.representative.id===task.id)out.push(`<button class="repeat-instances-toggle" data-action="toggle-repeat-instances" data-repeat="${esc(task.repeatId)}" aria-expanded="${group.expanded}" aria-label="${group.expanded?'收起':'展开'}${esc(task.title)}的其余${group.tasks.length-1}期">${svg(group.expanded?'collapse':'expand')}${group.expanded?'收起':'展开'}其余 ${group.tasks.length-1} 期</button>`);
   if(visibleSubtasks(task).length)out.push(`<button type="button" class="subtasks-toggle" data-action="toggle-subtasks" ${taskIdAttr(task)} aria-expanded="${(widget?expandedWidgetSubtasks:expandedSubtasks).has(task.id)}" aria-controls="${widget?'widget':'inline'}-subtasks-${esc(task.id)}" aria-label="${(widget?expandedWidgetSubtasks:expandedSubtasks).has(task.id)?'收起':'展开'}${widget?'浮窗':''}子任务：${esc(task.title)}">${svg((widget?expandedWidgetSubtasks:expandedSubtasks).has(task.id)?'collapse':'expand')}${visibleSubtasks(task).filter(s=>s.done).length}/${visibleSubtasks(task).length} 子任务</button>`);
-  const notes=widget?[]:activeNotes(task);
+  const notes=widget||!taskNotebooks?[]:activeNotes(task);
   if(notes.length){
     const matches=noteHits(task);
     if(!forma||!matches.length)out.push(`<button class="notes-count" data-action="open-notes" ${taskIdAttr(task)} aria-label="打开记事本，${notes.length} 条笔记">${svg('book')}${matches.length?'笔记命中 '+matches.length+' 条':notes.length}</button>`);
@@ -606,7 +609,7 @@ document.addEventListener('click',async event=>{
       const input=$(beforeGlobalSearch===null?'#task-search':'#global-search');input.value='';input.dispatchEvent(new Event('input'));break;
     }
     case 'cancelled':notebook.cancelled();break;
-    case 'open-notes':if(task)notebook.open(task,noteHits(task)[0]?.id);break;
+    case 'open-notes':if(taskNotebooks&&task)notebook.open(task,noteHits(task)[0]?.id);break;
     case 'select':if(task){if(native?.surface==='widget'){nativeCommand('open-main',{action:'select',id:task.id});break;}const fromWidget=!!target.closest('.widget');selected=task.id;historyOnly=false;if(view==='calendar'||view==='gantt')calendarDetailOpen=true;renderDetail();renderList();if(view==='delayed')notebook.page('history');else if(query&&noteHits(task).length)notebook.page('summary');if(fromWidget){if(mode==='widget')setMode('both');$('.client-stage').scrollIntoView({behavior:'smooth',block:'start'});}}break;
     case 'calendar-select':if(task){selected=task.id;historyOnly=false;calendarDetailOpen=true;render();$('#task-detail [data-action="calendar-close-detail"]').focus({preventScroll:true});}break;
     case 'calendar-close-detail':document.documentElement.classList.remove('mobile-detail');calendarDetailOpen=false;renderList();break;
@@ -648,7 +651,7 @@ document.addEventListener('click',async event=>{
     case 'open-client':if(native){nativeCommand('open-main');break;}setMode('both');$('.client-stage').scrollIntoView({behavior:'smooth',block:'start'});break;
     case 'legacy-backup':{
       const version=dataVersion,epoch=profileEpoch,count=tasks.reduce((sum,t)=>sum+(t.notes?.length||0),0);
-      notebook.confirm('导出旧版兼容副本？',`将导出 ${tasks.length} 项任务，不含 ${count} 条笔记（含回收记录）。本机数据不变。请另外保留一份完整备份。`,'导出旧版副本',async()=>{
+      notebook.confirm('导出旧版兼容副本？',!taskNotebooks?'旧版副本仅包含任务数据。要备份独立记事本及图片，请选择「导出完整备份」。':`将导出 ${tasks.length} 项任务，不含 ${count} 条笔记（含回收记录）。本机数据不变。请另外保留一份完整备份。`,'导出旧版副本',async()=>{
         if(epoch!==profileEpoch||version!==dataVersion){toast('数据已变化，请重新确认旧版导出');return;}
         if(native){
           const ok=await nativeCommand('export-legacy',{version,profileEpoch:epoch});
@@ -783,7 +786,9 @@ if(native){
     }
   });
   native.onState(snapshot=>{if(snapshot.version>dataVersion)applySnapshot(snapshot);if(native.surface==='settings')refreshDesktopSettings().catch(error=>toast(error.message));});
-  native.onCommand(async command=>{if(!command)return;if(command.action==='review-draft'){notebook.leave();return;}if(notebook.editing()){toast('请先保存正在编辑的笔记');return;}
+  native.onCommand(async command=>{if(!command)return;
+    if(command.action==='book-backup-failed'){toast('笔记已保存，但自动备份失败。请检查磁盘空间后重新导出完整备份。');return;}
+    if(command.action==='review-draft'){notebook.leave();return;}if(notebook.editing()){toast('请先保存正在编辑的笔记');return;}
     if(command.action==='review-book'){standaloneBook?.enter();return;}
     if(['select','open-notes','edit','add-subtask','reschedule','gantt','calendar','today'].includes(command.action))standaloneBook?.leave();
     if(['select','add-subtask'].includes(command.action)||command.key==='select')forma?.showList();
@@ -799,7 +804,7 @@ if(native){
       }
       return;
     }
-    if(command.action==='open-notes'){view='all';notebook.open(tasks.find(t=>t.id===command.id));return;}
+    if(taskNotebooks&&command.action==='open-notes'){view='all';notebook.open(tasks.find(t=>t.id===command.id));return;}
     if(['gantt','calendar','today'].includes(command.action)){$('dialog[open]')?.close();view=command.action;calendarDetailOpen=false;render();reportRenderer();}if(command.action==='new')openNew(command.date);if(command.action==='project')openProject(command.name);if(command.action==='edit'){selected=command.id;view='all';render();openEdit(tasks.find(t=>t.id===command.id));}if(command.action==='edit-subtask')openSubtaskEdit(command.id,command.subId);if(command.action==='trash')openTrash();if(command.action==='add-subtask'){selected=command.id;view='all';notebook.page('summary');$('#subtask-form input')?.focus();}if(command.action==='settings')await openSettings(command.tab);if(command.action==='select'||command.action==='reschedule'){selected=command.id;view='all';render();if(command.action==='reschedule')openReschedule(command.id);}});
   setInterval(()=>{if(refreshToday()){calendarMonth=TODAY.slice(0,7);ensureRecurrences();render();}},30000);
   window.addEventListener('focus',()=>{if(refreshToday()){ensureRecurrences();render();}});
@@ -867,12 +872,12 @@ function contextItems(entity){
   if(entity.kind==='project')return [{key:'edit-project',label:'编辑名称与颜色'},{key:'new-project',label:'新建分区'},{key:'delete-project',label:'删除分区…',danger:true}];
   const task=tasks.find(t=>t.id===entity.id);if(!task)return [];
   if(entity.kind==='subtask'){const sub=task.subtasks.find(s=>s.id===entity.subId);return [{key:'edit-subtask',label:'编辑子任务'},{key:'toggle-subtask',label:sub.done?'重新打开子任务':'完成子任务'},{key:'delete-subtask',label:'删除子任务',danger:true}];}
-  if(task.cancelled)return [{key:'open-notes',label:'查看记事本',icon:'book'}];
+  if(task.cancelled)return !taskNotebooks?[]:[{key:'open-notes',label:'查看记事本',icon:'book'}];
   const out=[{key:'complete',label:task.done?'重新打开任务':'完成任务',icon:task.done?'history':'checkCircle'}];
   if(!task.done){if(!task.started)out.push({key:'start',label:'开始任务',icon:'play'});out.push({key:'reschedule',label:'调整计划…',icon:'calendar'});}
   out.push({separator:true},{key:'edit-task',label:'编辑任务…',icon:'sliders'},{key:'move-project',label:'移动到分区',icon:'folder',children:shownProjects().map(name=>({key:'move-project',label:name,value:name,color:projectColor(name),checked:task.project===name}))},{key:'pin',label:task.top?'取消任务置顶':'置顶任务',icon:'pin',type:'checkbox',checked:!!task.top});
   if(!task.done)out.push({key:'add-subtask',label:'添加子任务',icon:'plus'});
-  out.push({key:'open-notes',label:'打开记事本',icon:'book'});
+  if(taskNotebooks)out.push({key:'open-notes',label:'打开记事本',icon:'book'});
   out.push({key:'export-task',label:'导出任务备份…',icon:'external'});
   if(recurrences.some(s=>s.id===task.repeatId&&s.active))out.push({key:'stop-repeat',label:'停止后续重复'});
   out.push({separator:true},{key:'delete-task',label:task.repeatId?'本期任务移入回收站':'移入回收站',icon:'trash',danger:true});return out;
@@ -907,7 +912,7 @@ function contextCommand(key,entity,value){
   const task=tasks.find(t=>t.id===entity.id&&!t.deletedAt);
   if(key==='edit-project'){openProject(entity.name);return;}if(key==='new-project'){openProject();return;}if(key==='delete-project'){openDeleteProject(entity.name);return;}
   if(!task){toast('任务已更新，请重新打开菜单');return;}
-  if(key==='open-notes'){
+  if(taskNotebooks&&key==='open-notes'){
     if(native?.surface==='widget')nativeCommand('open-main',{action:'open-notes',id:task.id});
     else notebook.open(task);
     return;

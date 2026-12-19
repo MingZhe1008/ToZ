@@ -73,6 +73,25 @@ function theme() {
 window.applyBookAppearance=()=>{for(const win of book.windows.values())if(!win.closed)win.bookTheme?.()};
 window.bookTheme=theme;
 window.closeNotebook=book.close;
+window.bookCopied=()=>notify('其他电脑已更新，刚才的输入已保存为冲突副本');
+window.refreshBookStatus=()=>{
+  for(const win of book.windows.values())if(!win.closed)win.updateBookStatus?.();
+};
+window.updateBookStatus=()=>{if(currentNote())meta(currentNote());};
+window.reloadBook=state=>book.update(state);
+window.applyBookChanges=changed=>{
+  if(!popupId)notes.forEach(indexNote);
+  if(folder&&!spaces[space].folders.includes(folder))folder='';
+  if(tag&&!allTags().includes(tag))tag='';
+  if(dialog.open){dialog.close();notify('记事本有更新，请重新确认操作');}
+  hideMenu();
+  if(!current||changed.has(current)){
+    render();
+  }else if(!popupId){
+    const rows=results();
+    drawControls(rows);drawList(rows);
+  }
+};
 window.bookAction=act;
 window.exitBookFocus=()=>{
   if(app.classList.contains('focus'))act('focus');
@@ -250,9 +269,12 @@ function renderActions(n) {
   $('#window-title').textContent=popupId?spaces[space].name+' · 独立笔记':focus?'专注编辑':'';
 }
 function meta(n,saving=false) {
-  const state=n.deleted?'已删除':saving?'正在保存…':'已保存到本机';
+  const cloud=host.cloud;
+  const synced=cloud?.user&&!cloud.error&&!cloud.pending&&!cloud.busy&&cloud.lastSync;
+  const state=n.deleted?'已删除':saving?'正在保存…':!cloud?.user?'已保存到本机':
+    cloud.error?'已保存 · 同步待处理':cloud.busy?'已保存 · 同步中':synced?'云端已同步':'已保存 · 待同步';
   $('#meta').innerHTML=`<time>${dateInfo(n.deleted||n.edited).full}${n.deleted?'':' 编辑'}</time>·
-    <span class="saved row" title="独立笔记仅保存在当前设备，不参与任务同步和任务 JSON 备份">${svg(n.deleted?'trash':saving?'clock':'checkCircle')}${state}</span>`;
+    <span class="saved row" title="${esc(cloud?.user?cloud.error||"在账号与同步中查看同步状态":"登录后可同步笔记、图片、文件夹和标签")}">${svg(n.deleted?'trash':saving?'clock':'checkCircle')}${state}</span>`;
   $('#word-count').textContent=Array.from(n.plain.replace(/\s/g,'')).length+' 字';
 }
 function renderEditor() {

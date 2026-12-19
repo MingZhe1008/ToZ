@@ -36,7 +36,7 @@ export function mountNotebook({svg, toast, getEpoch, toggleTheme}) {
       frame.id='notebook-frame';
       frame.title='记事本';
       window.notebookHost={
-        state,send,toggleTheme,discard:()=>enter(true),
+        state,send,toggleTheme,cloud:window.toz.cloudStatus(),discard:()=>enter(true),
         search:()=>document.querySelector('#global-search').focus(),
         sidebar:()=>document.querySelector('.sidebar-toggle').click(),
         focus:on=>root.classList.toggle('book-focus',on),
@@ -61,6 +61,18 @@ export function mountNotebook({svg, toast, getEpoch, toggleTheme}) {
     delete window.notebookHost;
   }
   button.onclick=()=>enter();
+  window.toz.onCloud(state=>{
+    if(!window.notebookHost)return;
+    window.notebookHost.cloud=state;
+    editor()?.refreshBookStatus?.();
+  });
+  window.toz.onBookState(epoch=>{
+    if(epoch!==getEpoch()||!frame)return;
+    const state=window.notebookHost.send({action:'read'});
+    if(!state.ok){toast(state.error);return;}
+    if(editor()?.reloadBook)editor().reloadBook(state);
+    else window.notebookHost.state=state;
+  });
   window.toz.onBookLock(locked=>{
     button.disabled=locked;
     editor()?.lockBook?.(locked);

@@ -1,7 +1,7 @@
 import {activeNotes,NOTE_LIMIT} from './notes.mjs';
 import {exportNotes} from './note-export.mjs';
 
-export function mountNotebook({snapshot,commit,escape:esc,icon,toast,refresh,selectTask,matches}){
+export function mountNotebook({enabled=true,snapshot,commit,escape:esc,icon,toast,refresh,selectTask,matches}){
   const root=document.querySelector('#task-detail');
   const dialog=document.createElement('dialog');
   dialog.className='notebook-dialog';
@@ -47,7 +47,7 @@ export function mountNotebook({snapshot,commit,escape:esc,icon,toast,refresh,sel
   function layout(task,summary,history){
     if(task.id!==owner){owner=task.id;tab='summary';limit=40;scroll.clear();}
     const notes=activeNotes(task);
-    const choices=[['summary','概览'],['notes','记事本'+(notes.length?' '+notes.length:'')],['history','足迹']];
+    const choices=!enabled?[['summary','概览'],['history','足迹']]:[['summary','概览'],['notes','记事本'+(notes.length?' '+notes.length:'')],['history','足迹']];
     return `<nav class="detail-tabs" role="tablist" aria-label="任务详情">
       ${choices.map(([id,label])=>`<button role="tab" aria-selected="${tab===id}" tabindex="${tab===id?0:-1}" data-page="${id}" id="page-${id}" aria-controls="detail-content">${label}</button>`).join('')}
       </nav></header><div id="detail-content" role="tabpanel" aria-labelledby="page-${tab}">${tab==='notes'?panel(task,notes):tab==='history'?history:summary}</div>`;
@@ -64,7 +64,7 @@ export function mountNotebook({snapshot,commit,escape:esc,icon,toast,refresh,sel
   }
   root.addEventListener('scroll',()=>scroll.set(tab,root.scrollTop));
   function open(task,id){
-    if(!task||task.deletedAt)return;
+    if(!enabled||!task||task.deletedAt)return;
     if(owner!==task.id)scroll.clear();
     owner=task.id;tab='notes';currentHit=id;limit=Math.max(40,activeNotes(task).findIndex(n=>n.id===id)+1);
     selectTask(task);
@@ -77,14 +77,14 @@ export function mountNotebook({snapshot,commit,escape:esc,icon,toast,refresh,sel
     else root.querySelector('.note-add')?.focus({preventScroll:true});
   }
   function page(name){
-    tab=name;refresh();
+    tab=!enabled&&name==='notes'?'summary':name;refresh();
     root.querySelector('[aria-selected="true"]')?.focus({preventScroll:true});
   }
   root.addEventListener('keydown',event=>{
     if(!event.target.dataset.page||!['ArrowLeft','ArrowRight'].includes(event.key))return;
     event.preventDefault();
     const tabs=[...root.querySelectorAll('[data-page]')];
-    page(tabs[(tabs.indexOf(event.target)+(event.key==='ArrowLeft'?2:1))%3].dataset.page);
+    page(tabs[(tabs.indexOf(event.target)+(event.key==='ArrowLeft'?tabs.length-1:1))%tabs.length].dataset.page);
   });
   function preview(taskId,noteId){
     const {version,profileEpoch}=snapshot();
@@ -232,8 +232,8 @@ export function mountNotebook({snapshot,commit,escape:esc,icon,toast,refresh,sel
   }
   function cancelled(){
     const list=snapshot().tasks.filter(t=>t.cancelled&&!t.deletedAt).sort((a,b)=>b.repeatDate.localeCompare(a.repeatDate));
-    show('已取消期次',list.map((t,i)=>`<button class="cancelled-entry" data-index="${i}">${esc(t.title)}<small>${esc(t.repeatDate)} · ${activeNotes(t).length} 条笔记</small></button>`).join('')||'<p>暂无已取消期次</p>');
-    for(const b of dialog.querySelectorAll('[data-index]'))b.onclick=()=>{dialog.close();open(taskById(list[b.dataset.index].id));};
+    show('已取消期次',list.map((t,i)=>`<button class="cancelled-entry" data-index="${i}">${esc(t.title)}<small>${esc(t.repeatDate)}${enabled?' · '+activeNotes(t).length+' 条笔记':''}</small></button>`).join('')||'<p>暂无已取消期次</p>');
+    for(const b of dialog.querySelectorAll('[data-index]'))b.onclick=()=>{dialog.close();const task=taskById(list[b.dataset.index].id);if(enabled)open(task);else if(task){tab='summary';selectTask(task);}};
   }
   function restore(taskId,id){
     commit({kind:'restore',taskId,id});

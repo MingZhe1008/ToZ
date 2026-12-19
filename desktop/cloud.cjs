@@ -17,7 +17,7 @@ class Cloud {
     const token=this.seal(this.token),temporary=this.filename+'.tmp';
     fs.writeFileSync(temporary,JSON.stringify({user:this.user,token}),{mode:0o600});fs.renameSync(temporary,this.filename);
   }
-  status(){return {user:this.user,server:this.url,busy:!!this.running,pending:!!this.user&&!equal(documentOf(this.getStore().snapshot()),this.getStore().meta('cloudBase',null)),error:this.lastError,lastSync:this.lastSync,conflicts:this.conflict?.names||[],noteConflicts:this.conflict?.notes||[],conflictId:this.conflict?.id,phoneAvailable:false};}
+  status(){return {bookEnabled:!!this.getStore().book,user:this.user,server:this.url,busy:!!this.running,pending:!!this.user&&(!!this.getStore().book?.pending()||!equal(documentOf(this.getStore().snapshot()),this.getStore().meta('cloudBase',null))),error:this.lastError,lastSync:this.lastSync,conflicts:this.conflict?.names||[],noteConflicts:this.conflict?.notes||[],conflictId:this.conflict?.id,phoneAvailable:false};}
   async api(route,body,method){
     const res=await this.request(this.url+route,{method:method||(body?'POST':'GET'),headers:{'Content-Type':'application/json',...(this.token?{Authorization:'Bearer '+this.token}:{})},...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(25000)});
     const result=await res.json();if(!res.ok)throw Object.assign(new Error(result.error||'云服务暂时不可用'),{status:res.status});return result;
@@ -72,13 +72,31 @@ class Cloud {
       if(e.status!==426||route!=='/sync')throw e;
       route='/sync/v2';remote=await this.api(route);
     }
+    let bookError='';
+    const actualRemote=remote.document;
+    if(remote.document!==null)validateDocument(remote.document);
+    const legacy=remote.document?.tasks.filter(t=>t.notes?.length)||[];
+    if(store.book){
+      if(remote.capabilities?.includes('notebook-v1')){
+        try{await store.book.sync(this.api.bind(this),legacy);}
+        catch(e){
+          if(legacy.length)throw e;
+          bookError=e.name==='TimeoutError'||e instanceof TypeError?'记事本连接中断，已保留本机修改':e.message;
+        }
+      }else if(legacy.length||store.book.pending()){
+        bookError='服务器尚未升级独立记事本，笔记已保留在本机';
+        if(legacy.length)throw Error(bookError);
+      }
+      // Do not remove legacy fields until the separate notebook revision is durable.
+      if(legacy.length)remote.document={...actualRemote,tasks:store.book.strip(actualRemote.tasks)};
+      if(base)base.tasks=store.book.strip(base.tasks);
+    }
     const snapshot=store.snapshot(),local=documentOf(snapshot);
     if((route==='/sync/v2'||hasNotes(local)||hasNotes(remote.document))&&!remote.capabilities?.includes('task-notes-v1'))
       throw Error('服务器尚未升级记事本，同步已暂停，本机修改已保留');
     if(hasNotes(local)||hasNotes(remote.document))route='/sync/v2';
     if(remote.user?.id===this.user.id&&!equal(remote.user,this.user)){this.user=remote.user;this.saveSession();}
     if(!Number.isSafeInteger(remote.version)||remote.version<0)throw new Error('云端版本格式无效');
-    if(remote.document!==null)validateDocument(remote.document);
     if(choice&&(!this.conflict||remote.version!==this.conflict.remoteVersion||!equal(local,this.conflict.local)))throw new Error('数据已变化，请重新同步并确认冲突');
     if(choice&&resolution&&resolution.id!==this.conflict.id)throw Error('冲突已更新，请重新选择');
     const merged=mergeDocuments(base,local,remote.document,choice,resolution?.decisions);
@@ -93,10 +111,11 @@ class Cloud {
     }
     this.busyWrite=true;
     try{
-      if(!equal(remote.document,merged.document))await this.api(route,{version:remote.version,document:merged.document},'PUT');
+      if(!equal(actualRemote,merged.document))await this.api(route,{version:remote.version,document:merged.document},'PUT');
       if(route==='/sync/v2'&&!store.meta('notesProtocol',false))store.setMeta('notesProtocol',true);
       if(!equal(local,merged.document))store.applyCloud(merged.document,snapshot.version);
-      if(!equal(base,merged.document))store.setMeta('cloudBase',merged.document);this.conflict=null;this.lastError='';this.lastSync=new Date().toISOString();
+      if(!equal(store.meta('cloudBase',null),merged.document))store.setMeta('cloudBase',merged.document);
+      this.conflict=null;this.lastError=bookError;if(!bookError)this.lastSync=new Date().toISOString();
     }finally{this.busyWrite=false;}
     return this.status();
   }
