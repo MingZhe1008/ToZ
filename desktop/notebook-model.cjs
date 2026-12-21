@@ -1,9 +1,11 @@
 // The same closed document grammar is used for backups, downloads and direct API writes.
-const {record,key,check,Invalid,spacesValid,validateNote,validImage}=require('./notebook-store.cjs');
+const {record,key,check,Invalid,spacesValid,upgradeSpaces,validateNote,validImage}=require('./notebook-store.cjs');
 function validateBook(doc){
-  check(record(doc)&&doc.schema===1&&Object.keys(doc).length===5,'记事本版本或字段无效');
-  const {spaces,notes,images,imports}=doc;
+  check(record(doc)&&[1,2].includes(doc.schema)&&Object.keys(doc).length===5,'记事本版本或字段无效');
+  const {notes,images,imports}=doc;
+  const spaces=doc.schema===1?upgradeSpaces(doc.spaces):doc.spaces;
   spacesValid(spaces);
+  const positions=new Map(spaces.map((s,i)=>[s.id,i]));
   check(Array.isArray(notes)&&Array.isArray(images)&&Array.isArray(imports),'记事本列表无效');
   check(imports.every(key)&&new Set(imports).size===imports.length,'迁移记录无效');
   const ids=new Set(),refs=new Set(),assets=new Set();
@@ -11,7 +13,8 @@ function validateBook(doc){
     try{
       check(record(note)&&key(note.id)&&!ids.has(note.id),'笔记编号无效或重复');
       ids.add(note.id);
-      for(const id of validateNote({...note,id:1},spaces))refs.add(id);
+      const space=doc.schema===1?note.space:positions.get(note.space);
+      for(const id of validateNote({...note,id:1,space},spaces))refs.add(id);
     }catch(e){
       if(e instanceof Invalid)throw new Invalid('第 '+(i+1)+' 条笔记 · '+e.message);
       throw e;
@@ -24,6 +27,7 @@ function validateBook(doc){
   }
   check(refs.size===assets.size,'记事本缺少引用的图片');
   try{JSON.stringify(doc);}catch{throw new Invalid('记事本数据结构无效');}
-  return doc;
+  if(doc.schema===2)return doc;
+  return {...doc,schema:2,spaces,notes:notes.map(n=>({...n,space:spaces[n.space].id}))};
 }
 module.exports={validateBook,Invalid};

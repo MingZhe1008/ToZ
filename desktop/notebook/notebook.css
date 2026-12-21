@@ -2,11 +2,13 @@
 * { box-sizing:border-box; scrollbar-width:thin; scrollbar-color:color-mix(in srgb,var(--muted) 24%,transparent) transparent }
 :root {
   --accent-ink:#232225; --reading:14px; --hover:#3021390a; --danger:#ac302a; --ok:#388865;
+  --note-pin:#e65d57; --note-star:#f5b800; --note-star-edge:#ba8200;
   --amber:#956017; --highlight:#f8cf795e; --selection:#71648933; --inner:#ffffff35;
   --lift-shadow:0 2px 7px #3023330b; --paper:#fff
 }
 :root[data-theme=dark] {
   color-scheme:dark; --hover:#ffffff0d; --danger:#ff998d; --ok:#86dab0; --amber:#ffcf77;
+  --note-pin:#ff817a; --note-star:#ffd54a; --note-star-edge:#efbc30;
   --highlight:#ffcc7047; --selection:#d3bfff55; --inner:#16151b15; --paper:#24212b
 }
 body { margin:0; font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif; user-select:none; overflow:hidden }
@@ -34,6 +36,31 @@ h1,h2,h3,p { margin:0 }
 .tool[aria-pressed=true] { background:var(--tint) }
 .tool.flagged svg,.flag svg { fill:currentColor; stroke-width:1.4 }
 .flagged,.flag { color:var(--amber) }
+/* 仅笔记标记着色，同名的工作空间图标仍沿用菜单文字颜色。 */
+[data-mark=pin],#categories [data-key=pinned] { --mark:var(--note-pin); --mark-edge:var(--note-pin) }
+[data-mark=star],#categories [data-key=favorite] { --mark:var(--note-star); --mark-edge:var(--note-star-edge) }
+.flag[data-mark] { display:inline-flex; flex:none; color:var(--mark) }
+.flag[data-mark] svg,#actions [data-mark][aria-pressed=true] svg,
+#categories :is([data-key=pinned],[data-key=favorite])[aria-pressed=true] svg {
+  fill:var(--mark); stroke:var(--mark-edge); stroke-width:1.4
+}
+#actions [data-mark][aria-pressed=true] { background:none }
+#actions [data-mark][aria-pressed=true]:is(:hover,:focus-visible) { background:color-mix(in srgb,var(--mark) 14%,transparent) }
+#actions [data-mark]:active { transform:none; scale:1 }
+@media (prefers-reduced-motion:no-preference) {
+  html:not(.still) #actions [data-mark] { transition:color .16s,background-color .16s,scale .14s }
+  html:not(.still) #actions [data-mark]:active { scale:.95 }
+  html:not(.still) .mark-on svg { animation:note-mark-on .16s ease-out }
+  html:not(.still) .mark-off svg { animation:note-mark-off .14s ease-out }
+}
+@keyframes note-mark-on {
+  from { fill-opacity:0; transform:scale(.95) }
+  65% { fill-opacity:1; transform:scale(1.1) }
+}
+@keyframes note-mark-off {
+  from { fill:var(--mark); stroke:var(--mark-edge); fill-opacity:1 }
+  to { fill:var(--mark); stroke:currentColor; fill-opacity:0 }
+}
 .sep { width:1px; height:17px; background:var(--line); margin:0 7px; flex:none }
 .primary,.secondary { border-radius:30px; justify-content:center; height:40px; padding:0 18px; font-weight:500 }
 .primary,.primary:enabled:hover { background:var(--sheet-action); color:var(--contrast) }
@@ -136,6 +163,7 @@ h1 { font-size:32px; line-height:1.55; letter-spacing:-1px }
 .entry .row { gap:6px }
 .entry b { font-size:15px; font-weight:650 }
 .entry .flag svg { width:14px; height:14px }
+.entry .flag+.flag { margin-left:-2px }
 .entry p { color:var(--muted); font-size:13px; margin:2px 0 3px }
 .entry small { display:flex; align-items:center; font-size:12px; gap:10px }
 .entry time { margin-left:auto }

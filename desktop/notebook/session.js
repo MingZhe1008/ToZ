@@ -57,7 +57,10 @@ function openNotebook(host) {
       parent.append(el);
     }
   }
-  const spaces=state.spaces.map((s,i)=>({...s,icon:['person','work','layers'][i]}));
+  const spaces=state.spaces;
+  let spaceIds=spaces.map(s=>s.id);
+  const layoutKey=()=>JSON.stringify(spaces.map(s=>[s.id,s.name,s.icon]));
+  let savedLayout=layoutKey();
   const decode=n=>{
     const el=document.createElement('div');
     unpack(el,n.content);
@@ -81,7 +84,9 @@ function openNotebook(host) {
     }
     version=state.version;
     session.nextId=state.nextId;
-    state.spaces.forEach((s,i)=>spaces[i].folders=s.folders);
+    spaces.splice(0,spaces.length,...state.spaces);
+    spaceIds=spaces.map(s=>s.id);
+    savedLayout=layoutKey();
     notes.splice(0,notes.length,...next);
     saved.clear();
     for(const n of notes)saved.set(n.id,{signature:signature(n),content:n.content});
@@ -92,7 +97,7 @@ function openNotebook(host) {
     for(const n of notes){
       const last=saved.get(n.id);
       removed.delete(n.id);
-      if(last && last.signature===signature(n) && last.content===n.content)continue;
+      if(last && spaceIds[n.space]===spaces[n.space]?.id && last.signature===signature(n) && last.content===n.content)continue;
       const el=document.createElement('template');
       el.innerHTML=n.content;
       const {id,title,space,folder,tags,created,edited}=n;
@@ -100,16 +105,28 @@ function openNotebook(host) {
         deleted:n.deleted||null,content:pack(el.content,refs)});
     }
     const images=[...refs].filter(id=>!stored.has(id)).map(id=>({id,data:uploads.get(id)}));
-    const reply=host.send({action:'write',version,changes,images,purge:[...removed],
-      spaces:spaces.map(({name,folders})=>({name,folders}))});
+    const reply=host.send({action:'write',version,changes,images,purge:[...removed],spaces});
+    if(reply.stale&&savedLayout!==layoutKey()){
+      // Re-indexed notes are not text edits. Cancel this management command,
+      // restore the current snapshot and let the user review the new counts.
+      const fresh=host.send({action:'read',discard:true});
+      if(!fresh.ok)return fresh;
+      unsaved=false;
+      update(fresh);
+      windows.get(0)?.spaceConflict?.();
+      return {ok:true,canceled:true};
+    }
     // A keypress can reach the main process before the incoming revision's UI event.
     // Keep those edits as new notes. Never replay a stale purge against another version.
     if(reply.stale&&changes.length&&!removed.size&&changes.every(n=>!n.deleted)){
       const fresh=host.send({action:'read'});
       if(!fresh.ok)return fresh;
-      const copies=changes.map((n,i)=>({...n,id:fresh.nextId+i,
-        folder:fresh.spaces[n.space].folders.includes(n.folder)?n.folder:'',
-        title:(n.title||'无标题笔记')+'（冲突副本）'}));
+      const copies=changes.map((n,i)=>{
+        const space=Math.max(0,fresh.spaces.findIndex(s=>s.id===spaces[n.space]?.id));
+        return {...n,id:fresh.nextId+i,space,
+          folder:fresh.spaces[space].folders.includes(n.folder)?n.folder:'',
+          title:(n.title||'无标题笔记')+'（冲突副本）'};
+      });
       const known=new Set(fresh.images.map(i=>i.id));
       const extra=[...refs].filter(id=>!known.has(id)).map(id=>({id,data:uploads.get(id)}));
       const retry=host.send({action:'write',version:fresh.version,spaces:fresh.spaces,changes:copies,purge:[],images:extra});
@@ -121,6 +138,8 @@ function openNotebook(host) {
       return retry;
     }
     if(reply.ok){
+      spaceIds=spaces.map(s=>s.id);
+      savedLayout=layoutKey();
       if(host.cloud?.user)host.cloud={...host.cloud,pending:true};
       version=reply.version;
       for(const id of removed)saved.delete(id);
@@ -140,7 +159,7 @@ function openNotebook(host) {
     }
     unsaved=!result.ok;
     for(const win of windows.values())if(!win.closed)win.bookFailure?.(result.ok?'':result.error);
-    return result.ok;
+    return result.ok&&!result.canceled;
   }
   function close(){
     for(const [id,win] of windows)if(id&&!win.closed)win.close();

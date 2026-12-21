@@ -21,6 +21,9 @@ module.exports=async({mainWindow,widgetWindow,store,outputDirectory})=>{
   const act=key=>js('act('+JSON.stringify(key)+')');
   const check=async expr=>assert.ok(await js(expr),expr);
   const shot=async name=>{
+    if(name.startsWith('flags-')){
+      for(let i=0;i<32&&await js('!$(".toast").hidden');i++)await wait(100);
+    }
     await wait(320);await page.capturePage(); await wait(130);
     fs.writeFileSync(path.join(outputDirectory,name+'.png'),(await page.capturePage()).toPNG());
   };
@@ -36,6 +39,9 @@ module.exports=async({mainWindow,widgetWindow,store,outputDirectory})=>{
   await js('act("add-folder");$("dialog input").value="出游";$("form").requestSubmit();move([current],0,"出游");act("favorite")');
   await js('act("tags");$("dialog input").value="照片，旅行";$("form").requestSubmit()');
   await check('currentNote().favorite && currentNote().folder==="出游" && currentNote().tags.length===2');
+  await act('pin');
+  await check('currentNote().pinned && document.querySelectorAll("#notes .flag").length===2');
+  await shot('flags-dark');
   await js('body.focus();document.execCommand("selectAll");rich.format("bold")');
   await check('!!body.querySelector("b,strong")');
   await js('const canvas=document.createElement("canvas");canvas.width=64;canvas.height=32;const bytes=Uint8Array.from(atob(canvas.toDataURL().split(",")[1]),c=>c.charCodeAt(0));const file=new File([bytes],"example.png",{type:"image/png"});const dt=new DataTransfer();dt.items.add(file);document.getSelection().collapseToEnd();body.dispatchEvent(new ClipboardEvent("paste",{clipboardData:dt,bubbles:true,cancelable:true}))');
@@ -64,6 +70,21 @@ module.exports=async({mainWindow,widgetWindow,store,outputDirectory})=>{
   await act("theme");await wait(350);
   await check('document.documentElement.dataset.theme==="light"');
   assert.equal(await child.webContents.executeJavaScript("document.documentElement.dataset.theme"),"light");
+  await shot('flags-light');
+  await js('$("#space").click()');
+  await shot('spaces');
+  await js('document.querySelectorAll("[data-space-index]")[1].dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,cancelable:true,clientX:215,clientY:225}))');
+  await check('space===0 && menu.textContent.includes("删除工作空间")');
+  await shot('space-context');
+  await js('$("#menu [data-choice=\\\"2\\\"]").click()');
+  await js('$("#space-name").value="工作\\t手记"; dialog.querySelector("form").requestSubmit()');
+  await check('dialog.open && $("#error").textContent.includes("制表符")');
+  await js('$("#space-name").value="个人空间"; dialog.querySelector("form").requestSubmit()');
+  await check('dialog.open && !!$("#error").textContent');
+  await js('$("#space-name").value="工作记录"; $("[data-space-icon=code]").click();dialog.querySelector("form").requestSubmit()');
+  await check('space===0 && spaces[1].name==="工作记录" && spaces[1].icon==="code" && $("#save-failure").hidden');
+  await check('document.querySelectorAll("#notes .flag").length===2');
+  await act('pin');
   const doc=store.book.document();
   await store.book.sync(async()=>({version:1,document:doc}),[]);
   doc.notes[0].title='来自另一台电脑';
@@ -117,6 +138,34 @@ module.exports=async({mainWindow,widgetWindow,store,outputDirectory})=>{
   await js('title.value="同步瞬间输入";onEdit()');
   await check('notes.some(n=>n.title==="同步瞬间输入（冲突副本）") && notes.some(n=>n.title==="来自云端的新版") && $("#save-failure").hidden');
   send();await wait();
+  await js('$("#space").click(); $("[data-new-space]").click(); $("#space-name").value="旅行手记"; $("[data-space-icon=travel]").click()');
+  await shot('space-new');
+  await js('dialog.querySelector("form").requestSubmit()');
+  await check('space===3 && spaces[3].name==="旅行手记" && !current && $("#save-failure").hidden');
+  await js('act("add-folder"); $("dialog input").value="川西"; $("dialog form").requestSubmit();act("new");title.value="新都桥的清晨"; onEdit();move([current],3,"川西")');
+  const removeSpace=async index=>{
+    await js('$("#space").click();document.querySelectorAll("[data-manage-space]")['+index+'].click();Array.from(menu.querySelectorAll("button")).at(-1).click()');
+    await check('dialog.open && $("#space-target") && $("input[value=move]").checked');
+  };
+  await removeSpace(3);
+  await shot('space-delete');
+  // The other computer renames a space between confirmation and the local write.
+  const beforeDelete=store.backupSnapshot();
+  beforeDelete.notebook.spaces[0].name='家庭记录';
+  store.book.notify=()=>{};
+  try{store.restore(beforeDelete);}finally{store.book.notify=send;}
+  await js('$("#space-target").value=spaces[1].id; $("dialog form").requestSubmit()');
+  await check('spaces.length===4 && spaces[0].name==="家庭记录" && $("#save-failure").hidden && $(".toast").textContent.includes("未执行")');
+  assert.deepEqual(store.book.document(),beforeDelete.notebook);
+  await removeSpace(3);
+  await js('$("#space-target").value=spaces[1].id; $("dialog form").requestSubmit()');
+  await check('spaces.length===3 && space===1 && spaces[1].folders.includes("川西") && notes.some(n=>n.title==="新都桥的清晨" && n.space===1 && !n.deleted) && $("#save-failure").hidden');
+  await removeSpace(1);
+  await js('$("#space-target").value=spaces[2].id; $("input[value=trash]").click();$("dialog form").requestSubmit()');
+  await check('space===1 && spaces.length===2 && spaces[1].name==="项目空间" && notes.every(n=>n.space===1 && !!n.deleted && !n.folder) && $("#save-failure").hidden');
+  await js('act("bin");act("restore")');
+  await check('notes.some(n=>!n.deleted) && $("#save-failure").hidden');
+  assert.equal(store.book.document().spaces.length,2);
   const {createTask,TODAY}=require('../prototype/domain.mjs');
   const snapshot=store.snapshot();
   snapshot.tasks.push(createTask('熟悉 RocketMQ 原理',TODAY,'个人','阅读消息存储与重试机制',TODAY));
@@ -145,9 +194,14 @@ module.exports=async({mainWindow,widgetWindow,store,outputDirectory})=>{
   await host("document.querySelector('#page-summary').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))");
   assert.ok(await host("document.querySelector('#page-history').ariaSelected==='true'"));
   await host("document.querySelector('[data-action=settings].nav-item').click()");
-  await wait(850);
-  const settings=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('settings')||w.getTitle().includes('设置'));
-  assert.ok(settings && await settings.webContents.executeJavaScript('document.querySelector("#settings-keyboard").textContent.includes("新建笔记")'),'settings');
+  let settings;
+  for(let i=0;i<50;i++){
+    await wait(120);
+    settings=BrowserWindow.getAllWindows().find(w=>w.webContents.getURL().includes('settings')||w.getTitle().includes('设置'));
+    if(settings && await settings.webContents.executeJavaScript('!!document.querySelector("#settings-keyboard")?.textContent.includes("新建笔记")'))break;
+    settings=null;
+  }
+  assert.ok(settings,'settings');
   assert.ok(await settings.webContents.executeJavaScript('document.querySelector("#settings-data").textContent.includes("图片、文件夹和标签")'));
   settings.close();
   assert.deepEqual(errors,[]);

@@ -77,14 +77,14 @@ class Cloud {
     if(remote.document!==null)validateDocument(remote.document);
     const legacy=remote.document?.tasks.filter(t=>t.notes?.length)||[];
     if(store.book){
-      if(remote.capabilities?.includes('notebook-v1')){
+      if(remote.capabilities?.includes('notebook-spaces-v1')){
         try{await store.book.sync(this.api.bind(this),legacy);}
         catch(e){
           if(legacy.length)throw e;
           bookError=e.name==='TimeoutError'||e instanceof TypeError?'记事本连接中断，已保留本机修改':e.message;
         }
       }else if(legacy.length||store.book.pending()){
-        bookError='服务器尚未升级独立记事本，笔记已保留在本机';
+        bookError='服务器尚未升级工作空间，笔记已保留在本机';
         if(legacy.length)throw Error(bookError);
       }
       // Do not remove legacy fields until the separate notebook revision is durable.

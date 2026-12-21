@@ -1,8 +1,8 @@
 const {randomUUID,createHash}=require('node:crypto');
 const {isDeepStrictEqual:equal}=require('node:util');
-const {initial,prepare,read,validateNote,check,Invalid}=require('./notebook-store.cjs');
+const {initial,prepare,read,validateNote,check,Invalid,bookState}=require('./notebook-store.cjs');
 const {validateBook}=require('./notebook-model.cjs');
-const empty=()=>({schema:1,spaces:initial().spaces,notes:[],images:[],imports:[]});
+const empty=()=>({schema:2,spaces:initial().spaces,notes:[],images:[],imports:[]});
 const index=items=>new Map(items.map(n=>[n.id,n]));
 const order=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
 const normalize=doc=>{
@@ -24,7 +24,7 @@ function migrate(doc,tasks,explicit=false){
     if(!seen.has(id))doc.imports.push(id);
     present.set(id,true);seen.add(id);
     if(!space.folders.includes(folder))space.folders.push(folder);
-    doc.notes.push({id,title:task.title,space:0,folder,pinned:false,favorite:false,tags:[],
+    doc.notes.push({id,title:task.title,space:space.id,folder,pinned:false,favorite:false,tags:[],
       created:Math.max(1,Date.parse(n.createdAt)),edited:Math.max(1,Date.parse(n.updatedAt)),
       deleted:n.deletedAt||task.deletedAt?Math.max(1,Date.parse(n.deletedAt||task.deletedAt)):null,
       content:n.body.split('\n').map(line=>['div',line?[line]:[['br',[]]]])});
@@ -32,19 +32,36 @@ function migrate(doc,tasks,explicit=false){
   return normalize(doc);
 }
 
-// Folders are unique names in each space. A note moved into a removed folder keeps it alive.
-function mergeBooks(base,local,remote,auto={}){
-  const out=empty(),imports=new Set([...local.imports,...remote.imports]);
-  out.imports=[...imports];
-  for(const [i,space] of out.spaces.entries()){
-    const [b,l,r]=[base,local,remote].map(d=>new Set(d.spaces[i].folders));
+// Resolve identity before translating anything back to SQLite array indices.
+function mergeSpaces(base,local,remote,notes){
+  const [before,left,right]=[base,local,remote].map(d=>index(d.spaces));
+  const required=new Set([...notes.values()].map(n=>n.space));
+  const spaces=[],taken=new Set();
+  for(const id of new Set([...right.keys(),...left.keys()])){
+    const old=before.get(id),a=left.get(id),c=right.get(id);
+    // A deletion wins against an unchanged space, but not against an offline
+    // rename, folder edit or new note that would otherwise be orphaned.
+    if(old&&(!a||!c)&&equal(old,a||c)&&!required.has(id))continue;
+    const pick=k=>!c?a[k]:!a||c[k]!==old?.[k]?c[k]:a[k];
+    const title=pick('name');
+    let name=title,suffix=2;
+    while(taken.has(name.toLowerCase()))name=title+'（'+suffix+++'）';
+    taken.add(name.toLowerCase());
+    const [b,l,r]=[old,a||c,c||a].map(s=>new Set(s?.folders));
     const names=new Map();
     for(const name of [...r,...l]){
       if(b.has(name)&&(!l.has(name)||!r.has(name)))continue;
       if(!names.has(name.toLowerCase()))names.set(name.toLowerCase(),name);
     }
-    space.folders=[...names.values()];
+    spaces.push({id,name,icon:pick('icon'),folders:[...names.values()]});
   }
+  // Two offline devices can each remove the other's last remaining space.
+  if(!spaces.length)spaces.push(structuredClone(remote.spaces[0]));
+  return spaces;
+}
+function mergeBooks(base,local,remote,auto={}){
+  const out=empty();
+  out.imports=[...new Set([...local.imports,...remote.imports])];
   const [before,left,right]=[base,local,remote].map(d=>index(d.notes));
   const notes=new Map(),copies=[],imported=new Set(remote.imports);
   for(const id of new Set([...left.keys(),...right.keys()])){
@@ -66,13 +83,17 @@ function mergeBooks(base,local,remote,auto={}){
     if(winner)notes.set(id,winner);
   }
   for(const n of copies)if(!notes.has(n.id))notes.set(n.id,n);
+  out.spaces=mergeSpaces(base,local,remote,notes);
+  const positions=new Map(out.spaces.map((s,i)=>[s.id,i]));
   const assets=index(remote.images),used=new Set();
   for(const image of local.images){
     check(!assets.has(image.id)||assets.get(image.id).data===image.data,'两台电脑的图片编号冲突，已保留本机版本');
     assets.set(image.id,image);
   }
   for(const n of notes.values()){
-    const folders=out.spaces[n.space].folders;
+    const space=positions.get(n.space);
+    check(space!==undefined,'笔记所属工作空间已变化，请重新同步');
+    const folders=out.spaces[space].folders;
     let folder=n.folder;
     if(folder&&!folders.includes(folder)){
       folder=folders.find(name=>name.toLowerCase()===folder.toLowerCase())||folder;
@@ -80,7 +101,7 @@ function mergeBooks(base,local,remote,auto={}){
     }
     const note={...n,folder};
     out.notes.push(note);
-    for(const ref of validateNote({...note,id:1},out.spaces))used.add(ref);
+    for(const ref of validateNote({...note,id:1,space},out.spaces))used.add(ref);
   }
   out.images=[...used].map(id=>assets.get(id));
   return validateBook(normalize(out));
@@ -90,7 +111,7 @@ function attachBook(store,{notify=()=>{},blocked=()=>false,backupWarning=()=>{}}
   const {db}=store;
   prepare(db);
   db.exec('CREATE TABLE IF NOT EXISTS book_keys(note INTEGER PRIMARY KEY REFERENCES book_notes(id) ON DELETE CASCADE,uid TEXT UNIQUE NOT NULL)');
-  const state=()=>store.meta('book-v1',initial());
+  const state=()=>bookState(store);
   const revision=()=>state().version;
   function transaction(fn){
     db.exec('BEGIN IMMEDIATE');
@@ -106,12 +127,14 @@ function attachBook(store,{notify=()=>{},blocked=()=>false,backupWarning=()=>{}}
         ids.set(n.id,uid);
       }
       n.id=ids.get(n.id);
+      n.space=spaces[n.space].id;
     }
-    return normalize({schema:1,spaces,notes,images:images.map(i=>({...i})),imports:store.meta('bookImports',[])});
+    return normalize({schema:2,spaces,notes,images:images.map(i=>({...i})),imports:store.meta('bookImports',[])});
   }
   // Called only inside the transaction that also advances the baseline or restores the tasks.
   function replace(doc){
-    validateBook(doc);
+    doc=validateBook(doc);
+    const positions=new Map(doc.spaces.map((s,i)=>[s.id,i]));
     const ids=new Map(db.prepare('SELECT * FROM book_keys').all().map(r=>[r.uid,r.note]));
     const meta=state();
     db.exec('DELETE FROM book_links; DELETE FROM book_keys; DELETE FROM book_notes; DELETE FROM book_images;');
@@ -120,9 +143,10 @@ function attachBook(store,{notify=()=>{},blocked=()=>false,backupWarning=()=>{}}
     for(const i of doc.images)image.run(i.id,i.data);
     for(const n of doc.notes){
       const id=ids.get(n.id)??meta.nextId++;
-      note.run(id,JSON.stringify({...n,id}));
+      const local={...n,id,space:positions.get(n.space)};
+      note.run(id,JSON.stringify(local));
       key.run(id,n.id);
-      for(const ref of validateNote({...n,id},doc.spaces))link.run(id,ref);
+      for(const ref of validateNote(local,doc.spaces))link.run(id,ref);
     }
     store.setMeta('book-v1',{...meta,spaces:doc.spaces,version:meta.version+1});
     store.setMeta('bookImports',doc.imports);
@@ -130,7 +154,7 @@ function attachBook(store,{notify=()=>{},blocked=()=>false,backupWarning=()=>{}}
   let upgrading=false;
   function restore(tasks,doc){
     if(doc||tasks.some(t=>t.notes?.length)){
-      const incoming=doc||document(),start=new Set(incoming.notes.map(n=>n.id));
+      const incoming=doc?validateBook(doc):document(),start=new Set(incoming.notes.map(n=>n.id));
       migrate(incoming,tasks,!upgrading);
       const auto=upgrading?Object.fromEntries(incoming.notes.filter(n=>!start.has(n.id)).map(n=>[n.id,stableId(n)])):{};
       store.setMeta('bookAuto',auto);
@@ -149,7 +173,7 @@ function attachBook(store,{notify=()=>{},blocked=()=>false,backupWarning=()=>{}}
   function pending(){return revision()!==store.meta('bookSynced',0);}
   function summary(){
     return {version:revision(),count:db.prepare('SELECT count(*) AS n FROM book_notes').get().n,
-      folders:state().spaces.some(s=>s.folders.length)};
+      customized:!equal(state().spaces,initial().spaces)};
   }
   async function sync(api,legacy){
     const version=store.meta('bookRemote',0);
@@ -158,7 +182,7 @@ function attachBook(store,{notify=()=>{},blocked=()=>false,backupWarning=()=>{}}
     const same=remote.unchanged===true&&remote.version===version;
     if(same&&!pending()&&!legacy.length)return;
     check(!blocked(),'请先处理未保存的笔记');
-    const base=store.meta('bookBase',empty());
+    const base=validateBook(store.meta('bookBase',empty()));
     const cloud=same?base:remote.version===0&&remote.document===null?empty():validateBook(remote.document);
     const local=document();
     const incoming=legacy.length?migrate(structuredClone(cloud),legacy):cloud;

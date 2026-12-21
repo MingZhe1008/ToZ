@@ -16,10 +16,13 @@ for (const el of document.querySelectorAll('[data-icon]')) el.innerHTML=svg(el.d
 
 const byId = id => notes.find(n => n.id===id);
 let space = byId(popupId)?.space ?? 0;
+let activeSpaceId=spaces[space].id;
 let category = 'all', folder = '', tag = '', order = 'edited', imagesOnly = false, foldersOpen = false;
 let selected = new Set(), current = 0, anchor = 0, dragIds = [];
 let toastTimer, menuActions = [], menuAnchor;
 const currentNote = () => byId(current);
+const allMarked = key => selected.size===1 ? !!currentNote()?.[key] :
+  selected.size>0 && notes.every(n=>!selected.has(n.id)||n[key]);
 const inTrash = () => category==='bin';
 const scope = () => notes.filter(n => n.space===space && Boolean(n.deleted)===inTrash());
 const allTags = () => [...new Set(notes.filter(n=>n.space===space && !n.deleted).flatMap(n=>n.tags))];
@@ -27,6 +30,12 @@ const colors = ['#e98460','#9c75d5','#49a982','#6992c9','#c28b42'];
 const dot = i => `<i class="dot" style="--color:${colors[i%colors.length]}"></i>`;
 const tool = (act,icon,label,key='',cls='') =>
   `<button type="button" class="tool ${cls}" data-act="${act}" title="${label}" aria-label="${label}" ${key?'aria-keyshortcuts="'+key+'"':''}>${svg(icon)}</button>`;
+const markIcon = icon =>
+  `<span class="flag" data-mark="${icon}" role="img" aria-label="${icon==='pin'?'已置顶':'已收藏'}">${svg(icon)}</span>`;
+function markTool(action,icon,pressed) {
+  const label=action==='pin'?(pressed?'取消置顶':'置顶笔记'):(pressed?'取消收藏':'收藏笔记');
+  return `<button type="button" class="tool" data-act="${action}" data-mark="${icon}" aria-pressed="${!!pressed}" title="${label}" aria-label="${label}">${svg(icon)}</button>`;
+}
 const sep = '<i class="sep"></i>';
 const pad = n => String(n).padStart(2,'0');
 const clock = d => pad(d.getHours())+':'+pad(d.getMinutes());
@@ -81,13 +90,19 @@ window.updateBookStatus=()=>{if(currentNote())meta(currentNote());};
 window.reloadBook=state=>book.update(state);
 window.applyBookChanges=changed=>{
   if(!popupId)notes.forEach(indexNote);
+  const position=spaces.findIndex(s=>s.id===activeSpaceId);
+  space=(popupId||position<0)?(currentNote()?.space??0):position;
+  if(position<0){conditionsReset();foldersOpen=false;}
+  activeSpaceId=spaces[space].id;
   if(folder&&!spaces[space].folders.includes(folder))folder='';
   if(tag&&!allTags().includes(tag))tag='';
   if(dialog.open){dialog.close();notify('记事本有更新，请重新确认操作');}
   hideMenu();
-  if(!current||changed.has(current)){
+  if(!current||position<0||currentNote()?.space!==space||changed.has(current)){
     render();
-  }else if(!popupId){
+  }else if(popupId){
+    $('#window-title').textContent=spaces[space].name+' · 独立笔记';
+  }else{
     const rows=results();
     drawControls(rows);drawList(rows);
   }
@@ -145,11 +160,11 @@ function drawList(rows=results()) {
       const pos=n.plain.toLowerCase().indexOf(query.toLowerCase());
       const excerpt=pos>12?'…'+n.plain.slice(pos-8):n.plain;
       const label=n.tags[0]||n.folder;
-      const flag=(!inTrash() && n.pinned?'pin':!inTrash() && n.favorite?'star':'');
+      const flags=inTrash()?'':(n.pinned?markIcon('pin'):'')+(n.favorite?markIcon('star'):'');
       const thumb=n.image?`<img src="${esc(n.image)}" draggable="false" alt="">`:'';
       return `<div class="entry" data-id="${n.id}" role="option" tabindex="${current===n.id?0:-1}" draggable="${!inTrash()}" aria-selected="${selected.has(n.id)}">
         <div class="copy">
-          <div class="row"><b class="ellipsis">${highlight(n.title.trim()||'无标题笔记')}</b>${flag?'<span class="flag">'+svg(flag)+'</span>':''}</div>
+          <div class="row"><b class="ellipsis">${highlight(n.title.trim()||'无标题笔记')}</b>${flags}</div>
           <p class="ellipsis">${highlight(excerpt || (n.image?'图片':'暂无正文'))}</p>
           <small>${label?`<span class="row label">${dot(Math.max(0,spaces[space].folders.indexOf(n.folder)))}<span class="ellipsis">${highlight(label)}</span></span>`:''}
           <time>${dateInfo(n.deleted||n.edited).short}</time></small>
@@ -158,11 +173,12 @@ function drawList(rows=results()) {
 }
 function drawControls(rows) {
   const normal=!inTrash(), folders=spaces[space].folders, active=scope();
+  activeSpaceId=spaces[space].id;
   $('h1').textContent=normal?'记事本':'最近删除';
   $('#back').hidden=normal;
   search.placeholder=normal?'搜索笔记':'搜索最近删除';
-  $('#space').innerHTML=esc(spaces[space].name)+svg('expand');
-  $('#space').title='切换工作空间';
+  $('#space').innerHTML='<span class="ellipsis">'+esc(spaces[space].name)+'</span>'+svg('expand');
+  $('#space').title=spaces[space].name+' · 切换工作空间';
   $('[data-act=clear]').hidden=!search.value;
   $('[data-act=sort]').classList.toggle('on',!!tag||imagesOnly||order!=='edited');
   $('#categories').hidden=!normal;
@@ -207,6 +223,7 @@ function render(preferred=current,top=false) {
   if (popupId) {
     if(!byId(popupId)) return window.close();
     current=popupId; space=byId(current).space; category=byId(current).deleted?'bin':'all';
+    activeSpaceId=spaces[space].id;
     selected=new Set([current]);
   } else {
     const rows=results();
@@ -261,8 +278,7 @@ function renderActions(n) {
   const exit=popupId?'':tool('focus',focus?'exit':'focus',focus?'退出专注模式':'专注编辑','F11');
   const path=n && !n.deleted?`<button class="location" data-act="move" title="移动笔记">${svg('folder')}<span class="ellipsis">${esc(n.folder||'未分类')}</span>${svg('expand')}</button>`:'';
   const flags=n && !n.deleted?
-    tool('pin','pin',n.pinned?'取消置顶':'置顶','',n.pinned?'flagged':'')+
-    tool('favorite','star',n.favorite?'取消收藏':'收藏','',n.favorite?'flagged':'')+sep:'';
+    markTool('pin','pin',allMarked('pinned'))+markTool('favorite','star',allMarked('favorite'))+sep:'';
   const trash=n?.deleted?'<button class="secondary" data-act="restore">恢复</button><button class="secondary danger" data-act="delete">彻底删除</button>':'';
   $('#actions').innerHTML=toggle+path+'<span class="stretch"></span>'+trash+flags+exit+
     (n&&!n.deleted?tool('more','more','更多操作'):'');
@@ -408,11 +424,18 @@ function move(ids,targetSpace,targetFolder) {
   persistView(current,'已移至'+(targetFolder||spaces[targetSpace].name));
 }
 function toggleFlag(key) {
-  const value=![...selected].every(id=>byId(id)[key]);
+  const value=!allMarked(key);
   const scroll=$('#page').scrollTop, id=current;
-  for(const id of selected) byId(id)[key]=value;
+  const target=key==='pinned'?'pin':'favorite';
+  const keepFocus=document.activeElement?.dataset.act===target;
+  for(const n of notes)if(selected.has(n.id))n[key]=value;
   persistView();
-  if(current===id) $('#page').scrollTop=scroll;
+  if(current===id) {
+    $('#page').scrollTop=scroll;
+    const button=$(`#actions [data-act="${target}"]`);
+    if(keepFocus)button?.focus({preventScroll:true});
+    if(!app.inert)button?.classList.add(value?'mark-on':'mark-off');
+  }
 }
 function restore() {
   for(const id of selected)delete byId(id).deleted;
@@ -504,24 +527,30 @@ function deleteFolder(name) {
 
 function hideMenu(restoreFocus=false) {
   menu.hidden=true;
+  delete menu.dataset.parentSpace;
   menuAnchor?.removeAttribute?.('aria-expanded');
   if(restoreFocus)menuAnchor?.focus?.();
 }
 const item=(icon,label,run,checked=false,shortcut='')=>({icon,label,run,checked,shortcut});
 function openMenu(target,items) {
+  const rect=target.getBoundingClientRect?.()||target;
   hideMenu();
   menuAnchor=target;
   target.setAttribute?.('aria-expanded','true');
-  const rect=target.getBoundingClientRect?.()||target;
   menuActions=items.filter(Boolean);
   menu.innerHTML=menuActions.map((entry,i)=>{
     if(entry==='-')return '<hr class="context-menu-separator">';
     if(typeof entry==='string')return '<div class="context-menu-title">'+esc(entry)+'</div>';
     const {icon,label,checked,shortcut}=entry;
     return `<button role="menuitem" data-choice="${i}" class="${icon==='trash'?'danger':''}" ${checked?'aria-checked="true"':''}>
-      ${svg(icon)}<span class="ellipsis">${esc(label)}</span>${checked?'<span class="check">'+svg('check')+'</span>':shortcut?'<kbd>'+esc(shortcut)+'</kbd>':''}</button>`;
+      ${entry.flag?markIcon(icon):svg(icon)}<span class="ellipsis">${esc(label)}</span>${checked?'<span class="check">'+svg('check')+'</span>':shortcut?'<kbd>'+esc(shortcut)+'</kbd>':''}</button>`;
   }).join('');
   menu.hidden=false;
+  menu.scrollTop=0;
+  positionMenu(rect);
+}
+function positionMenu(target) {
+  const rect=target.getBoundingClientRect?.()||target;
   const x=Math.min(innerWidth-menu.offsetWidth-8,rect.left);
   const y=rect.bottom+menu.offsetHeight+12>innerHeight?Math.max(8,rect.top-menu.offsetHeight-5):rect.bottom+5;
   menu.style.left=Math.max(8,x)+'px';
@@ -542,17 +571,20 @@ function moveMenu(target,ids=[...selected],destination=space) {
   openMenu(target,['移到「'+spaces[destination].name+'」',
     ...['',...spaces[destination].folders].map(f=>item('folder',f||'未分类',()=>move(ids,destination,f),
       ids.every(id=>byId(id)?.space===destination && byId(id)?.folder===f))),
-    '-','其他工作空间',...spaces.map((s,i)=>i!==destination&&item(s.icon,s.name,()=>moveMenu(target,ids,i),false,'›'))]);
+    spaces.length>1&&'-',spaces.length>1&&'其他工作空间',...spaces.map((s,i)=>i!==destination&&item(s.icon,s.name,()=>moveMenu(target,ids,i),false,'›'))]);
 }
 function notesMenu(target) {
   const n=currentNote(), single=selected.size===1;
-  const has=key=>[...selected].every(id=>byId(id)[key]);
+  function markItem(key,icon,label){
+    const flag=allMarked(key);
+    return {...item(icon,flag?'取消'+label:label,()=>toggleFlag(key)),flag};
+  }
   openMenu(target,[
     !single && '已选 '+selected.size+' 条笔记',
     single && !popupId && item('external','在独立窗口中打开',()=>showPopup(n.id)),
     inTrash()&&item('undo','恢复笔记',restore),
-    !inTrash()&&item('pin',has('pinned')?'取消置顶':'置顶',()=>toggleFlag('pinned')),
-    !inTrash()&&item('star',has('favorite')?'取消收藏':'收藏',()=>toggleFlag('favorite')),
+    !inTrash()&&markItem('pinned','pin','置顶'),
+    !inTrash()&&markItem('favorite','star','收藏'),
     !inTrash()&&item('folder','移动到…',()=>moveMenu(target),false,'›'),
     !inTrash()&&single&&item('tag','编辑标签',()=>act('tags')),
     !inTrash()&&single&&!popupId&&item('copy','创建副本',()=>newNote(n)),
@@ -596,7 +628,7 @@ function act(action,target) {
     case 'sidebar':if(!popupId)host.sidebar();break;
     case 'list':app.classList.toggle('list-hidden');renderActions(n);break;
     case 'focus':if(!popupId){host.focus(app.classList.toggle('focus'));renderActions(n)}break;
-    case 'spaces':openMenu(target,['切换工作空间',...spaces.map((s,i)=>item(s.icon,s.name,()=>changeSpace(i),i===space))]);break;
+    case 'spaces':spacePicker(target||$('#space'));break;
     case 'global':
       if(!popupId){host.focus(false);app.classList.remove('focus','list-hidden');conditionsReset();render();search.focus();search.select()}
       break;
@@ -684,6 +716,11 @@ library.onkeydown=e=>{
   }
 };
 document.addEventListener('contextmenu',e=>{
+  if(e.target.closest('#space')) {
+    e.preventDefault();
+    spaceMenu(space,point(e));
+    return;
+  }
   const row=e.target.closest('.entry'), group=e.target.closest('[data-folder]');
   if(row || group || e.target.closest('#notes')) {
     e.preventDefault();
@@ -753,23 +790,28 @@ document.addEventListener('click',e=>{
   const button=e.target.closest('[data-act]');
   if(button && !button.disabled) {
     act(button.dataset.act,button);
-    if(!menu.hidden && e.detail===0) menu.querySelector('button')?.focus();
+    if(!menu.hidden && e.detail===0) (menu.querySelector('[aria-checked=true]')||menu.querySelector('button'))?.focus();
   }
 });
 document.addEventListener('keydown',e=>{
   if(app.inert)return;
   if(e.isComposing || dialog.open || e.altKey || app.hidden || e.defaultPrevented)return;
   if(!menu.hidden) {
-    const items=[...menu.querySelectorAll('button')];
+    if(spaceMenuKey(e))return;
+    const items=[...menu.querySelectorAll('button:not(:disabled):not([data-manage-space])')];
     if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();hideMenu(true);return}
     if(['ArrowDown','ArrowUp'].includes(e.key)) {
       e.preventDefault();
       const index=items.indexOf(document.activeElement);
-      items[(index+(e.key==='ArrowDown'?1:-1)+items.length)%items.length]?.focus();return;
+      const offset=e.key==='ArrowDown'?1:-1;
+      items[((index<0&&offset<0?0:index)+offset+items.length)%items.length]?.focus();return;
     }
     if(e.key==='Enter' && !menu.contains(e.target)){e.preventDefault();items[0]?.click();return}
     if(!e.ctrlKey)return;
     hideMenu();
+  }
+  if(e.target.id==='space'&&(e.key==='ContextMenu'||(e.key==='F10'&&e.shiftKey))){
+    e.preventDefault();spaceMenu(space,e.target);return;
   }
   if(e.key==='Escape') {
     if(!$('#find').hidden)act('end-find');

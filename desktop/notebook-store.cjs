@@ -1,7 +1,12 @@
 // Local numeric IDs stay private. The sync adapter maps them onto stable UUIDs.
 const {isDeepStrictEqual}=require('node:util');
 const names=['个人空间','工作空间','项目空间'];
-const initial=()=>({version:0,nextId:1,spaces:names.map(name=>({name,folders:[]}))});
+// These IDs must be identical on all clients upgrading a fixed three-space library.
+const defaults=names.map((name,i)=>({
+  name,id:'d5e527a0-9b55-4316-aea3-66e9b59d100'+i,icon:['person','work','layers'][i]
+}));
+const icons=new Set(['person','work','layers','folder','book','code','travel','star']);
+const initial=()=>({version:0,nextId:1,spaces:defaults.map(s=>({...s,folders:[]}))});
 const tags=new Set(['p','div','br','b','strong','i','em','u','s','strike','h2','h3','blockquote','ul','ol','li','checklist','done','img']);
 class Invalid extends Error {}
 function check(ok,message){if(!ok)throw new Invalid(message);}
@@ -28,13 +33,34 @@ function validImage(data){
     case 'avif':return /^ftyp(avi[fs]|mif1)/.test(header.slice(4));
   }
 }
-function spacesValid(spaces){
-  check(Array.isArray(spaces)&&spaces.length===names.length,'工作空间无效');
-  names.forEach((name,i)=>{
-    const s=spaces[i];
-    check(record(s)&&s.name===names[i]&&Object.keys(s).length===2,'工作空间名称无效');
-    labels(s.folders,'文件夹');
+function upgradeSpaces(spaces){
+  check(Array.isArray(spaces)&&spaces.length===defaults.length,'旧版工作空间无效');
+  return defaults.map((s,i)=>{
+    const before=spaces[i];
+    check(record(before)&&s.name===before.name&&Object.keys(before).length===2,'旧版工作空间名称无效');
+    labels(before.folders,'文件夹');
+    return {...s,folders:before.folders};
   });
+}
+function spacesValid(spaces){
+  check(Array.isArray(spaces)&&spaces.length>0,'请至少保留一个工作空间');
+  const ids=new Set(),titles=new Set();
+  for(const [i,s] of spaces.entries()){
+    const field='第 '+(i+1)+' 个工作空间';
+    check(record(s)&&key(s.id)&&!ids.has(s.id),field+'编号无效或重复');
+    check(typeof s.name==='string'&&s.name&&s.name===s.name.trim()&&!/[\x00-\x1f\x7f]/.test(s.name),field+'名称无效');
+    check(!titles.has(s.name.toLowerCase()),'工作空间名称重复');
+    check(icons.has(s.icon),field+'图标无效');
+    check(Object.keys(s).length===4,field+'字段无效');
+    ids.add(s.id);titles.add(s.name.toLowerCase());
+    labels(s.folders,'文件夹');
+  }
+}
+function bookState(store){
+  const state=store.meta('book-v1',initial());
+  if(!state.spaces?.[0]?.id)state.spaces=upgradeSpaces(state.spaces);
+  spacesValid(state.spaces);
+  return state;
 }
 function validateNote(note,spaces){
   check(record(note)&&integer(note.id),'笔记编号无效');
@@ -74,19 +100,51 @@ function prepare(db){
 }
 function read(store){
   const {db}=store;
-  const state=store.meta('book-v1',initial());
-  spacesValid(state.spaces);
+  const state=bookState(store);
   const notes=db.prepare('SELECT data FROM book_notes').all().map(row=>JSON.parse(row.data));
   for(const n of notes)validateNote(n,state.spaces);
   return {...state,notes,images:db.prepare('SELECT id,data FROM book_images').all()};
 }
+// Index shifts are local implementation details. Never let an omitted row silently
+// switch to a different space, even when the destination occupies the same index.
+function validateRemoval(db,before,{spaces,changes,purge,images}){
+  const indices=new Map(spaces.map((s,i)=>[s.id,i]));
+  const missing=before.filter(s=>!indices.has(s.id));
+  if(!missing.length){
+    check(before.every((s,i)=>indices.get(s.id)===i),'工作空间顺序已变化，请重新加载');
+    return false;
+  }
+  check(missing.length===1&&spaces.length===before.length-1&&!purge.length&&!images.length,'删除工作空间时不能同时清除笔记或新增空间');
+  const changed=new Map(changes.map(n=>[n?.id,n]));
+  let target,trash;
+  for(const row of db.prepare('SELECT data FROM book_notes').iterate()){
+    const old=JSON.parse(row.data),n=changed.get(old.id);
+    const i=indices.get(before[old.space].id);
+    if(i!==undefined){
+      if(i===old.space&&!n)continue;
+      check(isDeepStrictEqual(n,{...old,space:i}),'其他空间的笔记归属不一致');
+    }else{
+      check(n&&Number.isInteger(n.space)&&spaces[n.space],'请先处理该空间的全部笔记');
+      target??=n.space;
+      if(!old.deleted)trash??=!!n.deleted;
+      check(n.space===target&&(old.deleted?old.deleted===n.deleted:trash===!!n.deleted),'请将笔记移入同一目标空间');
+      check(typeof n.folder==='string'&&(n.folder===''||n.folder.toLowerCase()===old.folder.toLowerCase()),'迁移笔记的文件夹不一致');
+      if(!old.deleted)check(trash?n.folder==='':!!n.folder===!!old.folder,'请保留原文件夹，或将笔记移入最近删除');
+      check(isDeepStrictEqual(n,{...old,space:target,folder:n.folder,deleted:n.deleted}),'迁移时不能修改笔记内容');
+    }
+    changed.delete(old.id);
+  }
+  check(changed.size===0,'删除空间时不能新增笔记');
+  return true;
+}
 function write(store,command){
   const {db}=store;
-  const state=store.meta('book-v1',initial());
+  const state=bookState(store);
   check(command.version===state.version,'笔记已变化，请重新加载后再编辑');
   const {changes,purge,spaces,images}=command;
   spacesValid(spaces);
   check([changes,purge,images].every(Array.isArray),'笔记变更无效');
+  const removing=validateRemoval(db,state.spaces,command);
   const seen=new Set(),uploaded=new Set();
   for(const image of images){
     check(record(image)&&key(image.id)&&validImage(image.data),'图片格式无效');
@@ -102,7 +160,7 @@ function write(store,command){
     const old=get(note.id);
     if(old){
       check(note.created===old.created,'不能更改创建时间');
-      if(old.deleted || note.deleted){
+      if(!removing&&(old.deleted || note.deleted)){
         // A removed folder may also have been renamed or cleared for trashed notes.
         const canRefile=old.folder && !spaces[old.space].folders.includes(old.folder);
         const expected={...old,deleted:note.deleted,folder:canRefile?note.folder:old.folder};
@@ -154,4 +212,4 @@ function notebookCommand(store,command){
     return {ok:false,error:'无法读写本机记事本，请检查磁盘空间和目录权限后重试'};
   }
 }
-module.exports={notebookCommand,initial,prepare,read,validateNote,spacesValid,validImage,check,key,record,Invalid};
+module.exports={notebookCommand,initial,prepare,read,validateNote,spacesValid,upgradeSpaces,bookState,validImage,check,key,record,Invalid};

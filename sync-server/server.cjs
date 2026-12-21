@@ -5,7 +5,7 @@ const crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
 const {validateDocument}=require('../desktop/sync-model.cjs');
 const {validateBook,Invalid}=require('../desktop/notebook-model.cjs');
-const capabilities=['task-notes-v1','notebook-v1'];
+const capabilities=['task-notes-v1','notebook-v1','notebook-spaces-v1'];
 const hash=value=>crypto.createHash('sha256').update(value).digest('hex');
 const failure=(status,message)=>Object.assign(new Error(message),{status});
 function emailOf(value){
@@ -118,7 +118,9 @@ function createService({directory,pepper,sendMail,trustProxy=false,now=Date.now}
           const current=db.prepare('SELECT version,data FROM books WHERE user_id=?').get(id);
           if((current?.version||0)!==body.version)throw failure(409,'其他电脑已更新记事本，请重新同步');
           if(current){
-            const previous=new Map(JSON.parse(current.data).images.map(i=>[i.id,i.data]));
+            const stored=JSON.parse(current.data);
+            if(stored.schema===2&&body.document.schema===1)throw failure(426,'该账号已使用新版工作空间，请更新 ToZ 后同步');
+            const previous=new Map(stored.images.map(i=>[i.id,i.data]));
             for(const image of body.document.images){
               if(previous.has(image.id)&&previous.get(image.id)!==image.data)throw failure(400,'图片内容变化时请分配新的图片编号');
             }

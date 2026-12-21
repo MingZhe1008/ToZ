@@ -81,7 +81,7 @@ mv -T "$live" "$previous"
 mv -T "$candidate" "$live"
 systemctl start toz-sync
 curl --max-time 6 --retry 6 --retry-delay 1 --retry-connrefused -fsS http://127.0.0.1:8787/health |
-  "$node" -e 'const h=JSON.parse(require("node:fs").readFileSync(0,"utf8"));if(!h.ok||h.version!==process.argv[1]||!h.capabilities?.includes("task-notes-v1")||!h.capabilities?.includes("notebook-v1"))process.exit(1);' "$version"
+  "$node" -e 'const h=JSON.parse(require("node:fs").readFileSync(0,"utf8"));if(!h.ok||h.version!==process.argv[1]||!["task-notes-v1","notebook-v1","notebook-spaces-v1"].every(c=>h.capabilities?.includes(c)))process.exit(1);' "$version"
 "$node" - "$data" <<'NODE'
 const db=new (require('node:sqlite').DatabaseSync)(process.argv[2],{readOnly:true});
 for(const table of ['notebook_accounts','books','book_revisions'])db.prepare('SELECT user_id FROM '+table+' LIMIT 0').all();

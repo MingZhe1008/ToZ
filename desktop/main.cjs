@@ -360,7 +360,7 @@ function handlers(){
       let importLocal=false;
       const local=store.snapshot();
       const info=store.book?.summary();
-      if(local.tasks.length||local.recurrences.length||info?.count||info?.folders){
+      if(local.tasks.length||local.recurrences.length||info?.count||info?.customized){
         if(!['keep','copy'].includes(arg.localDataChoice)||arg.localVersion!==local.version||arg.bookVersion!==info?.version)return {...cloud.status(),needsLocalChoice:true,bookCount:info?.count,bookVersion:info?.version,localVersion:local.version,taskCount:local.tasks.length,choiceChanged:arg.localDataChoice!==undefined};
         importLocal=arg.localDataChoice==='copy';
       }
@@ -471,7 +471,7 @@ function handlers(){
         if(notebook)store.book.validate(notebook);
         const detail=store.book?(notebook?
           '将替换全部任务和独立记事本，恢复 '+notebook.notes.length+' 条笔记、'+notebook.images.length+' 张图片及对应的文件夹和标签。':
-          '将替换任务，保留独立记事本。旧任务笔记会迁入个人空间。')+'登录后恢复的内容将参与同步。':
+          '将替换任务，保留独立记事本。旧任务笔记会迁入列表中的第一个工作空间。')+'登录后恢复的内容将参与同步。':
           restoreSummary(current.tasks,snapshot.tasks)+'将替换当前任务及全部笔记。';
         const confirm=await dialog.showMessageBox(owner,{type:'question',buttons:['取消','恢复数据'],defaultId:0,cancelId:0,title:'恢复数据',message:'恢复 '+snapshot.tasks.length+' 项任务及其全部历史？',detail:detail+'恢复前会自动保存当前数据的安全副本。本机设置保持不变。'});
         if(confirm.response!==1)return false;

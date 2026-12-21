@@ -1,0 +1,57 @@
+/* Workspace menus share the existing glass sheet and its row geometry. */
+#space[aria-expanded=true] { background:var(--tint); color:var(--ink) }
+#menu .context-menu-title { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+#menu .space-options { overflow:auto; max-height:round(down,clamp(80px,60dvh,400px),38px) }
+#menu .space-option {
+  display:flex; align-items:center; min-width:0; border-radius:12px;
+  transition:background-color .16s
+}
+#menu .space-option:has([aria-checked=true]),
+#menu .space-option:is(:hover,:focus-within) { background:var(--tint) }
+#menu .space-option [data-choice] {
+  flex:1; min-width:0; background:none; font-size:13px; padding:9px 4px 9px 12px;
+  gap:10px; min-height:36px
+}
+#menu .space-option [data-manage-space] {
+  flex:none; width:26px; height:26px; margin-right:6px; border-radius:9px;
+  opacity:0; justify-content:center; transition:opacity .15s,background-color .15s
+}
+#menu .space-option:is(:hover,:focus-within) [data-manage-space] { opacity:1 }
+#menu .space-option .check { display:flex; transition:transform .15s }
+#menu .space-option:not(:hover,:focus-within) .check { transform:translateX(23px) }
+#menu .space-option [data-manage-space]:hover { background:var(--tint) }
+#menu button:disabled { background:transparent }
+
+#space-icons { border:none; margin:16px 0 0; padding:0; min-width:0 }
+#space-icons legend { color:var(--muted); font-size:13px; padding:0 0 8px }
+#space-icons div { display:grid; grid-template-columns:repeat(8,1fr); gap:4px }
+#space-icons label {
+  display:grid; position:relative; place-items:center; height:36px; cursor:pointer;
+  border-radius:11px; color:var(--muted); background:var(--tint);
+  transition:color .16s,background-color .16s
+}
+#space-icons input {
+  position:absolute; inset:0; width:100%; height:100%; padding:0; margin:0;
+  opacity:0; cursor:pointer
+}
+#space-icons label:hover { background:var(--lift); color:var(--ink) }
+#space-icons label:has(:checked) { color:var(--contrast); background:var(--sheet-action) }
+#space-icons label:has(:focus-visible),#space-target:focus-visible { outline:2px solid var(--sheet-focus); outline-offset:2px }
+
+dialog:has(#space-transfer) p { text-wrap:balance }
+#space-transfer { display:grid; margin-top:18px; gap:12px }
+#space-transfer label { display:flex; gap:10px; cursor:pointer; align-items:flex-start }
+#space-transfer .destination { position:relative; align-items:center; margin-bottom:4px }
+#space-target {
+  appearance:none; cursor:pointer; border:none; border-radius:12px; flex:1; min-width:0;
+  text-overflow:ellipsis; white-space:nowrap; background:var(--tint); padding:9px 34px 9px 12px;
+  color:inherit; font:inherit
+}
+#space-target option { background:var(--paper); color:var(--ink) }
+#space-target+svg { position:absolute; right:10px; width:16px; pointer-events:none; color:var(--muted) }
+#space-transfer input { flex:none; width:16px; height:16px; margin:3px 0 0; padding:0; accent-color:var(--ink) }
+#space-transfer small { display:block; margin-top:2px; font-size:12px }
+@media (prefers-reduced-motion:reduce) {
+  #menu .space-option,#menu .space-option *,#space-icons label { transition:none!important }
+}
+html.still #menu .space-option,html.still #menu .space-option *,html.still #space-icons label { transition:none!important }

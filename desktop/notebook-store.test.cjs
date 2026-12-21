@@ -92,6 +92,62 @@ test('拒绝循环正文和稀疏数组，不留下无法重开的笔记',t=>{
   assert.deepEqual(read(),before);
 });
 
+test('工作空间默认编号固定，支持增改、重开与逐个删除，非法变更保持原状态',t=>{
+  const {read,write,reopen}=fixture(t);
+  const initial=read().spaces;
+  assert.deepEqual(initial.map(s=>s.icon),['person','work','layers']);
+  assert.deepEqual(initial.map(s=>s.id),[0,1,2].map(i=>'d5e527a0-9b55-4316-aea3-66e9b59d100'+i));
+  const added={id:crypto.randomUUID(),icon:'code',name:'Code',folders:[]};
+  const spaces=[...initial,added];
+  assert.ok(write([],{spaces}).ok);
+  const before=read();
+  for(const change of [{name:' '},{name:' Code '},{id:'x'},{id:added.id},{name:'CODE'},{icon:'<svg>'},{extra:1}]){
+    const invalid=structuredClone(spaces);
+    Object.assign(invalid[0],change);
+    assert.equal(write([],{spaces:invalid}).ok,false);
+    assert.deepEqual(read(),before);
+  }
+  spaces[0]={...spaces[0],name:'日常生活',icon:'travel'};
+  assert.ok(write([],{spaces}).ok);
+  reopen();
+  assert.deepEqual(read().spaces,spaces);
+  while(spaces.length>1){
+    spaces.pop();
+    assert.ok(write([],{spaces}).ok);
+  }
+  const last=read();
+  assert.equal(write([],{spaces:[]}).ok,false);
+  assert.deepEqual(read(),last);
+});
+
+test('删除空间时按归属重排索引，拒绝遗漏、分散转移和篡改已删除笔记',t=>{
+  const {read,write,spaces}=fixture(t);
+  const bin={...note,id:2},other={...note,id:3,space:2,folder:''};
+  assert.ok(write([note,bin,other]).ok);
+  const deleted={...bin,deleted:10};
+  assert.ok(write([deleted]).ok);
+  const before=read(),next=spaces.slice(1);
+  next[0].folders=['旅行'];
+  const shifted={...other,space:1};
+  // 指向同一数字下标的笔记也发生了空间变更，不能因省略变更而默默改归属。
+  for(const changes of [
+    [note,shifted],
+    [note,deleted],
+    [note,{...deleted,space:1,folder:''},shifted],
+    [note,{...deleted,title:'改写'},shifted],
+    [note,{...deleted,deleted:null},shifted],
+    [note,deleted,{...shifted,space:0}]
+  ]){
+    assert.equal(write(changes,{spaces:next}).ok,false);
+    assert.deepEqual(read(),before);
+  }
+  assert.ok(write([note,deleted,shifted],{spaces:next}).ok);
+  assert.deepEqual(read().notes,[note,deleted,shifted]);
+  const recycled=[{...note,folder:'',deleted:25},{...deleted,folder:''},{...shifted,space:0}];
+  assert.ok(write(recycled,{spaces:next.slice(1)}).ok);
+  assert.deepEqual(read().notes,recycled);
+});
+
 test('等待退出账号期间笔记保存失败，保留原账号及其数据库',async t=>{
   const {store}=fixture(t);
   const {Cloud}=require('./cloud.cjs');
