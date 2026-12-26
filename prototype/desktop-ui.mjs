@@ -1,6 +1,5 @@
-const tabs=['appearance','startup','data','account','about'];
 const formaSettings=window.tozForma && window.toz.surface==='settings';
-const availableTabs=()=>formaSettings?['startup','appearance','keyboard','data','about']:tabs.filter(name=>!document.querySelector(`[data-settings-tab="${name}"]`)?.hidden);
+const availableTabs=()=>[...document.querySelectorAll('[data-settings-tab]:not([hidden])')].map(button=>button.dataset.settingsTab);
 export function selectSettingsTab(tab='appearance',{focus=false}={}){
   const available=availableTabs();
   const general=formaSettings && (tab==='account'||tab==='startup');
@@ -28,7 +27,6 @@ export function mountDesktopSettings(toast,{setReading}={}){
   });
   selectSettingsTab();
   if(!window.toz)return;
-  if(['android','web'].includes(window.toz.platform))return;
   const mac=window.toz.platform==='darwin';
   if(mac){
     document.querySelector('.client-stage').setAttribute('aria-label','ToZ 工作台');
@@ -51,6 +49,7 @@ export function mountDesktopSettings(toast,{setReading}={}){
   items[0].querySelector('b').textContent='开始任务';
   items[1].querySelector('b').textContent='调整计划';
   items[1].querySelector('p').textContent='在「足迹」查看每次延期的日期和原因。';
+  if(['android','web'].includes(window.toz.platform))return;
   items[2].querySelector('b').textContent='桌面浮窗';
   items[2].querySelector('p').textContent='拖动标题栏移动浮窗，双击标题栏折叠或展开。';
   guide.querySelector('.prototype-note p').textContent=mac?'按 ⌥ ⌘ T 唤回浮窗并恢复鼠标交互。':'按 Ctrl+Alt+T 唤回浮窗并恢复鼠标交互。';

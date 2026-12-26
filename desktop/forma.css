@@ -19,7 +19,8 @@ html.desktop-main .app-window {
   font:14px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;
   box-shadow:0 14px 54px #3a274811;--gap:20px
 }
-html.desktop-main:not(.mobile) .app-window:not(.calendar-open) {
+html.desktop-main:not(.mobile) .app-window:not(.calendar-open),
+html.mobile .app-window:not(.calendar-open) {
   --panes:calc(100% - var(--side) - var(--inset) - var(--gap));
   --list-width:clamp(0px, max(320px, var(--panes) * var(--list-ratio, var(--default-pane-ratio))), var(--panes) - 305px);
   grid-template-columns:calc(var(--side) + var(--inset) - var(--gap)) var(--list-width) minmax(305px,1fr);
@@ -52,7 +53,7 @@ html.desktop-main .task-column .toolbar-add {background:var(--accent-ink);color:
   display:none;cursor:col-resize;touch-action:none;z-index:2;place-items:center;
   -webkit-app-region:no-drag
 }
-html.desktop-main:not(.mobile) .app-window:not(.calendar-open,.is-board):has(#task-detail:not([hidden])) .list-splitter,
+html.desktop-main .app-window:not(.calendar-open,.is-board):has(#task-detail:not([hidden])) .list-splitter,
 .calendar-detail-open:has(#calendar-view:not([hidden])) .calendar-splitter,
 .calendar-detail-open:has(#gantt-view:not([hidden])) .gantt-splitter {
   display:grid;grid-area:4/3;justify-self:start;align-self:stretch;
@@ -129,7 +130,7 @@ html.desktop-main[data-theme=dark] .task-column .toolbar-add {background:color-m
 html.desktop-main[data-theme=light] .sidebar .nav-item.active {background:color-mix(in srgb,var(--accent-ink) 7%,transparent)}
 html.desktop-main .ticket progress {display:block;width:calc(100% - 30px);height:6px;margin:10px 0 0 30px;background:var(--tint)}
 
-html.desktop-settings .settings-layout .setting-row {background:transparent}
+html:is(.desktop-settings,.mobile) .settings-layout .setting-row {background:transparent}
 .forma-colors {display:flex;gap:16px}
 .forma-colors button {width:22px;height:22px;border-radius:50%}
 .forma-colors [aria-pressed=true] {outline:2px solid var(--ink);outline-offset:3px}
@@ -168,12 +169,12 @@ html.desktop-settings .settings-layout .settings-tabs button {border-radius:26px
 html.desktop-settings .settings-layout .settings-tabs [aria-selected=true] {background:var(--tint);color:var(--ink)}
 html.desktop-settings .settings-tabs input {background:var(--glass);border-radius:25px;padding:12px;font-size:12px}
 html.desktop-settings #settings-appearance h3 {margin-bottom:20px}
-html.desktop-settings #settings-dialog .setting-card {background:color-mix(in srgb,var(--lift) 65%,transparent);border:none}
-html.desktop-settings .settings-layout .setting-row select {width:auto;border-radius:24px;max-width:52%}
+html:is(.desktop-settings,.mobile) #settings-dialog .setting-card {background:color-mix(in srgb,var(--lift) 65%,transparent);border:none}
+html:is(.desktop-settings,.mobile) .settings-layout .setting-row select {width:auto;border-radius:24px;max-width:52%}
 .forma-themes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:20px;margin-bottom:18px}
 .forma-themes>div:first-child {grid-column:1/-1}
-html.desktop-settings .forma-themes .appearance-switch {display:contents}
-html.desktop-settings .forma-themes button,html.desktop-settings .forma-themes #forma-system {text-align:left;font-size:13px;color:var(--ink);padding:9px;border-radius:14px;background:var(--tint);box-shadow:none}
+html:is(.desktop-settings,.mobile) .forma-themes .appearance-switch {display:contents}
+html:is(.desktop-settings,.mobile) .forma-themes button,html:is(.desktop-settings,.mobile) .forma-themes #forma-system {text-align:left;font-size:13px;color:var(--ink);padding:9px;border-radius:14px;background:var(--tint);box-shadow:none}
 .forma-themes button:before {content:"";display:block;border-radius:8px;height:70px;margin-bottom:8px;background:linear-gradient(#535358 0 0) 46% 84% / 24% 15% no-repeat,linear-gradient(#ced2da 0 0) 90% 14% / 60% 10% no-repeat,linear-gradient(#eceff2 0 0) 6% 50% / 25% 80% no-repeat,white}
 .forma-themes [data-action=theme-dark]:before {filter:invert(1)}
 .forma-themes #forma-system:before {background:linear-gradient(112deg,white 48%,#24242b 49%)}
@@ -365,7 +366,7 @@ html.desktop-main #detail-content:has(.forma-note) .detail-actions button:hover 
   html.desktop-main .app-window .sidebar .project-heading .eyebrow {margin-bottom:0}
 }
 
-/* The native Windows caption buttons overlay the same glass as the workspace. */
+/* One continuous surface below the platform's title bar controls. */
 html.integrated-titlebar .showcase {height:100dvh}
 html.integrated-titlebar .client-stage {padding:0}
 html.integrated-titlebar.desktop-main .app-window {
@@ -422,7 +423,24 @@ html.integrated-titlebar .desktop-titlebar .forma-global {position:absolute;left
   }
   html.integrated-titlebar [data-menu=toz] .forma-mark {width:20px;height:20px}
 }
-html.mac.desktop-main .desktop-titlebar .sidebar-toggle {margin-right:auto}
+html.mac.integrated-titlebar .app-window .desktop-titlebar {
+  padding:0 14px 0 88px;justify-content:flex-start
+}
+html.mac.integrated-titlebar .desktop-titlebar>.forma-mark {flex:none;width:21px;height:21px}
+html.mac.integrated-titlebar .desktop-titlebar .sidebar-toggle {left:max(112px,var(--side-width) - 78px)}
+html.mac.integrated-titlebar .desktop-titlebar .forma-global {left:max(144px,var(--side-width) - 44px)}
+html.mac.desktop :is(.app-window,.task-row time,.ticket-footer time,#calendar-title,#calendar-title small) {font-family:var(--ui-font)}
+html:is(.mac,.mobile).desktop-main .task-column .list-controls {flex:none;height:auto}
+@media (max-width:879px) {
+  html.mac.desktop-main .app-window .task-column .day-heading {padding-right:220px}
+  html.mac.desktop-main .app-window .task-column .date-label {display:none}
+  html.mac.desktop-main .task-column .list-controls {gap:6px}
+  html.mac.desktop-main .task-column .inline-search.show {flex:1 1 150px;min-width:0;max-width:100%}
+  html.mac.desktop-main .task-column .inline-search input {min-width:0}
+}
+@media(prefers-reduced-transparency:reduce) {
+  html.mac.desktop {--wash:var(--paper);--shell:var(--paper);--glass:var(--paper);--lift:var(--sidebar-surface);--rim:var(--line);--sheet:var(--paper);--sheet-blur:none}
+}
 html.desktop-main .desktop-titlebar .search-launch {
   -webkit-app-region:no-drag;width:240px;min-height:30px;margin:0;padding:5px 12px;
   background:var(--tint);border-radius:18px;letter-spacing:normal

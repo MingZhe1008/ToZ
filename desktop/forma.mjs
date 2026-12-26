@@ -1,11 +1,22 @@
 export {enterSchedule,renderAgenda,layoutTimeline} from './schedule.mjs';
 import {mountFontSettings} from './font-settings.mjs';
 const $ = selector => document.querySelector(selector);
+const embedded = ['web','android'].includes(window.toz.platform);
 const stages = ['待办','进行中','已完成'];
 const stage = task => task.done ? 2 : task.started ? 1 : 0;
 let board = false, current = [], api;
 let newStage=0;
 let expandedDates=null;
+function savePreference(key,value){
+  try{
+    if(value===null)localStorage.removeItem(key);
+    else localStorage.setItem(key,String(value));
+    return true;
+  }catch{
+    api.toast('设置未能保存，请检查本机存储空间后重试。');
+    return false;
+  }
+}
 export function showList(){board=false;}
 export function initializeTask(task){
   if(newStage===1)api.startTask(task);
@@ -18,6 +29,8 @@ function mountSidebarToggle() {
   const sidebar = $('.sidebar');
   const search = sidebar.querySelector('.search-launch');
   const mac = window.toz.platform === 'darwin';
+  const phone = embedded ? matchMedia('(max-width: 699px)') : null;
+  const narrowMac = mac ? matchMedia('(max-width: 879px)') : null;
   sidebar.id = 'workspace-sidebar';
   const button = document.createElement('button');
   button.type = 'button';
@@ -37,13 +50,17 @@ function mountSidebarToggle() {
     button.ariaExpanded = String(!hidden);
     button.ariaLabel = hidden ? '显示侧边栏' : '隐藏侧边栏';
     // Keep the same search input and its query accessible with Ctrl+K.
-    if (hidden) bar.append(search);
+    if (hidden || phone?.matches) bar.append(search);
     else sidebar.querySelector('.app-brand').after(search);
   }
-  setHidden(localStorage.formaSidebar === 'hidden');
+  const restore = () => setHidden(!phone?.matches && (narrowMac?.matches || localStorage.formaSidebar === 'hidden'));
+  restore();
+  phone?.addEventListener('change',restore);
+  narrowMac?.addEventListener('change',restore);
   button.onclick = () => {
-    setHidden(!sidebar.hidden);
-    localStorage.formaSidebar = sidebar.hidden ? 'hidden' : 'visible';
+    if (phone?.matches) return $('#mobile-menu').click();
+    const next=!sidebar.hidden;
+    if(narrowMac?.matches||savePreference('formaSidebar',next?'hidden':'visible'))setHidden(next);
   };
   document.addEventListener('keydown',event => {
     if (event.defaultPrevented || event.isComposing || event.altKey || !event.shiftKey ||
@@ -59,7 +76,7 @@ function integrateTitlebar() {
   bar.querySelectorAll('[data-menu]:not([data-menu="toz"])').forEach(button => button.remove());
   // The shared renderer still updates this control's visibility state.
   bar.querySelector('[data-action="toggle-widget"]').hidden = true;
-  if (window.toz.platform !== 'win32') return;
+  if (window.toz.platform === 'linux') return;
   const logo = bar.querySelector('[data-menu="toz"]');
   const mark = $('.app-brand > .forma-mark');
   mark.setAttribute('aria-hidden','true');
@@ -70,6 +87,15 @@ function integrateTitlebar() {
   logo.replaceChildren(mark,name);
   logo.title = logo.ariaLabel = 'ToZ 菜单';
   logo.setAttribute('aria-keyshortcuts','F10');
+  if (embedded) {
+    // Use the touch-compatible menu with backup, trash and account settings.
+    $('.toolbar-actions [data-action="app-menu"]').remove();
+    logo.dataset.action='app-menu';
+  }
+  if (window.toz.platform === 'darwin') {
+    // The macOS menu bar remains native. Keep the mark clear of the traffic lights.
+    bar.prepend(mark);
+  }
   bar.append($('.forma-global'));
   $('.app-window').prepend(bar);
   document.documentElement.classList.add('integrated-titlebar');
@@ -126,14 +152,14 @@ function mountSplitter(root,{kind,label,key,controls,observed,measure,unit=''}) 
   };
   function finish(event) {
     if (event.pointerId !== drag?.id) return;
-    if (event.type==='pointerup' && drag.value) localStorage[key] = drag.value;
+    if (event.type==='pointerup' && drag.value) savePreference(key,drag.value);
     drag = null;
     handle.classList.remove('dragging');
     restore();
   }
   handle.onpointerup = handle.onpointercancel = handle.onlostpointercapture = finish;
   handle.ondblclick = ()=>{
-    localStorage.removeItem(key);
+    savePreference(key,null);
     restore();
   };
   handle.onkeydown = event=>{
@@ -142,7 +168,7 @@ function mountSplitter(root,{kind,label,key,controls,observed,measure,unit=''}) 
     event.stopPropagation();
     const bounds = measure();
     if (!bounds) return;
-    localStorage[key] = resize(bounds.left + (event.key==='ArrowLeft' ? -16 : 16),bounds);
+    if(!savePreference(key,resize(bounds.left + (event.key==='ArrowLeft' ? -16 : 16),bounds)))restore();
   };
 }
 
@@ -189,16 +215,17 @@ function mountWorkspaceSplitters() {
 
 export function mount(actions) {
   api = actions;
-  const link = document.createElement('link');
-  link.rel = 'stylesheet';
-  link.href = new URL('./forma.css',import.meta.url);
-  document.head.append(link);
-  if(window.toz.surface==='main'){
-    const schedule=link.cloneNode();
-    schedule.href=new URL('./schedule.css',import.meta.url);
-    document.head.append(schedule);
+  // The web and Android bundles include these sheets before their touch layouts.
+  if (!embedded) {
+    for (const file of window.toz.surface==='main' ? ['forma.css','schedule.css'] : ['forma.css']) {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = new URL(file,import.meta.url);
+      document.head.append(link);
+    }
   }
   appearance();
+  if (window.toz.platform==='web') keyboardSettings();
   if (window.toz.surface === 'settings') return settings();
   $('#new-dialog').addEventListener('close',()=>{newStage=0;});
   $('#gantt-view').addEventListener('wheel',event=>{
@@ -210,17 +237,17 @@ export function mount(actions) {
   },{passive:false});
   $('.app-brand .brand-mark').outerHTML = '<span class="forma-mark" aria-hidden="true"></span>';
   $('.sidebar-bottom').insertAdjacentHTML('afterbegin',`
-    <button class="nav-item" data-action="toggle-widget">${api.svg('layers')}桌面浮窗</button>
+    ${embedded?'':'<button class="nav-item" data-action="toggle-widget">'+api.svg('layers')+'桌面浮窗</button>'}
     <button class="nav-item" data-action="settings">${api.svg('settings')}设置</button>`);
   $('.app-brand').insertAdjacentHTML('beforeend',`<button class="forma-global" data-action="search" title="${window.toz.platform==='win32'?'搜索任务':'搜索任务与笔记'}" aria-label="${window.toz.platform==='win32'?'搜索任务':'搜索任务与笔记'}">${api.svg('search')}</button>`);
-  if (window.toz.platform !== 'darwin') integrateTitlebar();
+  integrateTitlebar();
   mountSidebarToggle();
   $('.toolbar-add').before(...['search','moon'].map((icon,i)=>{
     const button=document.createElement('button');
     button.className='forma-tool';
     button.title=i?'切换主题':'搜索当前视图';
     button.ariaLabel=button.title;
-    button.innerHTML=api.svg(icon)+(i?api.svg('sun'):'');
+    button.innerHTML=api.svg(embedded&&!i?'sliders':icon)+(i?api.svg('sun'):'');
     button.onclick=()=>{
       if(i) $('.appearance-switch [data-action="theme-'+(document.documentElement.dataset.theme==='dark'?'light':'dark')+'"]').click();
       else {
@@ -255,8 +282,8 @@ export function mount(actions) {
       });
     }
     if(e.target.closest('[data-action]')?.dataset.action!=='select')return;
-    if(e.detail===1 && localStorage.formaOpen==='double'){
-      e.stopPropagation();
+    if(e.detail===1 && e.pointerType!=='touch' && localStorage.formaOpen==='double'){
+      e.stopImmediatePropagation();
       return;
     }
     if(e.target.closest('.ticket'))showList();
@@ -538,6 +565,7 @@ function appearance(){
   const colors=['#232225','#715370','#3c6559','#904a35'];
   const system=matchMedia('(prefers-color-scheme: dark)');
   const main=window.toz.surface==='main';
+  let followingSystem=false;
   function apply(){
     root.classList.toggle('compact',localStorage.formaDensity==='compact');
     root.classList.toggle('still',localStorage.formaMotion==='off');
@@ -549,10 +577,15 @@ function appearance(){
     if(button)button.ariaPressed=String(follow);
     if(main && follow){
       const mode=system.matches?'dark':'light';
-      if(root.dataset.theme!==mode) $('.appearance-switch [data-action="theme-'+mode+'"]').click();
+      if(root.dataset.theme!==mode) {
+        followingSystem=true;
+        try{$('.appearance-switch [data-action="theme-'+mode+'"]').click();}
+        finally{followingSystem=false;}
+      }
+      if(embedded)document.querySelectorAll('.appearance-switch button').forEach(b=>b.ariaPressed='false');
     }
   }
-  if(!main){
+  if(!main || embedded){
     const choice=$('.appearance-switch');
     const row=choice.closest('.setting-row');
     const card=row.parentElement;
@@ -571,21 +604,32 @@ function appearance(){
       const button=document.createElement('button');
       button.style.background=color;
       button.ariaLabel=['墨黑','紫色','绿色','陶土'][i];
-      button.onclick=()=>{localStorage.formaAccent=i;apply();};
+      button.onclick=()=>{if(savePreference('formaAccent',i))apply();};
       $('.forma-colors').append(button);
     });
     const density=$('#forma-density'),motion=$('#forma-motion');
     density.value=localStorage.formaDensity||'normal';
     motion.checked=localStorage.formaMotion==='off';
-    density.onchange=()=>{localStorage.formaDensity=density.value;apply();};
-    motion.onchange=()=>{localStorage.formaMotion=motion.checked?'off':'on';apply();};
-    $('#forma-system').onclick=()=>{localStorage.formaSystem='yes';apply();};
+    density.onchange=()=>{
+      if(savePreference('formaDensity',density.value))apply();
+      else density.value=localStorage.formaDensity||'normal';
+    };
+    motion.onchange=()=>{
+      if(savePreference('formaMotion',motion.checked?'off':'on'))apply();
+      else motion.checked=localStorage.formaMotion==='off';
+    };
+    $('#forma-system').onclick=()=>{if(savePreference('formaSystem','yes'))apply();};
   }
   $('.appearance-switch').addEventListener('click',e=>{
-    if(!main||e.isTrusted){localStorage.formaSystem='no';apply();}
+    if(followingSystem || main&&!embedded&&!e.isTrusted)return;
+    if(localStorage.formaSystem==='yes'&&!savePreference('formaSystem','no')){
+      e.stopPropagation();
+      return;
+    }
+    apply();
   });
   $('.toolbar-add').parentElement.addEventListener('click',e=>{
-    if(e.target.closest('.forma-tool + .forma-tool'))localStorage.formaSystem='no';
+    if(!embedded&&e.target.closest('.forma-tool + .forma-tool')&&!savePreference('formaSystem','no'))e.stopPropagation();
   },true);
   window.addEventListener('storage',apply);
   system.addEventListener('change',apply);
@@ -598,6 +642,11 @@ function settings(){
   mountFontSettings(api.toast);
   const trash = $('#settings-data [data-action="trash"]').closest('.setting-row');
   $('#settings-data .setting-card').prepend(trash);
+  if(window.toz.platform==='win32'){
+    const backup=$('#settings-data [data-action="export"]').previousElementSibling;
+    backup.querySelector('b').textContent='导出完整备份';
+    backup.querySelector('small').textContent='包含任务、足迹、回收站及独立记事本的笔记、图片、文件夹和标签。';
+  }
   $('#settings-about h3').remove();
   $('#settings-about .settings-footnote').remove();
   $('#cloud-login-form [name=email]').removeAttribute('placeholder');
@@ -614,39 +663,8 @@ function settings(){
   account.removeAttribute('aria-labelledby');
   account.hidden=false;
   $('#settings-startup').append(account);
-  $('#tab-data').insertAdjacentHTML('beforebegin','<button id="tab-keyboard" role="tab" data-settings-tab="keyboard" aria-controls="settings-keyboard" tabindex="-1"><span data-icon="layers"></span>键盘与鼠标</button>');
+  keyboardSettings();
   const mod=window.toz.platform==='darwin'?'⌘':'Ctrl';
-  $('#settings-data').insertAdjacentHTML('beforebegin',`<section id="settings-keyboard" class="settings-panel" role="tabpanel" aria-labelledby="tab-keyboard" hidden>
-    <h3>键盘与鼠标</h3><div class="setting-card">
-    <label class="setting-row"><b>打开任务</b><select id="forma-open"><option value="single">单击</option><option value="double">双击</option></select></label>
-    <div class="setting-row">${window.toz.platform==='win32'?'搜索任务':'搜索任务与笔记'}<kbd>${mod} + K</kbd></div>
-    <div class="setting-row">显示/隐藏侧边栏<kbd>${mod} + Shift + S</kbd></div>
-    <div class="setting-row">添加待办<kbd>N</kbd></div>
-    <div class="setting-row">设置<kbd>${mod} + ,</kbd></div>
-    ${window.toz.platform==='darwin'?'':'<div class="setting-row">ToZ 菜单<kbd>F10</kbd></div>'}
-    <div class="setting-row">唤回浮窗并恢复交互<kbd>${window.toz.platform==='darwin'?'⌥ + ⌘':'Ctrl + Alt'} + T</kbd></div>
-    <div class="setting-row">调整列表顺序<kbd>Alt + ↑ / ↓</kbd></div></div></section>`);
-  const open=$('#forma-open');
-  if(window.toz.platform==='win32'){
-    const backup=$('#settings-data [data-action="export"]').previousElementSibling;
-    backup.querySelector('b').textContent='导出完整备份';
-    backup.querySelector('small').textContent='包含任务、足迹、回收站及独立记事本的笔记、图片、文件夹和标签。';
-    $('#settings-keyboard').insertAdjacentHTML('beforeend',`<h4 class="settings-section-label">记事本</h4><div class="setting-card">
-      <div class="setting-row">新建笔记<kbd>Ctrl + N</kbd></div>
-      <div class="setting-row">查找正文<kbd>Ctrl + F</kbd></div>
-      <div class="setting-row">搜索当前空间<kbd>Ctrl + Shift + F</kbd></div>
-      <div class="setting-row">专注编辑<kbd>F11</kbd></div></div>`);
-  }
-  open.value=localStorage.formaOpen||'single';
-  open.onchange=()=>localStorage.formaOpen=open.value;
-  open.closest('.setting-card').insertAdjacentHTML('afterbegin',`
-    <label class="setting-row"><b>甘特图滚轮</b><select id="forma-wheel"><option value="scroll">上下滚动</option><option value="zoom">切换周 / 月</option></select></label>
-    <div class="setting-row"><div><b>反向缩放</b><small>向上滚动切换到月视图</small></div><label class="native-switch"><input id="forma-reverse" type="checkbox" aria-label="反向缩放"><span></span></label></div>`);
-  const wheel=$('#forma-wheel'),reverse=$('#forma-reverse');
-  wheel.value=localStorage.formaWheel||'scroll';
-  reverse.checked=localStorage.formaReverse==='yes';
-  wheel.onchange=()=>localStorage.formaWheel=wheel.value;
-  reverse.onchange=()=>localStorage.formaReverse=reverse.checked?'yes':'no';
   tabs.insertAdjacentHTML('afterbegin','<h2>设置</h2><input type="search" placeholder="搜索设置　'+mod+' K" aria-label="搜索设置">');
   const search=tabs.querySelector('input');
   search.oninput=()=>{
@@ -665,4 +683,37 @@ function settings(){
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();search.focus();}
   });
+}
+
+function keyboardSettings(){
+  $('#tab-data').insertAdjacentHTML('beforebegin','<button id="tab-keyboard" role="tab" data-settings-tab="keyboard" aria-controls="settings-keyboard" tabindex="-1"><span data-icon="layers"></span>键盘与鼠标</button>');
+  const mod=window.toz.platform==='darwin'?'⌘':'Ctrl';
+  $('#settings-data').insertAdjacentHTML('beforebegin',`<section id="settings-keyboard" class="settings-panel" role="tabpanel" aria-labelledby="tab-keyboard" hidden>
+    <h3>键盘与鼠标</h3><div class="setting-card">
+    <label class="setting-row"><b>打开任务</b><select id="forma-open"><option value="single">单击</option><option value="double">双击</option></select></label>
+    <div class="setting-row">${window.toz.platform==='win32'?'搜索任务':'搜索任务与笔记'}<kbd>${mod} + K</kbd></div>
+    <div class="setting-row">显示/隐藏侧边栏<kbd>${mod} + Shift + S</kbd></div>
+    <div class="setting-row">添加待办<kbd>N</kbd></div>
+    <div class="setting-row">设置<kbd>${mod} + ,</kbd></div>
+    ${window.toz.platform==='darwin'?'':'<div class="setting-row">ToZ 菜单<kbd>F10</kbd></div>'}
+    ${embedded?'':'<div class="setting-row">唤回浮窗并恢复交互<kbd>'+(window.toz.platform==='darwin'?'⌥ + ⌘':'Ctrl + Alt')+' + T</kbd></div>'}
+    <div class="setting-row">调整列表顺序<kbd>Alt + ↑ / ↓</kbd></div></div></section>`);
+  const open=$('#forma-open');
+  if(window.toz.platform==='win32'){
+    $('#settings-keyboard').insertAdjacentHTML('beforeend',`<h4 class="settings-section-label">记事本</h4><div class="setting-card">
+      <div class="setting-row">新建笔记<kbd>Ctrl + N</kbd></div>
+      <div class="setting-row">查找正文<kbd>Ctrl + F</kbd></div>
+      <div class="setting-row">搜索当前空间<kbd>Ctrl + Shift + F</kbd></div>
+      <div class="setting-row">专注编辑<kbd>F11</kbd></div></div>`);
+  }
+  open.value=localStorage.formaOpen||'single';
+  open.onchange=()=>{if(!savePreference('formaOpen',open.value))open.value=localStorage.formaOpen||'single';};
+  open.closest('.setting-card').insertAdjacentHTML('afterbegin',`
+    <label class="setting-row"><b>甘特图滚轮</b><select id="forma-wheel"><option value="scroll">上下滚动</option><option value="zoom">切换周 / 月</option></select></label>
+    <div class="setting-row"><div><b>反向缩放</b><small>向上滚动切换到月视图</small></div><label class="native-switch"><input id="forma-reverse" type="checkbox" aria-label="反向缩放"><span></span></label></div>`);
+  const wheel=$('#forma-wheel'),reverse=$('#forma-reverse');
+  wheel.value=localStorage.formaWheel||'scroll';
+  reverse.checked=localStorage.formaReverse==='yes';
+  wheel.onchange=()=>{if(!savePreference('formaWheel',wheel.value))wheel.value=localStorage.formaWheel||'scroll';};
+  reverse.onchange=()=>{if(!savePreference('formaReverse',reverse.checked?'yes':'no'))reverse.checked=localStorage.formaReverse==='yes';};
 }

@@ -8,9 +8,11 @@ Windows 和 macOS 离线待办客户端、透明浮窗及安装包，Android 手
 
 请先把同一账号使用的 Windows 电脑都升级到 v1.5.0，再同步自定义工作空间、笔记、图片、文件夹和标签。完整备份及每日快照包含独立记事本。离线数据与账号隔离。旧任务笔记自动迁入首个空间的「原任务笔记」文件夹，已删除内容在「最近删除」中。
 
-## 桌面工作台 · Forma Glass
+## 跨端工作台 · Forma Glass
 
-启动工作台后默认显示列表。点「看板」可按待办、进行中、已完成查看同一批任务，点卡片标题回到列表详情。账号与同步在「设置 → 通用」，备份和回收站在「高级选项」。详见[桌面操作说明](docs/Windows安装版说明.md)。本次构建 Windows x64 安装包，同步服务已更新到 1.5.0，其他平台客户端未发布更新。
+当前源码以 [Windows v1.5.0 工作台](docs/Windows安装版说明.md) 为基准。Mac、网页和 Android 共用列表、看板、任务详情、日历和甘特图。点「看板」可按待办、进行中、已完成查看同一批任务。账号与同步在「设置 → 通用」，备份和回收站在「高级选项」。这三个平台继续在任务详情中使用[任务记事本](docs/任务记事本.md)。
+
+手机使用底部导航和左上角抽屉。平板按可用宽度展开侧栏，宽屏可同时显示列表和详情。窄屏从详情返回时保留原视图。详见[视觉与交互规范](docs/视觉与交互规范.md)。新版页面随源码构建，线上网页及历史安装包不会随源码推送自动替换。
 
 ## v1.2.0 工作台与记事本（历史版本）
 
@@ -20,7 +22,7 @@ Windows 和 macOS 离线待办客户端、透明浮窗及安装包，Android 手
 
 ## Mac 版
 
-ToZ for Mac 1.2.0 分别支持 Apple Silicon 和 Intel，提供系统菜单、今日待办、透明浮窗和 Command 快捷键。测试镜像使用 ad hoc 签名，未公证。安装、构建与数据位置见 [macOS 安装与开发说明](docs/macOS安装与开发说明.md)。
+ToZ for Mac 支持 Apple Silicon 和 Intel。主窗给系统窗口按钮留出空间，保留系统菜单、今日待办、透明浮窗和 Command 快捷键。测试镜像使用 ad hoc 签名，未公证。安装、构建与数据位置见 [macOS 安装与开发说明](docs/macOS安装与开发说明.md)。
 
 ### Mac 打包与安装
 
@@ -33,8 +35,8 @@ npm run build:mac
 
 | Mac 芯片 | 本地打包结果 | GitHub Actions 产物 |
 | --- | --- | --- |
-| Apple Silicon（M 系列） | `dist/ToZ-1.2.0-mac-arm64.dmg` | `ToZ-mac-arm64` |
-| Intel | `dist/ToZ-1.2.0-mac-x64.dmg` | `ToZ-mac-x64` |
+| Apple Silicon（M 系列） | `dist/ToZ-1.5.0-mac-arm64.dmg` | `ToZ-mac-arm64` |
+| Intel | `dist/ToZ-1.5.0-mac-x64.dmg` | `ToZ-mac-x64` |
 
 两种架构可通过 [Mac 构建工作流](.github/workflows/mac.yml) 分别打包。[1.2.0 构建记录](https://github.com/MingZhe1008/ToZ/actions/runs/49551171755)中的下载产物保留 14 天。下载后解压 ZIP，核对 [DMG 校验值](docs/验证记录.md)。双击 DMG 只会打开镜像，还需将 ToZ 拖到 Applications 文件夹完成安装。
 
@@ -46,7 +48,7 @@ npm run build:mac
 
 ## Android 手机与平板
 
-在 `develop` 开发，共用 Windows v1.2.0 的任务、周期、农历、日历、甘特图及云同步逻辑，新增原生 WebView / SQLite、手机触控导航和平板响应式布局。最低 Android 10，需较新的 Android System WebView；首次启动为空的离线清单，可从账号入口登录。
+Android 使用原生 WebView 和 SQLite，本地打包与网页共用的响应式工作台。支持 Android 10 及以上，需较新的 Android System WebView。首次启动为空的离线清单，可从账号入口登录。
 
 `npm run build:android` 生成 `dist/ToZ-1.2.0-android.1-debug.apk`，需要 JDK 17 / 21 与 Android SDK 36。安装、备份、开发入口及尚未验收的设备能力见 [Android 安装与开发说明](docs/Android安装与开发说明.md)。这是调试签名的测试版，尚未完成手机和平板真机验收；没有后台持续同步、安卓桌面小组件或系统提醒。
 

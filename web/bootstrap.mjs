@@ -11,5 +11,5 @@ async function start(){
 if(!globalThis.isSecureContext||!navigator.locks)fail('请使用 HTTPS 和较新的浏览器打开 ToZ。');
 else navigator.locks.request('toz-web-writer',{ifAvailable:true},async lock=>{
   if(!lock){fail('另一个标签页正在使用 ToZ。请关闭该标签页后重新加载，避免覆盖任务。');return;}
-  try{await start();await new Promise(()=>{});}catch(error){fail('启动失败：'+error.message+'。浏览器原有数据未清除。');}
-}).catch(error=>fail(error.message));
+  try{await start();await new Promise(()=>{});}catch{fail('工作台未能打开。请检查网络和浏览器存储空间后重新加载，保留现有网站数据。');}
+}).catch(()=>fail('暂时无法独占当前浏览器的任务数据，请关闭其他 ToZ 标签页后重新加载。'));

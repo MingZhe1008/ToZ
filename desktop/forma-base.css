@@ -36,7 +36,7 @@ html.desktop-main :is(.search-launch,.inline-search,.calendar-search,.gantt-sear
 }
 html.desktop-main :is(.sidebar,.task-column,.calendar-open) :is(.search-launch,.inline-search,.calendar-search,.gantt-search):focus-within,
 html.desktop-entry .entry-access input:focus,
-html.desktop-settings #settings-dialog :is(input:not([type=checkbox],[type=range]),select):focus {
+html:is(.desktop-settings,.mobile) #settings-dialog :is(input:not([type=checkbox],[type=range]),select):focus {
   outline:1px solid var(--sheet-focus);outline-offset:0;box-shadow:0 0 0 3px var(--tint)
 }
 html.desktop :is(.widget-row,.task-row,.nav-item,.detail-tabs button,option):focus-visible {
@@ -110,20 +110,20 @@ html.desktop-entry .entry-form-content {
   background:var(--glass);border:1px solid var(--rim);box-shadow:0 12px 42px #382c4612
 }
 html.desktop-entry .entry-shell .entry-access :is(input,button),
-html.desktop-settings #settings-dialog :is(select,input:not([type=range],[type=radio],[type=checkbox]),.button) {
+html:is(.desktop-settings,.mobile) #settings-dialog :is(select,input:not([type=range],[type=radio],[type=checkbox]),.button) {
   background:var(--tint);color:var(--ink);border:1px solid var(--line);border-radius:16px
 }
 html.desktop-entry .entry-access button,
-html.desktop-settings #settings-dialog .button {border-radius:24px}
+html:is(.desktop-settings,.mobile) #settings-dialog .button {border-radius:24px}
 html.desktop-entry .entry-access .entry-primary,
-html.desktop-settings #settings-dialog .button.primary:not(.danger) {background:var(--sheet-action);color:var(--contrast)}
+html:is(.desktop-settings,.mobile) #settings-dialog .button.primary:not(.danger) {background:var(--sheet-action);color:var(--contrast)}
 html.desktop-entry .entry-access button:enabled:hover,
-html.desktop-settings #settings-dialog .button:enabled:hover {box-shadow:inset 0 0 0 1px var(--sheet-focus)}
-html.desktop-settings #settings-dialog :is(.settings-tabs button:not([aria-selected=true]),.forma-themes button):hover {background:var(--glass)}
-html.desktop-settings #settings-dialog .native-switch input:not(:checked)+span {background:color-mix(in srgb,var(--ink) 23%,transparent)}
-html.desktop-settings #settings-dialog .native-switch input:checked+span {background:var(--accent-ink)}
-html.desktop-settings[data-theme=dark] #settings-dialog .native-switch input:checked+span {background:#9984c8}
-html.desktop-settings #settings-dialog .native-switch:hover span {box-shadow:0 0 0 4px var(--tint)}
+html:is(.desktop-settings,.mobile) #settings-dialog .button:enabled:hover {box-shadow:inset 0 0 0 1px var(--sheet-focus)}
+html:is(.desktop-settings,.mobile) #settings-dialog :is(.settings-tabs button:not([aria-selected=true]),.forma-themes button):hover {background:var(--glass)}
+html:is(.desktop-settings,.mobile) #settings-dialog .native-switch input:not(:checked)+span {background:color-mix(in srgb,var(--ink) 23%,transparent)}
+html:is(.desktop-settings,.mobile) #settings-dialog .native-switch input:checked+span {background:var(--accent-ink)}
+html:is(.desktop-settings,.mobile)[data-theme=dark] #settings-dialog .native-switch input:checked+span {background:#9984c8}
+html:is(.desktop-settings,.mobile) #settings-dialog .native-switch:hover span {box-shadow:0 0 0 4px var(--tint)}
 html.desktop-quick-add #new-dialog {
   background:var(--wash);border:0;border-radius:0;box-shadow:none;backdrop-filter:none
 }

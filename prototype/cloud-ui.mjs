@@ -1,6 +1,7 @@
 import {cloudPresentation} from './cloud-status.mjs';
 import {loginWithDataChoice} from './login-choice.mjs';
 const api=window.toz;
+const portable=['android','web'].includes(api?.platform);
 const $=id=>document.getElementById(id);
 export function refreshCloudChrome(state=api?.cloudStatus?.()){
   const presentation=cloudPresentation(state),badge=document.querySelector('.local-pill'),footer=$('save-status');
@@ -15,7 +16,7 @@ export function refreshCloudChrome(state=api?.cloudStatus?.()){
   const signed=!!state?.user,email=state?.user?.identities?.[0]?.address||'',name=signed?state.user.nickname||email.split('@')[0]||'我的账号':'离线使用';
   if($('sidebar-account-name')){
     $('sidebar-account-name').textContent=name;$('sidebar-account-detail').textContent=signed?'个人账号':'点击登录账号';$('account-launcher').title=signed?email:'离线使用 · 点击登录账号';
-    $('account-menu-name').textContent=signed?state.user.nickname||'我的账号':'离线使用';$('account-menu-email').textContent=email||'登录后可同步多台电脑';
+    $('account-menu-name').textContent=signed?state.user.nickname||'我的账号':'离线使用';$('account-menu-email').textContent=email||(portable?'登录后可同步其他设备':'登录后可同步多台电脑');
     const avatar=state?.user?.avatar;
     document.querySelectorAll('[data-account-avatar]').forEach(container=>{
       if(avatar?.startsWith('data:image/png;base64,')){
@@ -77,7 +78,9 @@ if(api?.cloud){
     const signed=!!state.user;
     $('cloud-login-form').hidden=signed;$('cloud-signed-in').hidden=!signed;
     $('cloud-account-name').textContent=presentation.account;
-    $('cloud-state').textContent=presentation.detail;
+    $('cloud-state').textContent=portable&&!state?.user
+      ?(api.platform==='web'?'离线数据会保存在当前浏览器。':'离线数据会保存在此设备。')
+      :presentation.detail;
     $('cloud-status-dot').textContent=state.busy?'◌':signed&&!state.error?'●':'○';
     $('cloud-error').textContent=state.error||'';
     $('cloud-identities').textContent='已绑定：'+(state.user?.identities||[]).map(i=>i.address).join('、');

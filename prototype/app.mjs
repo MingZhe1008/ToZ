@@ -49,7 +49,7 @@ const icons = {
   folder: '<path d="M3 7V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6l4 2"/>'
 };
-const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.layers}</svg>`;
+export const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.layers}</svg>`;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dateText = date => date ? date.replaceAll('-', '.')+' · '+lunarText(date) : '尚未安排';
 const compactDay = date => date ? Number(date.slice(5,7))+'/'+Number(date.slice(8,10)) : '未安排';
@@ -60,6 +60,7 @@ const native = window.toz;
 const taskNotebooks=native?.platform!=='win32';
 if(!taskNotebooks)document.querySelector('#global-search').placeholder='搜索任务';
 const desktop = ['win32','darwin','linux'].includes(native?.platform);
+const portable = ['android','web'].includes(native?.platform);
 const glassWidget = desktop && native.surface==='widget';
 const addingStarted = native?.surface==='quick-add' && new URLSearchParams(location.search).get('stage')==='active';
 const forma = window.tozForma ? await window.tozForma : null;
@@ -114,8 +115,8 @@ try {
   } else tasks = seedTasks();
 } catch(error) {
   const notice=document.createElement('main'),retry=document.createElement('button');
-  notice.className='empty-state';
-  notice.textContent='无法安全读取数据，原副本已保留。请检查存储空间后重试。'+error.message;
+  notice.className=portable?'mobile-fatal':'empty-state';
+  notice.textContent='无法安全读取数据，原副本已保留。请检查存储空间后重试。';
   retry.className='button secondary';retry.textContent='重新加载';retry.onclick=()=>location.reload();
   notice.append(retry);document.body.replaceChildren(notice);
   throw error;
@@ -128,7 +129,7 @@ const notebook=mountNotebook({
     selected=task.id;historyOnly=false;
     if(view==='calendar'||view==='gantt')calendarDetailOpen=true;
     if(mode==='widget')setMode('both');
-    if(['android','web'].includes(native?.platform))document.documentElement.classList.add('mobile-detail');
+    if(portable)document.documentElement.classList.add('mobile-detail');
     render();
   },
   commit(command){
@@ -199,7 +200,7 @@ function mutate(action, message) {
   try { action();if(tasks.find(t=>t.id===selected)?.deletedAt)selected=tasks.find(t=>!t.deletedAt&&!t.cancelled)?.id||null;if(view.startsWith('project:')&&!shownProjects().includes(view.slice(8)))view='all'; const ok = save(); render(); reportRenderer(); if (ok && message) toast(message); } catch(error) { toast(error.message); }
 }
 function toggleWithFeedback(task,message,scope){
-  const filling=desktop&&scope&&!task.done;
+  const filling=native&&scope&&!task.done;
   mutate(()=>toggleDone(task),message);
   // Rendering replaces the controls. A multi-week task can have several visible segments.
   if(!filling||!task.done||localStorage.formaMotion==='off'||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
@@ -234,8 +235,14 @@ function updateRepeatForm(){
   }catch(error){hint.textContent=error.message;}
 }
 function toast(message) {
-  clearTimeout(toastTimer); $('#toast').textContent = message; $('#toast').classList.add('visible');
-  toastTimer = setTimeout(() => $('#toast').classList.remove('visible'), 4200);
+  const notice=$('#toast');
+  if(portable){
+    // A modal dialog is in the browser's top layer, above the workspace toast.
+    const host=$('#settings-dialog[open]')||document.body;
+    if(notice.parentElement!==host)host.append(notice);
+  }
+  clearTimeout(toastTimer);notice.textContent=message;notice.classList.add('visible');
+  toastTimer=setTimeout(()=>notice.classList.remove('visible'),4200);
 }
 function hydrateIcons(root = document) { root.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = svg(el.dataset.icon)); }
 const names = { gantt:['甘特图','甘特图','从开始到完成，看清每一步。'], today: ['今天','今天，慢慢做好。','留一点专注，给真正重要的事。'], calendar: ['日历','把日子，慢慢填好。','按起止区间查看每天的安排。'], upcoming: ['即将到来','给未来，留好位置。','重复任务仅显示最近一期，未来安排一眼看清。'], all: ['全部任务','每一件事，都有位置。','有日期的计划，和还没排期的想法。'], delayed: ['延期记录','计划改变，痕迹还在。','每一次调整，都值得被理解。'], done: ['已完成','做过的事，都算数。','回头看看，你已经走了这么远。'] };
@@ -465,7 +472,8 @@ function applyAppearance(){
   document.documentElement.style.colorScheme=dark?'dark':'light';
   document.documentElement.classList.toggle('reduce-transparency',reading.reduceTransparency);document.documentElement.classList.toggle('large-text',reading.largeText);
   document.querySelectorAll('[data-reading]').forEach(input=>input.checked=reading[input.dataset.reading]);
-  document.querySelectorAll('.appearance-switch button').forEach(button=>button.setAttribute('aria-pressed',String((button.dataset.action==='theme-dark')===dark)));
+  const follow=portable&&$('#forma-system')?.ariaPressed==='true';
+  document.querySelectorAll('.appearance-switch button').forEach(button=>button.setAttribute('aria-pressed',String(!follow&&(button.dataset.action==='theme-dark')===dark)));
 }
 async function setReadingPreference(key,value){
   if(!['reduceTransparency','largeText'].includes(key)||typeof value!=='boolean')throw new Error('无效阅读设置');
@@ -474,8 +482,9 @@ async function setReadingPreference(key,value){
   applyAppearance();
 }
 async function openSettings(tab='appearance'){
-  if(native&&!['android','web'].includes(native.platform)&&native.surface!=='settings'){await nativeCommand('open-settings',{tab});return;}
-  if(native)await refreshDesktopSettings();selectSettingsTab(tab,{focus:native?.surface==='settings'});
+  if(native&&!portable&&native.surface!=='settings'){await nativeCommand('open-settings',{tab});return;}
+  if(native&&!portable)await refreshDesktopSettings();
+  selectSettingsTab(tab,{focus:native?.surface==='settings'});
   if(native?.surface!=='settings')openDialog('#settings-dialog');
 }
 function openProject(name=null){
@@ -487,7 +496,7 @@ function renderProjects(){
   setProjectColors(prefs.projectColors);
   const menu=$('.nav-group');for(const key of prefs.menuOrder){const item=[...menu.querySelectorAll('[data-view]')].find(el=>el.dataset.view===key);if(item){item.dataset.reorderKind='menu';item.dataset.reorderId=key;item.title='长按拖动排序 · Alt + ↑ / ↓';menu.append(item);}}
   $('#project-nav').innerHTML='<div class="project-heading"><span class="eyebrow">分区</span><button class="icon-button" data-action="new-project" title="添加分区" aria-label="添加分区">'+svg('plus')+'</button></div>'+shownProjects().map(name=>`<div class="project-item" data-reorder-kind="project" data-reorder-id="${esc(name)}" tabindex="0" title="双击编辑名称和颜色 · 长按拖动排序"><button class="nav-item" data-view="project:${esc(name)}"><i class="project-dot" style="background:${projectColor(name)}"></i><span class="project-name">${esc(name)}</span><span class="nav-count">${taskListPresentation(tasks.filter(t=>!t.done&&t.project===name)).items.length}</span></button><button class="project-edit icon-button" data-action="edit-project" data-project="${esc(name)}" aria-label="编辑分区：${esc(name)}">${svg('sliders')}</button></div>`).join('');
-  const options=shownProjects().map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')+(desktop?'':'<option value="__new_project__">＋ 新建分区…</option>');
+  const options=shownProjects().map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')+(native?'':'<option value="__new_project__">＋ 新建分区…</option>');
   if(select.innerHTML!==options){select.innerHTML=options;select.value=shownProjects().includes(previous)?previous:shownProjects()[0];}
 }
 $('#project-form').addEventListener('submit',event=>{
@@ -636,7 +645,7 @@ document.addEventListener('click',async event=>{
     case 'edit-subtask':if(task)openSubtaskEdit(task.id,target.dataset.subtask);break;
     case 'trash':if(native?.surface==='widget')nativeCommand('open-main',{action:'trash'});else openTrash();break;
     case 'new-project':openProject();break;
-    case 'edit-project':if(native?.platform==='android')contextMenu.openAt(target,{kind:'project',name:target.dataset.project});else openProject(target.dataset.project);break;
+    case 'edit-project':if(portable)contextMenu.openAt(target,{kind:'project',name:target.dataset.project});else openProject(target.dataset.project);break;
     case 'task-pin':if(task)mutate(()=>toggleTaskPin(task),task.top?'已取消置顶':'任务已置顶');break;
     case 'toggle-widget':if(event.detail>1)break;if(native)await nativeCommand('toggle-widget');else{widgetVisible=!widgetVisible;$('.widget-stage').hidden=!widgetVisible;render();}break;
     case 'theme-light':case 'theme-dark':dark=target.dataset.action==='theme-dark';save();applyAppearance();reportRenderer();break;
@@ -693,7 +702,7 @@ $('#new-form').addEventListener('submit',event=>{
     else view=todayTasks([task]).length?'today':upcomingTasks([task]).length?'upcoming':'all';
     historyOnly=false;const ok=save();render();reportRenderer();
     if(!ok){form.querySelector('.form-error').textContent=saveError;return;}
-    $('#new-dialog').close();toast(task.done?'已创建并完成任务':task.started?'已创建任务并记录首次开始':desktop?'待办已创建':'待办已创建，点击“开始任务”记录首次开始');
+    $('#new-dialog').close();toast(task.done?'已创建并完成任务':task.started?'已创建任务并记录首次开始':native?'待办已创建':'待办已创建，点击“开始任务”记录首次开始');
   }catch(error){form.querySelector('.form-error').textContent=error.message;}
 });
 $('#reschedule-form').addEventListener('submit',event=>{
@@ -823,6 +832,11 @@ function resolveContext(element){
 }
 function openApplicationMenu(button){
   if(button.getAttribute('aria-expanded')==='true'){contextMenu.close(true);return;}
+  if(portable){
+    contextMenu.openAt(button,{kind:'app',label:'ToZ'});
+    button.setAttribute('aria-expanded','true');
+    return;
+  }
   const buttons=[...button.parentElement.querySelectorAll('[data-menu]')];buttons.forEach(item=>item.tabIndex=item===button?0:-1);
   contextMenu.openAt(button,{kind:'menubar',menu:button.dataset.menu,label:button.textContent});
 }
@@ -856,12 +870,12 @@ function contextItems(entity){
   if(entity.kind==='app')return [
     {key:'app-new',label:'添加待办',icon:'plus',shortcut:'N'},
     {key:'app-search',label:'搜索任务',icon:'search',shortcut:native?.platform==='darwin'?'⌘ K':'Ctrl K'},
-    {separator:true},...(native?.platform==='android'?[{key:'app-trash',label:'打开回收站',icon:'trash'}]:[{key:'app-widget',label:widgetVisible?'隐藏桌面浮窗':'显示桌面浮窗',icon:'layers'}]),
+    {separator:true},...(portable?[{key:'app-trash',label:'打开回收站',icon:'trash'}]:[{key:'app-widget',label:widgetVisible?'隐藏桌面浮窗':'显示桌面浮窗',icon:'layers'}]),
     {key:'app-settings',label:'设置…',icon:'settings',shortcut:native?.platform==='darwin'?'⌘ ,':'Ctrl ,'},
     {separator:true},{key:'app-export',label:'导出完整备份…',icon:'shield'},
-    ...(native?.platform==='android'?[{key:'app-import',label:'从备份恢复…',icon:'history'}]:[]),
+    ...(portable?[{key:'app-import',label:'从备份恢复…',icon:'history'}]:[]),
     {key:'app-about',label:'关于 ToZ',icon:'info'},
-    ...(native?[{separator:true},{key:'app-quit',label:'退出 ToZ',icon:'external'}]:[])
+    ...(native&&native.platform!=='web'?[{separator:true},{key:'app-quit',label:'退出 ToZ',icon:'external'}]:[])
   ];
   if(entity.kind==='widget')return [
     {key:'widget-pin',label:'窗口始终置顶',icon:'pin',type:'checkbox',checked:pinned},
@@ -922,7 +936,12 @@ function contextCommand(key,entity,value){
   if(key==='edit-subtask'){openSubtaskEdit(task.id,entity.subId);return;}
   if(key==='edit-task'){if(native?.surface==='widget')nativeCommand('open-main',{action:'edit',id:task.id});else openEdit(task);return;}
   if(key==='reschedule'){openReschedule(task.id);return;}
-  if(key==='add-subtask'){forma?.showList();if(native?.surface==='widget'){nativeCommand('open-main',{action:'add-subtask',id:task.id});return;}selected=task.id;view='all';notebook.page('summary');$('#subtask-form input')?.focus();return;}
+  if(key==='add-subtask'){
+    forma?.showList();
+    if(native?.surface==='widget'){nativeCommand('open-main',{action:'add-subtask',id:task.id});return;}
+    if(portable)document.documentElement.classList.add('mobile-detail');
+    selected=task.id;view='all';notebook.page('summary');$('#subtask-form input')?.focus();return;
+  }
   if(key==='pin'){mutate(()=>toggleTaskPin(task),task.top?'已取消置顶':'任务已置顶');return;}
   if(key==='complete'){mutate(()=>toggleDone(task),task.done?'任务已重新打开':'任务已完成');return;}
   if(key==='start'){mutate(()=>startTask(task),'已记录首次开始日期');return;}
@@ -961,8 +980,8 @@ function renderTrash(){
   const nonempty=categories.filter(([count])=>count>0);
   const empty=!nonempty.length;
   $('#trash-empty').disabled=empty;
-  $('#trash-summary').textContent=(desktop?nonempty:categories).map(([count,unit])=>count+' '+unit).join(' · ');
-  if(desktop){
+  $('#trash-summary').textContent=(native?nonempty:categories).map(([count,unit])=>count+' '+unit).join(' · ');
+  if(native){
     $('#trash-dialog .dialog-title-row').hidden=empty;
     $('#trash-dialog .trash-search').hidden=empty;
     $('#trash-dialog .dialog-footer').hidden=empty;
@@ -981,7 +1000,7 @@ function renderTrash(){
   if(children.length)rows.push('<h3>子任务 · '+children.length+'</h3>'+children.slice(0,100).map(({task,sub})=>row(sub.title,task.title,task.deletedAt?'<small>先恢复所属任务</small>':button('subtask',task.id,sub.id))).join(''));
   if(notes.length)rows.push('<h3>笔记 · '+notes.length+'</h3>'+notes.map(({task,note})=>row(note.body.slice(0,120),task.title,button('note',task.id,note.id))).join(''));
   $('#trash-list').innerHTML=rows.join('')||'<div class="empty-state">'+svg('trash')+(term?'没有匹配的已删除内容':'回收站是空的')+'</div>';
-  if(desktop&&!term&&nonempty.length===1)$('#trash-list h3')?.remove();
+  if(native&&!term&&nonempty.length===1)$('#trash-list h3')?.remove();
   if(Math.max(sections.length,deleted.length,children.length)>100)$('#trash-list').insertAdjacentHTML('beforeend','<p class="form-hint">每组显示前 100 项，可搜索名称查找其他记录。</p>');
 }
 function openPurge(request){
@@ -1009,7 +1028,12 @@ function executePurge(event){
     $('#purge-dialog').close();renderTrash();reportRenderer();if(!$('#trash-dialog .trash-search').hidden)$('#trash-search').focus();toast('已彻底删除所选内容');
   }catch(error){$('#purge-form .form-error').textContent=error.message;}finally{button.disabled=false;}
 }
-function openTrash(){if(native?.surface==='widget'){nativeCommand('open-main',{action:'trash'});return;}(native?.surface==='settings'?$('dialog[open]:not(#settings-dialog)'):$('dialog[open]'))?.close();trashQuery='';$('#trash-search').value='';renderTrash();openDialog('#trash-dialog');}
+function openTrash(){
+  if(native?.surface==='widget'){nativeCommand('open-main',{action:'trash'});return;}
+  const preserveSettings=portable||native?.surface==='settings';
+  $(preserveSettings?'dialog[open]:not(#settings-dialog)':'dialog[open]')?.close();
+  trashQuery='';$('#trash-search').value='';renderTrash();openDialog('#trash-dialog');
+}
 function initializeActions(){
   document.addEventListener('input',event=>{
     if(event.target.name!=='startDate'||!['new-form','reschedule-form'].includes(event.target.form?.id))return;

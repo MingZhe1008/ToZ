@@ -1,0 +1,106 @@
+/* Settings are modal in the browser and WebView. Keep the workspace behind them. */
+html.mobile dialog {
+  max-width:calc(100vw - 24px - var(--safe-left) - var(--safe-right));
+  max-height:calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+  overflow:auto;overscroll-behavior:contain
+}
+html.mobile dialog[open].scroll-dialog {overflow:hidden}
+html.mobile #settings-dialog {
+  width:min(980px,96vw);height:min(730px,94dvh);padding:0;overflow:hidden;
+  background:var(--wash);color:var(--ink);border:1px solid var(--rim);
+  border-radius:26px;box-shadow:var(--sheet-shadow)
+}
+html.mobile #settings-dialog::backdrop {background:#17121f42;backdrop-filter:var(--sheet-blur)}
+html.mobile #settings-dialog>#toast {position:absolute;bottom:calc(16px + var(--safe-bottom));max-width:calc(100% - 32px);white-space:normal}
+.mobile #settings-dialog .dialog-header {
+  display:flex;align-items:center;gap:8px;min-height:60px;flex:none;
+  border:0;background:transparent;padding:12px 18px 0 26px
+}
+.mobile #settings-title {font-size:26px;font-weight:650}
+.mobile #settings-dialog .dialog-top {margin:0 0 0 auto}
+.mobile #settings-dialog .icon-button {background:var(--tint);border-radius:50%;width:36px;height:36px}
+.mobile #settings-dialog .settings-layout {
+  display:grid;grid-template-columns:clamp(188px,23vw,250px) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);gap:14px 0;min-width:0;min-height:0;background:transparent
+}
+.mobile #settings-dialog .settings-search {
+  grid-area:1/1;margin:16px 12px 0 20px;display:flex;align-items:center;gap:10px;min-height:44px;
+  background:var(--tint);border:1px solid var(--line);border-radius:24px;padding:0 14px;color:var(--muted)
+}
+.mobile #settings-dialog .settings-search:focus-within {outline:1px solid var(--sheet-focus)}
+html.mobile #settings-dialog .settings-search input[type=search] {background:none;border:none;border-radius:0;padding:0;margin:0;min-width:0;flex:1;outline:none;box-shadow:none;color:var(--ink);font-size:14px}
+.mobile .settings-search svg {flex:none;width:17px;height:17px}
+.mobile #settings-dialog .settings-tabs {grid-area:2/1;display:flex;flex-direction:column;gap:6px;padding:0 12px 20px 20px;background:none;overflow:auto;border:0}
+.mobile .settings-back {display:none}
+.mobile #settings-dialog .settings-no-match {grid-area:2/1;margin:0 22px;color:var(--muted);font-size:13px;pointer-events:none}
+.mobile #settings-dialog .settings-tabs button {display:flex;flex:none;align-items:center;gap:10px;font-size:14px;border-radius:24px;min-height:44px;padding:10px 14px}
+.mobile #settings-dialog .settings-tabs button span {text-align:left;min-width:0}
+.mobile #settings-dialog .settings-tabs button small {display:none;font-size:12px;line-height:1.6;font-weight:400;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.mobile #settings-dialog .settings-search:has(input:not(:placeholder-shown)) + .settings-tabs small {display:block}
+.mobile #settings-dialog .settings-tabs [aria-selected=true] {background:var(--tint);color:var(--ink);font-weight:600}
+.mobile #settings-dialog .dialog-body {grid-area:1/2/-1/3;min-width:0;min-height:0;padding:16px 24px 24px;overflow:auto;background:transparent;scrollbar-width:thin}
+.mobile .settings-panel {min-width:0;background:none}
+.mobile .settings-panel h3 {margin-bottom:16px;font-size:24px;line-height:1.4}
+.mobile .settings-panel .settings-section-label {color:var(--muted);font-size:13px;margin:20px 0 8px}
+.mobile #settings-dialog .setting-card {border-radius:16px;background:var(--glass);border:1px solid var(--rim)}
+.mobile #settings-dialog .setting-row {min-height:76px;padding:16px;gap:12px;font-size:14px;overflow-wrap:anywhere}
+.mobile #settings-dialog .setting-row .button {flex-shrink:0}
+.mobile .settings-layout :is(.settings-footnote,.setting-row small) {font-size:12px;line-height:1.65;color:var(--muted)}
+.mobile .settings-layout .button {font-size:13px;min-height:40px}
+.mobile #settings-account {margin-top:0}
+.mobile #settings-dialog .settings-panel :is(.cloud-form input,.setting-row select) {min-height:40px}
+.mobile #settings-dialog .reading-preview {padding:18px}
+.mobile .settings-layout :is(.form-error,.settings-path-copy,#cloud-state) {overflow-wrap:anywhere}
+.mobile #settings-dialog .native-switch {flex-shrink:0}
+.mobile #settings-dialog .forma-colors {gap:20px;padding:6px}
+.mobile .forma-colors button {position:relative}
+.mobile .forma-colors button:before {content:"";position:absolute;inset:-10px}
+.mobile #settings-dialog .settings-panel [hidden],.mobile #settings-dialog .settings-tabs [hidden] {display:none!important}
+
+@media(pointer:coarse),(max-width:979px) {
+  html.mobile dialog:not(#settings-dialog) :is(.button,.icon-button,.date-trigger,.project-add-button,select),
+  html.mobile #settings-dialog .settings-panel :is(.button,.cloud-form input,.setting-row select),
+  html.mobile #settings-dialog .icon-button {min-height:44px}
+  html.mobile dialog .icon-button {min-width:44px}
+  html.mobile dialog:not(#settings-dialog) :is(input:not([type=checkbox],[type=radio],[type=range],[type=color]),textarea,select),
+  html.mobile #settings-dialog .cloud-form input {font-size:16px;min-height:44px}
+  html.mobile dialog .picker-day {min-height:38px}
+  html.mobile dialog .dialog-actions {gap:8px;flex-wrap:wrap}
+  html.mobile dialog :is(.range-presets,.date-shortcuts) button {min-height:38px}
+}
+@media(max-width:699px) {
+  html.mobile #settings-dialog {
+    width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border:0;border-radius:0;
+    padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)
+  }
+  .mobile #settings-dialog .dialog-header {padding:8px 14px 4px 18px}
+  .mobile #settings-dialog .settings-layout {grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:14px}
+  .mobile #settings-dialog .settings-search {margin:6px 16px 0}
+  html.mobile #settings-dialog .settings-search input[type=search] {font-size:16px}
+  .mobile #settings-dialog .settings-tabs {padding:0 16px 16px;gap:0}
+  .mobile #settings-dialog .settings-tabs button {min-height:58px;font-size:16px;border-radius:16px;padding:14px}
+  .mobile #settings-dialog .settings-tabs button small {display:block;margin-top:4px}
+  .mobile #settings-dialog .settings-tabs button::after {content:"";width:7px;height:7px;border-top:1.5px solid;border-right:1.5px solid;transform:rotate(45deg);margin-left:auto;color:var(--muted)}
+  .mobile #settings-dialog .settings-tabs button svg {display:block;width:20px;height:20px}
+  .mobile #settings-dialog:not(.showing-settings-page) .dialog-body,
+  .mobile #settings-dialog.showing-settings-page :is(.settings-tabs,.settings-search,.settings-no-match) {display:none}
+  .mobile #settings-dialog.showing-settings-page .settings-back {display:grid;place-items:center;width:44px;height:44px;margin-left:-10px}
+  .mobile #settings-dialog.showing-settings-page #settings-title {font-size:17px}
+  .mobile #settings-dialog .dialog-body {grid-area:1/1/-1/-1;scrollbar-gutter:auto;padding:8px 16px 20px}
+  .mobile #settings-dialog .setting-row {min-height:68px;padding:14px;flex-wrap:wrap}
+  .mobile #settings-dialog .setting-row>div:first-child {flex:1 1 120px}
+  .mobile #settings-dialog .settings-panel .forma-themes button {font-size:12px;padding:8px 6px}
+  .mobile #settings-dialog .settings-panel .forma-themes button:before {height:54px}
+  .mobile #settings-dialog .settings-panel .forma-themes button:after {margin-left:4px;width:13px;height:13px}
+  .mobile #settings-dialog .cloud-code-row {gap:8px}
+  html.mobile dialog:not(.scroll-dialog) {padding:18px}
+  html.mobile dialog .dialog-body {min-height:0;overflow:auto}
+  html.mobile .task-date-range:has(.picker-panel:not([hidden])) {grid-template-columns:minmax(0,1fr)}
+  html.mobile dialog:not(#settings-dialog) .task-date-range .date-trigger {padding:8px;gap:4px}
+  html.mobile dialog .picker-panel {max-width:calc(100vw - 48px);max-height:70dvh;overflow:auto}
+  html.mobile dialog .trash-row {flex-wrap:wrap}
+  html.mobile dialog .trash-actions {margin-top:6px}
+}
+@media(max-width:374px) {
+  html.mobile .task-date-range {grid-template-columns:minmax(0,1fr)}
+}

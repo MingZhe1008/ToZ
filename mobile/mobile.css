@@ -1,96 +1,244 @@
-/* ToZ's neutral palette, with touch navigation and responsive task panes. */
-html.mobile,html.mobile body{height:100%;width:100%;overflow:hidden;background:var(--paper);overscroll-behavior:none}
-.mobile button,.mobile input,.mobile select,.mobile textarea{touch-action:manipulation}
-.mobile button:focus-visible{outline:2px solid var(--muted);outline-offset:2px}
-.mobile .desktop-titlebar,.mobile .studio-bar,.mobile .widget-stage,.mobile .studio-footer{display:none!important}
-.mobile-header{height:60px;display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--paper);color:var(--ink)}
-.mobile-header strong{font-size:20px;letter-spacing:-.7px;flex:1}.mobile-header strong span{font-weight:400;font-size:11px;color:var(--muted);letter-spacing:0;margin-left:14px}
-.mobile-header button{min-width:44px;min-height:44px;font-size:13px;color:var(--ink);border-radius:10px}
-.mobile-header #mobile-menu{font-size:21px}
-.mobile .showcase{height:calc(100dvh - 60px)!important}
-.mobile .app-window{grid-template-columns:192px minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr);height:100%;min-height:0}
-.mobile .sidebar{grid-row:1;grid-column:1;min-height:0;padding:18px 12px 12px}
-.mobile .task-column{grid-row:1;grid-column:2;min-width:0;min-height:0;padding:28px 24px 12px}
-.mobile .detail-column{display:none;min-width:0;min-height:0}
-.mobile.mobile-detail .task-column{display:none}
-.mobile.mobile-detail .detail-column{display:flex;grid-column:2;grid-row:1;padding-top:56px;flex-direction:column;overflow:auto}
-.mobile .calendar-column,.mobile #gantt-view{grid-column:2/-1;grid-row:1;min-width:0;min-height:0;overflow:auto}
-.mobile.mobile-detail .calendar-column,.mobile.mobile-detail #gantt-view{display:none}
-.mobile #task-detail[hidden]{display:none!important}
-.mobile-detail-back{display:none;position:fixed;top:70px;left:216px;z-index:9;min-height:40px;padding:8px 12px;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px}
-.mobile-detail .mobile-detail-back{display:block}
-.mobile .icon-button,.mobile .task-pin,.mobile .task-more,.mobile .check-button,.mobile .task-check{min-width:44px;min-height:44px}
-.mobile .check-button,.mobile .task-check{position:relative;min-width:22px;min-height:22px;width:22px;height:22px;margin:11px}
-.mobile .check-button::after,.mobile .task-check::after{content:"";position:absolute;inset:-11px}
-.mobile .sidebar .project-item>.nav-item{padding-right:52px;min-height:44px}
-.mobile .project-edit{opacity:1}.mobile kbd{display:none}
-.mobile .task-row{padding:12px 8px;gap:8px}.mobile .task-title{font-size:15px;line-height:1.6}.mobile .task-meta{font-size:11px;line-height:1.7}
-.mobile .nav-item{min-height:44px;font-size:13px}.mobile .project-item{min-height:44px}
-.mobile .task-row .task-pin{opacity:1}.mobile .task-row .task-more{opacity:1}
-.mobile .task-row .task-main{min-width:0}.mobile .column-toolbar{flex-wrap:wrap;gap:10px}.mobile .column-toolbar input{min-height:44px;font-size:14px;min-width:0}
-.mobile .toolbar-add{min-height:44px;font-size:12px}.mobile .account-launcher{min-height:48px}
-.mobile .settings-panel{min-width:0}.mobile .settings-tabs button{min-height:44px}
-.mobile [data-settings-tab=startup],.mobile #settings-startup,.mobile #opacity-range,.mobile #opacity-value,.mobile .opacity-setting{display:none!important}
-.mobile .setting-row:has(#opacity-value){display:none}
-.mobile dialog{max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;border-radius:18px}
-.mobile dialog input:not([type=checkbox]):not([type=radio]):not([type=range]),.mobile dialog select,.mobile dialog textarea{font-size:16px;min-height:44px}
-.mobile dialog .button,.mobile dialog .icon-button{min-height:44px}
-.mobile .context-menu{max-height:75dvh;overflow-y:auto}.mobile .context-menu button{min-height:44px}
-.mobile .context-menu-item{min-height:44px}
-.mobile .date-picker{max-width:calc(100vw - 16px);max-height:70dvh;overflow:auto}.mobile .picker-day{min-height:38px}
-.mobile .gantt-scroll{overflow:auto;overscroll-behavior-x:contain}.mobile .calendar-task{min-height:24px}
-.mobile-tabs,.mobile-scrim{display:none}
-.mobile-fatal{position:fixed;inset:20%;z-index:100;background:var(--paper);color:var(--ink);padding:30px;border:1px solid var(--line);border-radius:16px}
-.mobile #toast{bottom:84px;max-width:calc(100vw - 32px)}
-@media(min-width:1100px){
-  .mobile .app-window{grid-template-columns:200px minmax(0,1fr) minmax(320px,38%)!important}
-  .mobile .detail-column,.mobile.mobile-detail .detail-column{display:flex;grid-column:3;grid-row:1;overflow:auto;padding-top:24px;flex-direction:column}
-  .mobile.mobile-detail .task-column{display:block}
-  .mobile-detail-back,.mobile-detail .mobile-detail-back{display:none}
-  .mobile .calendar-column,.mobile #gantt-view{grid-column:2/-1}
-  .mobile .calendar-detail-open .detail-column{position:absolute;right:0;top:0;bottom:0;width:38%;z-index:6;background:var(--paper)}
+@import "../desktop/forma.css";
+@import "../desktop/schedule.css";
+@import "./settings.css";
+@import "./schedule.css";
+
+/* The Activity consumes Android insets. Only a browser needs the device safe area. */
+html.mobile {
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-left:env(safe-area-inset-left,0px);
+  --safe-right:env(safe-area-inset-right,0px);
+  --dock:0px;
 }
-@media(max-width:699px){
-  .mobile-header{padding:0 12px;height:56px}.mobile-header strong span{font-size:10px;margin-left:10px}
-  .mobile .showcase{height:calc(100dvh - 122px)!important}
-  .mobile .app-window{display:grid!important;grid-template-columns:minmax(0,1fr)!important;position:relative}
-  .mobile .sidebar{position:fixed;top:56px;left:0;bottom:66px;width:min(82vw,300px);z-index:31;background:var(--paper);box-shadow:24px 0 60px #0003;transform:translateX(-110%);transition:transform .18s ease;overflow-y:auto}
-  .mobile-drawer .sidebar{transform:translateX(0)}
-  .mobile .task-column,.mobile.mobile-detail .detail-column,.mobile .calendar-column,.mobile #gantt-view{grid-column:1;grid-row:1}
-  .mobile .task-column{padding:22px 16px 8px}.mobile #view-title{font-size:25px}.mobile .task-header{margin-bottom:18px}
-  .mobile-tabs{height:66px;display:grid;grid-template-columns:repeat(4,1fr);position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--paper);border-top:1px solid var(--line);padding:8px 8px 10px;gap:4px}
-  .mobile-tabs button{font-size:12px;color:var(--muted);border-radius:12px;min-height:44px}.mobile-tabs button[aria-current=page]{color:var(--ink);background:var(--selection-bg)}.mobile-tabs button:last-child{background:var(--ink);color:var(--paper)}
-  .mobile-detail-back{left:16px;top:64px}.mobile-detail .mobile-detail-back{display:block}
-  .mobile-scrim{position:fixed;inset:56px 0 66px;background:#0008;z-index:30}.mobile-drawer .mobile-scrim{display:block}
-  .mobile dialog{width:calc(100vw - 16px);max-width:none;max-height:calc(100dvh - 16px);padding:20px;margin:auto;border-radius:18px}
-  .mobile .settings-dialog{padding:0}.mobile .settings-layout{display:flex;flex-direction:column;min-height:0}.mobile .settings-tabs{display:flex;flex-direction:row;overflow:auto;width:100%;padding:8px;border-right:0;border-bottom:1px solid var(--line);flex-shrink:0;gap:4px}.mobile .settings-tabs button{flex:0 0 auto;font-size:11px;padding:8px 10px}.mobile .settings-tabs svg{display:none}.mobile .settings-panel{padding:20px 16px}
-  .mobile .settings-body,.mobile .dialog-body{min-height:0;overflow:auto}.mobile .settings-dialog .dialog-body{max-height:calc(100dvh - 125px)}
-  .mobile .task-date-range{grid-template-columns:minmax(0,1fr)}.mobile .setting-row{gap:12px;flex-wrap:wrap}.mobile .dialog-actions{gap:8px;flex-wrap:wrap}
-  .mobile .calendar-column{padding:14px 8px}.mobile .calendar-day{min-width:0}.mobile .calendar-weekdays{font-size:10px}.mobile .calendar-task{font-size:9px;white-space:nowrap;overflow:hidden}.mobile .calendar-cell{min-height:80px;min-width:0}
-  .mobile .calendar-board{min-width:0;width:100%}.mobile .month-weekdays>span{padding:10px 3px;font-size:9px;text-align:center}.mobile .calendar-day-heading{padding:6px 3px;gap:2px;flex-wrap:wrap}.mobile .calendar-lunar{font-size:8px}.mobile .calendar-span{padding:3px;margin-inline:1px;gap:0}.mobile .calendar-span .calendar-check,.mobile .calendar-span .task-pin{display:none}.mobile .calendar-span .calendar-task-title{font-size:10px;min-width:0;overflow:hidden}.mobile .calendar-subbar{flex-wrap:wrap;gap:8px}.mobile .calendar-search{width:140px}.mobile .calendar-bottom{font-size:9px;gap:8px;flex-wrap:wrap}
-  .mobile .trash-row{flex-wrap:wrap}.mobile .trash-actions{margin-top:8px}.mobile .detail-column{padding:56px 20px 20px}
+html.mobile:not(.web) {--safe-top:0px;--safe-bottom:0px;--safe-left:0px;--safe-right:0px}
+html.mobile body {overscroll-behavior:none}
+html.mobile body .showcase {
+  height:100vh;height:100dvh;
+  padding:var(--safe-top) var(--safe-right) calc(var(--dock) + var(--safe-bottom)) var(--safe-left)
 }
-.mobile .detail-tabs button,.mobile .notes-count,.mobile .book-export,.mobile .note-add,.mobile .note-editor button,.mobile .notebook-dialog button{min-height:44px;min-width:44px}
-.mobile .detail-head .detail-toolbar{height:auto}
-.mobile .note-editor textarea{font-size:16px}
-.mobile .note-editor .between{gap:4px}
-.mobile .task-column .task-row{padding-inline:2px;gap:4px;margin-inline:0}
-.mobile .mobile-detail-back{border:none;color:var(--muted);font-size:14px}
-.mobile .mobile-tabs button{border-radius:9px;font-size:13px}
-@media(max-width:699px){
-  .mobile .task-column .toolbar-add{display:none}
-  .mobile .task-column .column-toolbar:not(:has(#cancelled-link:not([hidden]))){display:none}
-  .mobile.mobile-detail:has(.note-editor) .mobile-tabs{display:none}
-  .mobile.mobile-detail:has(.note-editor) .showcase{height:calc(100dvh - 56px)!important}
-  .mobile #task-detail:has(.note-editor) .detail-head{position:static}
+html.mobile .app-window .desktop-titlebar {padding:0;-webkit-app-region:auto}
+html.mobile :is(.app-window,.settings-dialog,.task-row time,.ticket-footer time) {font-family:var(--ui-font)}
+.mobile :is(button,input,select,textarea) {touch-action:manipulation}
+.mobile button:focus-visible {outline:2px solid var(--sheet-focus);outline-offset:-2px}
+html.mobile .app-window .desktop-titlebar :where(#mobile-menu,#mobile-settings,.mobile-detail-back),
+.mobile-tabs,.mobile-scrim {display:none}
+html.mobile .ticket {backdrop-filter:none}
+html.mobile .ticket .task-row .task-title {min-width:0}
+html.mobile .task-column .task-row .task-title:not(:has(.task-pin-indicator)),
+html.mobile #gantt-view .gantt-task-name b {
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere
 }
-@media(min-width:700px){
-  .mobile #mobile-menu,.mobile .sidebar .brand-mark{display:none}
-  .mobile .task-row .notes-count{min-height:26px}
-  .mobile .task-column .day-heading{padding-top:0}
-  .mobile .task-column .task-row{padding-inline:10px}
+html.mobile .task-row .task-body {min-width:0;overflow-wrap:anywhere}
+html.mobile .task-row .task-meta .tag {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+html.mobile #task-detail .detail-title {overflow-wrap:anywhere}
+html.mobile .task-column .inline-search.show {min-width:0;max-width:100%}
+html.mobile .task-column .inline-search input {min-width:0;flex:1;width:100%}
+html.mobile .task-title:focus-visible {border-radius:6px;outline-offset:2px}
+html.mobile .app-window.is-board .forma-count:has([data-action=clear-search]) {display:flex;margin-inline:0 auto}
+html.mobile .app-window input::placeholder,html.mobile dialog :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
+html.mobile :is(.context-menu,.account-menu) {max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 18px);overflow-y:auto}
+html.mobile #toast {bottom:calc(var(--dock) + var(--safe-bottom) + 14px);max-width:calc(100vw - 32px);pointer-events:none}
+.mobile-fatal {position:fixed;inset:20%;z-index:100;background:var(--paper);color:var(--ink);padding:30px;border:1px solid var(--line);border-radius:16px}
+
+@media (pointer:coarse),(max-width:979px) {
+  html.mobile :is(.forma-tool,.timeline-search,.lane h3 button,.icon-button,.sidebar .project-edit,.forma-plus) {
+    min-width:44px;min-height:44px;justify-content:center;align-items:center
+  }
+  html.mobile .app-window .sidebar .nav-item {min-height:44px}
+  html.mobile .app-window .sidebar .project-item>.nav-item {padding-right:46px}
+  html.mobile .sidebar .project-edit {opacity:.85}
+  html.mobile .app-window .sidebar .nav-count {margin-left:auto}
+  html.mobile .task-column .task-row .row-more {opacity:1;background:none;flex-basis:44px;margin-inline:-8px -7px}
+  html.mobile .task-column .ticket .task-row .row-more {margin-right:0}
+  html.mobile .task-column .task-row .row-more:active {background:var(--tint)}
+  html.mobile #detail-content:has(.forma-note) .subtask-edit {opacity:.85}
+  html.mobile :is(.account-launcher,.ticket select,.book-export,.note-add,.context-menu>button,.account-menu>button,.forma-edit,.detail-tabs button,.forma-meta .button,.forma-dates,.subtask) {min-height:44px}
+  html.mobile :is(.ticket select,.forma-edit,.forma-meta .button) {padding-inline:12px}
+  html.mobile :is(.forma-meta,.detail-toolbar) {row-gap:6px}
+  html.mobile :is(#task-list .task-row,.agenda-list .calendar-task)>.check-button::before,
+  html.mobile #calendar-view .agenda .calendar-check::before {inset:-12px}
+  html.mobile .detail-toolbar-tools {gap:4px}
+  html.mobile #task-detail .detail-toolbar-tools button {opacity:1;color:var(--muted)}
+  html.mobile #detail-content:has(.forma-note) .detail-actions button {height:44px}
+  html.mobile .sidebar .account-caption {position:static;clip-path:none;width:auto;height:auto}
+  html.mobile .app-window .sidebar-bottom [data-action=settings] {padding-inline:8px;gap:6px}
+  html.mobile .app-window .sidebar-bottom .account-launcher {gap:4px;padding-inline:2px}
+  html.mobile .sidebar-bottom #sidebar-account-name {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  html.mobile :is(.note-editor textarea,#subtask-form input,.search-launch input,.inline-search input) {font-size:16px}
+  html.mobile #detail-content .note-editor :is(.button,[data-copy]) {min-height:44px}
+  html.mobile #detail-content .note-editor .between {flex-wrap:wrap}
+  html.mobile .sidebar .search-launch kbd {display:none}
 }
-@media(min-width:1100px){
-  .mobile.mobile-detail .calendar-column:not([hidden]),.mobile.mobile-detail #gantt-view:not([hidden]){display:flex}
+
+/* Portrait tablets keep navigation visible. Detail replaces only the working pane. */
+@media (max-width:979px) {
+  html.mobile .app-window {
+    --inset:16px;--gap:16px;--side-width:clamp(178px,23vw,208px)
+  }
+  html.mobile .app-window:not(.calendar-open) {
+    grid-template-columns:var(--side) minmax(0,1fr);
+    padding-bottom:16px
+  }
+  html.mobile .app-window .sidebar {margin-bottom:-16px}
+  html.mobile .app-window .pane-splitter {display:none!important}
+  html.mobile .app-window .task-column>* {grid-column:2}
+  html.mobile .app-window .task-column .day-heading {padding-right:224px;gap:12px}
+  html.mobile .task-column .date-label {display:none}
+  html.mobile .task-column #view-title {font-size:28px}
+  html.mobile .app-window .task-column .forma-tabs {margin:15px 0}
+  html.mobile .app-window.is-board #task-list {
+    grid-template-columns:repeat(3,minmax(236px,1fr));scroll-snap-type:x proximity;
+    margin:0;overscroll-behavior-x:contain;gap:12px
+  }
+  html.mobile .lane {scroll-snap-align:start;padding:12px;max-height:100%;overflow:auto;scrollbar-width:thin}
+  html.mobile .lane h3 {margin:0 0 8px}
+  html.mobile .ticket-footer {margin-top:8px}
+  html.mobile .app-window:not(.is-board) .forma-list {padding:16px}
+  html.mobile:not(.mobile-detail) .app-window #task-detail {display:none}
+  html.mobile.mobile-detail .app-window :is(.task-column,#gantt-view,#calendar-view) {display:none}
+  html.mobile.mobile-detail .app-window #task-detail:not([hidden]) {
+    display:block;grid-area:1/2/-1/-1;position:static;align-self:start;margin:0;padding:20px;
+    width:100%;height:auto;max-height:100%;overflow:auto;border-radius:20px;
+    background:var(--glass);border:1px solid var(--rim);box-shadow:none
+  }
+  html.mobile.mobile-detail .app-window .desktop-titlebar .mobile-detail-back {
+    display:flex;justify-content:center;position:absolute;left:calc(var(--side) + 4px);font-size:14px;
+    padding:0 10px;height:44px;color:var(--ink)
+  }
+  .mobile-detail-back svg,.settings-back svg {transform:rotate(180deg)}
+  html.mobile.mobile-detail .app-window :is(.forma-global,.search-launch,[data-action=calendar-close-detail]) {display:none}
+  html.mobile.mobile-detail .app-window.sidebar-hidden .desktop-titlebar .mobile-detail-back {left:150px}
+  html.mobile #task-detail .detail-toolbar {height:auto}
+  html.mobile #task-detail .detail-tabs button {font-size:14px}
+  html.mobile #task-detail .detail-title {margin:14px 0}
+  html.mobile .forma-meta {grid-template-columns:80px minmax(0,1fr);gap:10px}
+  html.mobile .forma-meta .button {min-height:44px}
+  html.mobile .app-window .task-column .list-controls {gap:8px;margin-bottom:10px}
+  html.mobile .app-window .task-column .list-controls:has(+ #task-list:empty) {margin-bottom:0}
+  html.mobile .task-column .inline-search.show {flex:1 1 150px}
 }
-@media(prefers-reduced-motion:reduce){.mobile .sidebar{transition:none}}
+@media (max-width:699px) {
+  html.mobile {--dock:82px}
+  html.mobile.mobile-detail {--dock:0px}
+  html.mobile body .showcase {background:linear-gradient(var(--shell),var(--shell)),var(--wash)}
+  html.mobile.desktop-main .app-window {
+    --side:0px;--side-width:0px;--inset:16px;--gap:0px;--caption:54px;
+    background:transparent
+  }
+  html.mobile .app-window:not(.calendar-open) {padding:var(--caption) var(--inset) 4px}
+  html.mobile .app-window .desktop-titlebar {gap:4px;padding:0 12px}
+  html.mobile .app-window .desktop-titlebar::before,
+  html.mobile .app-window .desktop-titlebar .sidebar-toggle {display:none}
+  html.mobile .app-window .desktop-titlebar :is(#mobile-menu,#mobile-settings),
+  html.mobile .app-window .desktop-titlebar button.forma-global[data-action],
+  html.mobile .app-window .desktop-titlebar .application-menubar [data-menu=toz] {
+    display:flex;align-items:center;justify-content:center;position:static;width:44px;height:44px;
+    border-radius:50%;margin:0;padding:0;color:var(--ink)
+  }
+  html.mobile .app-window .desktop-titlebar svg {width:20px;height:20px}
+  html.mobile .app-window .desktop-titlebar #mobile-menu {margin-left:-6px}
+  html.mobile .app-window .desktop-titlebar #mobile-settings {margin-right:-6px}
+  html.mobile .desktop-titlebar .application-menubar {flex:1}
+  html.mobile .desktop-titlebar .search-launch {display:flex;left:58px;right:56px;max-width:calc(100% - 114px);width:auto;margin:0;height:42px}
+  html.mobile .desktop-titlebar .search-launch kbd {display:none}
+  html.mobile .desktop-titlebar:has(.search-launch:focus-within,.search-launch input:not(:placeholder-shown)) :is(.application-menubar,.forma-global) {visibility:hidden}
+  html.mobile .desktop-titlebar .search-launch input {min-width:0}
+  html.mobile.mobile-detail .app-window .desktop-titlebar .mobile-detail-back {position:static;margin:0 auto 0 -6px}
+  html.mobile.mobile-detail .app-window .desktop-titlebar button.forma-global[data-action] {display:none}
+  html.mobile.mobile-detail .app-window .desktop-titlebar :is(.application-menubar,#mobile-menu) {display:none}
+  html.mobile.mobile-detail .app-window:not(.calendar-open) {padding-bottom:12px}
+  html.mobile.mobile-detail .app-window #task-detail:not([hidden]) {padding:14px 16px 16px}
+  html.mobile .app-window .task-column .day-heading {padding:6px 99px 0 2px;flex-direction:column-reverse;align-items:flex-start;gap:2px}
+  html.mobile .task-column .day-heading .date-label {display:block;font-size:13px}
+  html.mobile .task-column #view-title {line-height:1.35;max-width:100%}
+  html.mobile .app-window .day-title-row {max-width:100%}
+  html.mobile .app-window .column-toolbar {align-self:center;margin:0}
+  html.mobile .task-column .toolbar-add {display:none}
+  html.mobile .toolbar-actions {gap:6px}
+  html.mobile .app-window .task-column .forma-tabs {margin:16px 0}
+  html.mobile .app-window:not(.is-board) .forma-list {padding:14px}
+  html.mobile .task-column #list-label {font-size:17px}
+  html.mobile .task-column .inline-search.show {flex-basis:100%;order:1;min-height:44px}
+  html.mobile .task-column .task-row {gap:10px}
+  html.mobile .app-window:not(.is-board) .task-row {padding-block:14px}
+  html.mobile .task-column .task-row .task-title {font-size:16px}
+  html.mobile.large-text .task-column .task-row .task-title {font-size:18px}
+  html.mobile .app-window.is-board #task-list {
+    grid-template-columns:repeat(3, min(88%,320px));scroll-snap-type:x mandatory
+  }
+  html.mobile .lane {padding:12px}
+  html.mobile .ticket {padding:16px}
+  html.mobile .app-window .sidebar {
+    display:flex;flex-direction:column;
+    position:fixed;inset:calc(var(--safe-top) + var(--caption)) auto var(--safe-bottom) var(--safe-left);
+    width:min(84vw,320px);margin:0;padding:10px 14px 16px;z-index:32;
+    background:var(--sheet);backdrop-filter:var(--sheet-blur);box-shadow:var(--sheet-shadow);
+    border:1px solid var(--rim);border-radius:0 24px 24px 0;
+    translate:-110% 0;visibility:hidden;opacity:1;overscroll-behavior:contain
+  }
+  html.mobile .sidebar .nav-group,html.mobile .sidebar .nav-group.projects {
+    display:flex;flex-direction:column;overflow:visible;gap:4px
+  }
+  html.mobile .app-window .sidebar .nav-item {min-width:0;width:100%;padding-block:10px}
+  html.mobile .app-window .sidebar .eyebrow {display:block}
+  html.mobile .app-window .sidebar .project-name {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  html.mobile.mobile-drawer .app-window .sidebar {translate:0 0;visibility:visible}
+  html.mobile.mobile-drawer .mobile-scrim {display:block;position:fixed;inset:calc(var(--safe-top) + 54px) 0 0;z-index:30;background:#17121f42}
+  html.mobile:not(.mobile-detail) .mobile-tabs {
+    display:grid;grid-template-columns:repeat(3,1fr) 1.25fr;align-items:center;
+    position:fixed;bottom:calc(var(--safe-bottom) + 10px);left:calc(var(--safe-left) + 16px);
+    right:calc(var(--safe-right) + 16px);z-index:20;gap:4px;
+    background:var(--sheet);backdrop-filter:var(--sheet-blur);border-radius:32px;
+    border:1px solid var(--rim);box-shadow:var(--sheet-shadow);padding:6px
+  }
+  .mobile-tabs button {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:48px;color:var(--muted);font-size:12px;border-radius:26px}
+  .mobile-tabs button[aria-current=page] {color:var(--ink);background:var(--tint);font-weight:650}
+  .mobile-tabs button[data-mobile-view=new] {flex-direction:row;gap:5px;font-size:14px;color:var(--contrast);background:var(--sheet-action)}
+  .mobile-tabs svg {width:19px;height:19px}
+}
+@media(max-width:374px){
+  html.mobile.desktop-main .app-window {--inset:10px}
+  html.mobile .app-window:not(.is-board) .forma-list {padding:12px}
+  .mobile .forma-count {font-size:12px;gap:6px}
+  html.mobile.mobile-detail .app-window #task-detail:not([hidden]) {padding:12px}
+  html.mobile #task-detail .detail-tabs button {font-size:13px;padding-inline:4px}
+}
+@media(max-height:520px) {
+  html.mobile .app-window:not(.is-board) .forma-list {padding-block:10px}
+  html.mobile .app-window .task-column .day-heading {padding-top:0}
+  html.mobile .app-window .task-column .day-heading .date-label {display:none}
+  html.mobile .app-window .task-column .forma-tabs {margin:4px 0 8px}
+  html.mobile .app-window .task-column .day-title-row #view-title {font-size:23px}
+  html.mobile .app-window .task-column .list-controls {margin-bottom:4px}
+  /* Keep content reachable when the keyboard takes most of the viewport. */
+  html.mobile body .showcase {overflow-y:auto}
+  html.mobile .showcase .client-stage {min-height:240px}
+  html.mobile .app-window .task-column .list-controls:has(.inline-search.show) :is(.forma-count:not(:has(button)),#list-label) {display:none}
+  html.mobile .app-window .task-column .inline-search.show {min-height:40px;padding-block:4px}
+  html.mobile .app-window .task-column .forma-list {min-height:0}
+}
+@media(max-width:699px) and (max-height:520px) {
+  html.mobile:has(.app-window input:focus,.app-window textarea:focus) {--dock:0px}
+  html.mobile:has(.app-window input:focus,.app-window textarea:focus) .mobile-tabs {display:none}
+}
+@media (max-width:699px) and (max-height:520px) {
+  html.mobile {--dock:58px}
+  html.mobile:not(.mobile-detail) .mobile-tabs {bottom:calc(var(--safe-bottom) + 4px);padding:3px}
+  .mobile-tabs button {min-height:44px;flex-direction:row;gap:6px}
+  html.mobile.desktop-main .app-window {--caption:46px}
+  html.mobile.mobile-drawer .mobile-scrim {top:calc(var(--safe-top) + 46px)}
+  html.mobile .app-window .task-column .day-heading {min-height:44px;justify-content:center}
+  html.mobile .app-window .task-column .forma-tabs {margin:2px 0 6px}
+  html.mobile .app-window .task-column .forma-tabs button {padding-block:5px}
+}
+@media (min-width:435px) and (max-width:699px) and (max-height:520px) {
+  html.mobile .app-window .task-column .day-heading {padding-right:290px}
+  html.mobile .app-window .task-column .forma-tabs {
+    grid-row:1;justify-self:end;align-self:center;margin:0 104px 0 0
+  }
+  html.mobile .app-window .task-column .forma-list {margin-top:8px}
+}
+@media (prefers-reduced-motion:no-preference) and (max-width:699px) {
+  html.mobile:not(.still) .app-window .sidebar {transition:translate .18s ease,visibility .18s!important}
+}
