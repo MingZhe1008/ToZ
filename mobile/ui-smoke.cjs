@@ -27,14 +27,34 @@ app.whenReady().then(async()=>{
     const wait=async code=>{for(let i=0;i<60;i++){if(await js(code))return;await new Promise(resolve=>setTimeout(resolve,100));}throw new Error('Timed out: '+code);};
     const check=(name,result)=>{assert.ok(result,name);checks.push(name);};
     await win.loadURL('toz://app/index.html');await wait('!!document.querySelector(".mobile-tabs")');
+    check('workspace replaces the startup screen',await js('!document.querySelector(".web-starting,#web-loading") && !!document.querySelector(".mobile-header")'));
     check('empty native SQLite startup',await js('window.toz.read().ok && window.toz.read().snapshot.tasks.length===0'));
     check('real current local date',await js('document.querySelector("#date-label").textContent.includes(new Date().getDate())'));
     check('phone dock can add a task',await reachable('[data-mobile-view=new]'));
     await js('document.querySelector("[data-mobile-view=new]").click()');
     check('phone new-task dialog',await js('document.querySelector("#new-dialog").open'));
+    // In landscape the Android IME can leave only 150 CSS px for the WebView.
+    win.setContentSize(750,150);
+    await wait('innerWidth===750 && innerHeight===150');
+    check('landscape keyboard leaves the title field fully visible',await js(`(()=>{
+      const input=document.querySelector('#new-form').elements.title;
+      const box=input.getBoundingClientRect(),dialog=input.closest('dialog').getBoundingClientRect();
+      return document.activeElement===input && box.top>=dialog.top && box.bottom<=dialog.bottom && box.height>=44;
+    })()`));
+    win.setContentSize(390,844);
+    await wait('innerWidth===390 && innerHeight===844');
     await js('document.querySelector("#new-dialog .date-trigger").click()');
     check('back dismisses only the date picker',await js('window.tozMobileBack() && !document.querySelector(".picker-panel:not([hidden])") && document.querySelector("#new-dialog").open'));
-    await js(`(()=>{const f=document.querySelector('#new-form');f.elements.title.value='安卓待办验收';f.requestSubmit();})()`);
+    check('touch keeps the form steady until click without capturing a mouse press',await js(`(()=>{
+      const form=document.querySelector('#new-form'),submit=form.querySelector('button[type=submit]');
+      form.elements.title.value='安卓待办验收';
+      form.elements.note.focus();
+      const press=firesTouchEvents=>submit.dispatchEvent(new MouseEvent('mousedown',{
+        bubbles:true,cancelable:true,sourceCapabilities:new InputDeviceCapabilities({firesTouchEvents})
+      }));
+      return press(false)&&!press(true)&&document.activeElement===form.elements.note;
+    })()`));
+    await js('document.querySelector("#new-form button[type=submit]").click()');
     await wait('window.toz.read().snapshot.tasks.length===1');
     await js(`document.querySelector('[data-mobile-view="all"]').click()`);
     await wait('document.querySelector("#task-list").textContent.includes("安卓待办验收")');
@@ -66,6 +86,13 @@ app.whenReady().then(async()=>{
     check('Android hides desktop-only controls',await js('!document.querySelector(".sidebar [data-action=toggle-widget],#tab-keyboard")'));
     await js(`(()=>{const s=document.querySelector('.settings-search input');s.focus();s.value='回收站';s.dispatchEvent(new Event('input'));})()`);
     check('settings search stays in categories',await reachable('#tab-data') && await js('document.activeElement.matches(".settings-search input") && document.querySelector("#tab-appearance").hidden'));
+    win.setContentSize(670,120);
+    await wait('innerWidth===670 && innerHeight===120');
+    check('landscape keyboard leaves settings search and its result visible',
+      await reachable('.settings-search input') && await reachable('#tab-data') &&
+      await js('document.querySelector("#tab-data").getBoundingClientRect().bottom<=innerHeight'));
+    win.setContentSize(390,844);
+    await wait('innerWidth===390 && innerHeight===844');
     await js('document.querySelector("#tab-data").click()');
     check('advanced settings open the recycle bin',await reachable('#settings-data [data-action=trash]'));
     await js('document.querySelector("#settings-data [data-action=trash]").click();window.tozMobileBack()');

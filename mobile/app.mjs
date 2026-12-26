@@ -6,6 +6,17 @@ import {mountSettings} from './settings.mjs';
 const $=selector=>document.querySelector(selector);
 const {closeTask}=mountNavigation(svg);
 mountSettings(svg);
+
+// Keep the IME open until the click. Blurring on a touch-generated mousedown
+// can move the button out from under the finger before WebView sends mouseup.
+document.addEventListener('mousedown',event=>{
+  if(!event.sourceCapabilities?.firesTouchEvents)return;
+  const button=event.target.closest('form .dialog-actions button');
+  if(button?.form?.contains(document.activeElement)&&document.activeElement.matches('input,textarea')){
+    event.preventDefault();
+  }
+},true);
+
 for(const field of document.querySelectorAll('#new-form [name=title],#new-form [name=note],#project-form input[placeholder],#reschedule-form textarea[placeholder],#nickname-form input[placeholder]')){
   field.removeAttribute('placeholder');
 }

@@ -8,8 +8,8 @@ Android 版本标识为 `1.2.0-android.1`。2026-12-26 的 `develop` 源码以 W
 - `1.1.5-android.3` 修正登录后一直提示“正在切换账号”及首次自动同步被跳过：账号切换改为原地替换本机副本与界面快照，关闭旧编辑弹层、清除旧搜索 / 草稿状态，并在解除账号操作互斥后自动同步；不依赖 WebView 页面重载。失败仍允许离线编辑及手动重试，退出后恢复独立离线副本。
 - `1.1.5-android.2` 修正状态栏覆盖顶部菜单 / 设置：由 WebView 外层的原生 FrameLayout 统一避让系统栏、刘海及输入法，网页使用避让后的实际尺寸；已处理的 Insets 清零后再传入 WebView，避免重复留白。覆盖安装使用递增版本号 10106，保留原有应用数据。手机上的最终点击效果仍需安装新版后复核。
 - 最低 Android 10（API 29），手机和平板通用，不锁定屏幕方向。Android System WebView 需更新到 Chromium 105 或以上；旧 WebView 未验收。
-- 本地构建生成 `dist/ToZ-1.2.0-android.1-debug.apk`。此文件为调试签名的测试安装包，不是应用商店发行包。正式发行签名与商店发布尚未配置，不提交私钥。
-- 首次启动直接进入空的离线清单。手机底部提供今天、日历、全部和添加待办，左上角打开导航抽屉切换分区、甘特图及其他视图。左上角 Z 菜单提供回收站、备份导出和恢复。
+- 本地构建默认生成 `dist/ToZ-1.2.0-android.1-debug.apk`。本轮另存 `dist/ToZ-1.2.0-android.1-forma-debug.apk` 供试用，原文件保留。此文件为调试签名的测试安装包，不是应用商店发行包。正式发行签名与商店发布尚未配置，不提交私钥。
+- 打开时先显示 ToZ 加载页。读取失败可重新加载，首次成功启动进入空的离线清单。手机底部提供今天、日历、全部和添加待办，左上角打开导航抽屉切换分区、甘特图及其他视图。左上角 Z 菜单提供回收站、备份导出和恢复。
 - 可用宽度小于 700 CSS px 时，详情独占一页，返回可继续浏览原列表、看板或日程。700–979 px 时侧栏保留，内容区切换列表与详情。980 px 起可并排显示侧栏、内容和详情。横竖屏及分屏按当前可用宽度切换，安卓系统栏和输入法由原生容器避让。
 - 列表与三列看板共用任务。窄屏可横向滑动看板，通过卡片下方的状态选择器切换状态。任务更多菜单支持编辑、移动分区、置顶、开始、改期、子任务及删除。分区编辑按钮直接可见，长按仍用于排序。日历「按日」选中日期后，底部添加会带入该日期。跨日排期点击日号添加，点任务条查看详情。
 - 点任务进入详情，可查看任务记事本和足迹。返回键优先收起日期选择器、弹层或导航，再从详情返回。未保存的笔记需要先处理，根页面返回后应用进入后台。
@@ -48,10 +48,10 @@ npm run build:android
 
 `build:android` 先从 `prototype/`、`desktop/`、`mobile/` 打包安卓资源，再执行 `:app:assembleDebug`，最后复制 APK 到 `dist/`。也可先执行 `npm run prepare:android`，再用 Android Studio 打开 `android/`。生成的 assets、SDK、Gradle 缓存及 APK 都不入 Git；不要直接修改生成的 assets。构建脚本也可使用仓库 `.runtime/android-tools/sdk` 的隔离 SDK，未安装时给出配置提示。
 
-原生壳见 `android/app/src/main/java/com/toz/app/MainActivity.java`。存储和账号桥接见 `mobile/node-adapters.mjs` 与 `mobile/runtime.mjs`。界面从 `mobile/app.mjs` 加载桌面工作台，`mobile/navigation.mjs`、`mobile/settings.mjs` 处理导航及页内设置。`scripts/build-touch-styles.mjs` 将桌面样式、图标和 `mobile/` 下的响应式样式一起打包。Windows 继续使用 Electron，不加载安卓适配代码。
+原生壳见 `android/app/src/main/java/com/toz/app/MainActivity.java`。存储和账号桥接见 `mobile/node-adapters.mjs` 与 `mobile/runtime.mjs`。`mobile/android-bootstrap.mjs` 负责加载、失败提示和重试，`mobile/app.mjs` 加载桌面工作台，`mobile/navigation.mjs`、`mobile/settings.mjs` 处理导航及页内设置。`scripts/build-touch-styles.mjs` 将桌面样式、图标和 `mobile/` 下的响应式样式一起打包。Windows 继续使用 Electron，不加载安卓适配代码。
 
 定向检查：`npm run test:android` 验证安卓适配协议与共享 Store / Cloud；`npm run test:android-ui` 使用隔离 Electron 容器检查手机 / 平板页面；`npm run test:android-account-ui` 单独检查登录、自动 / 手动同步、断网重试、退出及账号界面替换。这些不等同于安卓设备运行验证，Android SQLite / Keystore / 文件选择器 / 系统返回和软键盘仍需设备检查。完整测试不在默认构建范围内。
 
 ## 当前边界
 
-Windows 托盘、启动项、桌面快捷方式、透明浮窗及鼠标穿透不出现在安卓设置中。安卓系统桌面小组件、悬浮窗权限、通知提醒、后台持续同步、商店发行及 iOS 尚未实现。尚未做手机 / 平板真机、旋转 / 分屏、输入法遮挡、Android 系统升级以及两端真实账号联网验收。当前验证结果以 [验证记录](验证记录.md) 为准。
+Windows 托盘、启动项、桌面快捷方式、透明浮窗及鼠标穿透不出现在安卓设置中。安卓系统桌面小组件、悬浮窗权限、通知提醒、后台持续同步、商店发行及 iOS 尚未实现。已在 Android 15 模拟器上切换手机和平板尺寸，检查旋转、系统返回键、输入法和覆盖安装后的本机任务。尚未在真机验证异形屏、分屏、手势导航、系统升级或两端真实账号联网。当前验证结果以 [验证记录](验证记录.md) 为准。

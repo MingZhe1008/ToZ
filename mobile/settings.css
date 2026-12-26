@@ -104,3 +104,26 @@ html.mobile #settings-dialog .settings-search input[type=search] {background:non
 @media(max-width:374px) {
   html.mobile .task-date-range {grid-template-columns:minmax(0,1fr)}
 }
+
+/* A landscape keyboard leaves very little vertical room in the WebView. */
+@media(max-height:260px) {
+  html.mobile dialog:not(.scroll-dialog) {
+    padding-block:8px;max-height:calc(100dvh - 12px - var(--safe-top) - var(--safe-bottom))
+  }
+  html.mobile dialog:not(.scroll-dialog) .dialog-top+h2 {font-size:18px;margin-bottom:8px}
+  html.mobile dialog:not(.scroll-dialog) .dialog-top+h2+label {margin-top:8px}
+  html.mobile #settings-dialog {height:100%;max-height:100%}
+  .mobile #settings-dialog .dialog-header {min-height:52px;padding:4px 12px 4px 16px}
+  .mobile #settings-dialog #settings-title {font-size:18px}
+  .mobile #settings-dialog .settings-layout {gap:0}
+  .mobile #settings-dialog .settings-tabs button {padding-block:6px}
+  .mobile #settings-dialog .settings-search {
+    position:absolute;top:calc(4px + var(--safe-top));left:calc(72px + var(--safe-left));
+    right:calc(68px + var(--safe-right));margin:0;max-width:320px;min-width:0
+  }
+  .mobile #settings-dialog .dialog-body {padding-block:4px 12px}
+}
+@media(max-height:134px) {
+  html.mobile #new-form .dialog-top+h2 {display:none}
+  html.mobile #new-form .dialog-top+h2+label {margin:0 56px 8px 0}
+}

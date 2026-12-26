@@ -19,7 +19,7 @@
 
 ## 在 GitHub Actions 获取双架构安装包
 
-1. 打开 [ToZ macOS 构建列表](https://github.com/MingZhe1008/ToZ/actions/workflows/mac.yml)，按提交号选择构建。1.2.0 对应 [262e9e8](https://github.com/MingZhe1008/ToZ/actions/runs/49551171755)。
+1. 打开 [ToZ macOS 构建列表](https://github.com/MingZhe1008/ToZ/actions/workflows/mac.yml)，按提交号选择构建。本次 1.5.0 工作台对应 [79c302d](https://github.com/MingZhe1008/ToZ/actions/runs/51879173347)，历史 1.2.0 对应 [262e9e8](https://github.com/MingZhe1008/ToZ/actions/runs/49551171755)。
 2. 核对两个构建任务的结果。在 Artifacts 中选择所需的 ZIP，解压后可获得镜像和同名的 `.dmg.sha256` 校验文件。若产物已过期，可按下节从对应版本源码重新构建。重新构建的镜像应使用该次生成的摘要。
 
 | 运行器 | ZIP 产物名 | 当前源码构建的镜像名称 |

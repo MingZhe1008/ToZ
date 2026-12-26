@@ -114,8 +114,10 @@ try {
     }
   } else tasks = seedTasks();
 } catch(error) {
+  // The Android and web entry points own the loading screen and its retry action.
+  if(portable)throw error;
   const notice=document.createElement('main'),retry=document.createElement('button');
-  notice.className=portable?'mobile-fatal':'empty-state';
+  notice.className='empty-state';
   notice.textContent='无法安全读取数据，原副本已保留。请检查存储空间后重试。';
   retry.className='button secondary';retry.textContent='重新加载';retry.onclick=()=>location.reload();
   notice.append(retry);document.body.replaceChildren(notice);

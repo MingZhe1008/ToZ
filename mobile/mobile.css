@@ -39,7 +39,6 @@ html.mobile .app-window.is-board .forma-count:has([data-action=clear-search]) {d
 html.mobile .app-window input::placeholder,html.mobile dialog :is(input,textarea)::placeholder {color:var(--muted);opacity:1}
 html.mobile :is(.context-menu,.account-menu) {max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom) - 18px);overflow-y:auto}
 html.mobile #toast {bottom:calc(var(--dock) + var(--safe-bottom) + 14px);max-width:calc(100vw - 32px);pointer-events:none}
-.mobile-fatal {position:fixed;inset:20%;z-index:100;background:var(--paper);color:var(--ink);padding:30px;border:1px solid var(--line);border-radius:16px}
 
 @media (pointer:coarse),(max-width:979px) {
   html.mobile :is(.forma-tool,.timeline-search,.lane h3 button,.icon-button,.sidebar .project-edit,.forma-plus) {
